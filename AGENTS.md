@@ -6,12 +6,12 @@ These instructions apply to automated coding agents working in this repository.
 
 ## Source Of Truth
 
-- Product behavior: `docs/prd.md`
-- System boundaries: `docs/architecture.md`
+- Product behavior: `docs/product/prd.md`
+- System boundaries: `docs/architecture/architecture.md`
 - API contract: `contracts/openapi.yaml`
-- Data model: `docs/database_schema.md`
-- Active work: `docs/tasks.md`
-- Accepted decisions: `docs/decisions.md`
+- Data model: `docs/architecture/database_schema.md`
+- Active work: `docs/project/tasks.md`
+- Accepted decisions: `docs/architecture/decisions.md`
 
 If documents conflict, stop and report the conflict instead of guessing.
 
@@ -34,13 +34,13 @@ If documents conflict, stop and report the conflict instead of guessing.
 
 ## Project State
 
-The final technology stack and version policy are recorded in `docs/tech_stack.md`. The backend foundation is initialized; the frontend is not yet initialized. Frontend dependency versions will be locked by `package.json` and `package-lock.json` after initialization. Major framework upgrades require an accepted architecture decision.
+The final technology stack and version policy are recorded in `docs/architecture/tech_stack.md`. The backend foundation is initialized; the frontend is not yet initialized. Frontend dependency versions will be locked by `package.json` and `package-lock.json` after initialization. Major framework upgrades require an accepted architecture decision.
 
 ## Completion Checklist
 
 - Implementation matches the approved requirement.
 - API changes are reflected in `contracts/openapi.yaml`.
-- Schema changes are reflected in `docs/database_schema.md`.
+- Schema changes are reflected in `docs/architecture/database_schema.md`.
 - Relevant tests pass.
 - Setup instructions remain accurate.
-- `docs/tasks.md` reflects completed work when applicable.
+- `docs/project/tasks.md` reflects completed work when applicable.

@@ -4,7 +4,7 @@
 
 The team has five members and divides work by feature. A feature owner delivers its frontend, backend, API contract, database migrations, tests, and documentation together. There are no separate frontend and backend handoff queues.
 
-For every task, record one owner and one reviewer in `docs/tasks.md` or the linked issue. Actual member assignments remain unassigned until the team provides names and agrees on scope.
+For every task, record one owner and one reviewer in `docs/project/tasks.md` or the linked issue. Actual member assignments remain unassigned until the team provides names and agrees on scope.
 
 One of the five members also coordinates integration for each milestone. This is a rotating responsibility, not a sixth position or an exclusive owner of shared code. The coordinator keeps shared-file changes and migration ordering consistent.
 
@@ -14,7 +14,7 @@ One of the five members also coordinates integration for each milestone. This is
 2. Identify the module, owner, reviewer, and dependencies on other features.
 3. Resolve only the PRD questions that block that feature. Do not infer missing fields, permissions, or payment rules.
 4. Review the API request/response schemas and security requirements in `contracts/openapi.yaml`.
-5. Review entity ownership and relationships in `docs/database_schema.md`; reserve a migration version if needed.
+5. Review entity ownership and relationships in `docs/architecture/database_schema.md`; reserve a migration version if needed.
 6. Agree on cross-module interfaces with the affected owner before implementation.
 
 Contract and schema changes may be a small prerequisite PR when another feature depends on them. Frontend mocks, when useful, must match the reviewed contract; integration must eventually run against the real backend.

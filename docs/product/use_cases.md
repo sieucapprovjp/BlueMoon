@@ -2,7 +2,7 @@
 
 ## Status
 
-This model is derived from [`prd.md`](prd.md), last reviewed on 2026-09-30. It includes internal account provisioning (ADR-004) and email activation (ADR-005); remaining PRD questions are still open.
+This model is derived from [`prd.md`](prd.md), last reviewed on 2026-10-03. It includes internal account provisioning and activation (ADR-004 through ADR-006), the accepted v1.0 data relationships and financial rules (ADR-007 and ADR-008), and account/session persistence (ADR-009). Remaining questions concern API/UI shapes, authentication lifetimes/password policy, mail delivery, authority export, initial configured rates, and deferred v2.0 behavior.
 
 The editable PlantUML source is [`use_case_diagram.puml`](use_case_diagram.puml).
 
@@ -48,15 +48,15 @@ Households, residents, apartment owners, local authorities, and utility/service-
 
 - The diagram shows user goals, not unapproved CRUD operations.
 - Login is shown as a standalone use case. Authentication is a precondition for protected management functions rather than an `include` relationship repeated across the diagram.
-- Registration is represented by administrator-issued staff accounts under ADR-004. Public self-registration and resident accounts are excluded. ADR-005 makes each unique staff email the login identifier and selects a single-use email link valid for 24 hours so staff can set their own password and activate the account before normal login. An administrator can issue a replacement for an unactivated account, invalidating all prior links. PRD section 9.2 defines the accepted activation criteria; email canonicalization and send-failure handling remain TBD.
+- Registration is represented by administrator-issued staff accounts under ADR-004. Public self-registration and resident accounts are excluded. ADR-005 makes each unique staff email the login identifier and selects a single-use email link valid for 24 hours so staff can set their own password and activate the account before normal login. An administrator can issue a replacement for an unactivated account, invalidating all prior links. ADR-009 defines trimmed/lowercase email canonicalization, fixed roles, disable/restore, and refresh-session persistence; provider and send-failure handling remain TBD.
 - ADR-006 establishes the initial administrator through an operator-controlled, backend-configured bootstrap against an empty account store. It is deployment behavior rather than a public user goal, so the diagram does not add a public administrator-registration actor or use case. The account administrator's business permissions beyond issuing staff accounts remain TBD.
 - v2.0 is visually separated and connected with dashed future associations so it cannot be mistaken for v1.0 scope.
-- Fee formulas, validation rules, data fields, filters, and statistical metrics are not separate use cases because the PRD has not finalized them.
+- Approved fee formulas, validation rules, data fields, filters, and statistical metrics remain acceptance details of the existing user goals rather than separate use cases.
 
 ## Rendering
 
 Open `use_case_diagram.puml` with a PlantUML-compatible editor or render it with PlantUML:
 
 ```text
-plantuml docs/use_case_diagram.puml
+plantuml docs/product/use_case_diagram.puml
 ```

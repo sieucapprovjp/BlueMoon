@@ -21,10 +21,10 @@ jobs:
           required_files=(
             AGENTS.md
             README.md
-            docs/prd.md
-            docs/architecture.md
-            docs/tech_stack.md
-            docs/tasks.md
+            docs/product/prd.md
+            docs/architecture/architecture.md
+            docs/architecture/tech_stack.md
+            docs/project/tasks.md
             contracts/openapi.yaml
           )
 

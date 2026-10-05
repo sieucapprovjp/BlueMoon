@@ -2,13 +2,13 @@
 
 ## Status
 
-The initial technology architecture and feature-oriented code organization are accepted. Product-specific module contents, data relationships, and external integrations remain subject to PRD approval.
+The technology architecture, feature-oriented code organization, and v1.0 logical data relationships are accepted. The logical schema in `database_schema.md` is documentation-only until a reserved Flyway migration implements and verifies it. Product APIs, UI flows, and external provider details remain subject to approval.
 
 ## Context
 
 BlueMoon serves authenticated Management Board staff. The browser is untrusted: the backend validates input, enforces authorization, and owns database access. Residents and households are managed data subjects, not v1.0 application users. Transactional email for staff activation is approved by ADR-005; utility-provider and other external integrations remain outside the approved v1.0 scope.
 
-ADR-004 establishes internal account provisioning: an initial account administrator issues staff accounts. ADR-005 makes each unique staff email the login identifier and selects single-use activation links delivered by email, valid for 24 hours, through which staff set their own password before normal login. Administrators may send a replacement link for an unactivated account; issuing it invalidates every prior link. ADR-006 establishes an explicit, backend-configured, empty-store-only bootstrap that creates one pending initial administrator and sends that same activation flow without a preset password. Public self-registration is excluded. Email canonicalization, password policy, send-failure handling, email provider, and detailed business permissions remain to be defined; this policy is not yet implemented.
+ADR-004 establishes internal account provisioning: an initial account administrator issues staff accounts. ADR-005 makes each unique staff email the login identifier and selects single-use activation links delivered by email, valid for 24 hours, through which staff set their own password before normal login. Administrators may send a replacement link for an unactivated account; issuing it invalidates every prior link. ADR-006 establishes an explicit, backend-configured, empty-store-only bootstrap that creates one pending initial administrator and sends that same activation flow without a preset password. ADR-009 fixes trimmed/lowercase email canonicalization, independent account profiles, one `ACCOUNT_ADMIN`, `STAFF`, disable/restore history, and hashed rotating refresh sessions. Public self-registration is excluded. Password policy, token lifetimes, password recovery, send-failure handling, and email provider remain to be defined; this policy is not yet implemented.
 
 The backend owns activation validation, password setup, and email dispatch through the future email integration; the frontend presents the activation form. Mail-provider credentials belong only in backend configuration. No email provider or additional dependency is selected by this decision.
 
@@ -23,7 +23,7 @@ The bootstrap belongs in the account feature, after Flyway has established the a
 - Frontend features do not import another feature's internal pages, components, or API implementation. Shared contracts belong in agreed public types; reusable technical code belongs in shared folders.
 - Do not create generic CRUD base controllers/services or empty business modules in advance.
 
-See [`backend.md`](backend.md), [`frontend.md`](frontend.md), and [`team_workflow.md`](team_workflow.md) for paths and coordination rules.
+See [`backend.md`](backend.md), [`frontend.md`](frontend.md), and [`team_workflow.md`](../development/team_workflow.md) for paths and coordination rules.
 
 ## System Shape
 
@@ -63,7 +63,7 @@ Token issuance, refresh, revocation, and storage rules remain to be defined befo
 
 ## Quality Attributes
 
-- Security: Spring Security with JWT; detailed threat model and token lifecycle to be defined
+- Security: Spring Security with JWT and hashed rotating refresh sessions; token lifetimes, password policy, recovery, and detailed threat model remain to be defined
 - Availability: to be defined
 - Performance: to be defined
 - Scalability: to be defined

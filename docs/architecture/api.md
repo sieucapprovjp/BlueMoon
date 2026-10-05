@@ -1,6 +1,6 @@
 # API
 
-This document records API-level rules and design notes. The machine-readable source of truth is [`contracts/openapi.yaml`](../contracts/openapi.yaml).
+This document records API-level rules and design notes. The machine-readable source of truth is [`contracts/openapi.yaml`](../../contracts/openapi.yaml).
 
 The API uses REST and OpenAPI 3.1. The backend exposes generated API documentation and Swagger UI through springdoc-openapi 2.9.1.
 

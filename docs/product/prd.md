@@ -7,7 +7,7 @@
 | Product | BlueMoon Apartment Management and Fee Collection System |
 | Status | Draft — source requirements captured, open questions remain |
 | Owner | Project leader (requirement decision-maker) |
-| Last reviewed | 2026-09-30 |
+| Last reviewed | 2026-10-03 |
 | Primary source | Course assignment: BlueMoon apartment fee-management problem statement |
 
 ## 1. Product Summary
@@ -29,7 +29,7 @@ The current process is manual and uses tools such as Excel, but the Management B
 | User group | Context | Primary need |
 | --- | --- | --- |
 | Management Board (`Ban quản trị`) | Staff responsible for apartment administration and fee collection | Manage fees, household payments, apartments, residents, population information, searches, statistics, and their own account |
-| Account administrator | Internal account-provisioning responsibility | Issue accounts to Management Board staff; detailed permissions beyond account provisioning remain TBD |
+| Account administrator | Internal account-provisioning responsibility | Issue, disable, and restore staff accounts; use the same v1.0 business-management functions as staff |
 
 ### 3.1 Non-System Stakeholders
 
@@ -129,19 +129,19 @@ Priority uses `Must`, `Should`, `Could`, and `Won't` relative to **v1.0**.
 | --- | --- | --- | --- |
 | US-AUTH-001 | As a Management Board user, I want to log in so that I can access protected management functions. | Must | A valid Management Board account can authenticate; protected v1.0 management functions are unavailable before successful login. |
 | US-AUTH-002 | As a Management Board user, I want to change my password so that I can maintain my account security. | Must | An authenticated user can change the password for their own account. |
-| US-AUTH-003 | As a Management Board user, I want to manage my personal information so that my account information remains current. | Must | An authenticated user can view and maintain the personal information that the system stores for their account. Exact editable fields are TBD. |
+| US-AUTH-003 | As a Management Board user, I want to manage my personal information so that my account information remains current. | Must | An authenticated user can view their account email, role, and status and can update their own full name and phone number. They cannot change their own email, role, or status. |
 | US-AUTH-004 | As an account administrator, I want to issue internal staff accounts so that Management Board staff can access the system. | Must | The administrator supplies the staff recipient's unique login email. The system emails a single-use activation link valid for 24 hours; staff set their own password to activate the account before normal login. For an unactivated account, the administrator can send a replacement link that invalidates every previous link. No password is sent by email. Public self-registration is unavailable and ordinary staff cannot issue accounts. See section 9.2 for acceptance criteria and section 14 for remaining decisions. |
-| US-FEE-001 | As a Management Board user, I want to manage fee and contribution information so that the system represents the amounts households may need to pay. | Must | The system can maintain fee/contribution records for the v1.0 fee types. Exact CRUD semantics are TBD. |
-| US-FEE-002 | As a Management Board user, I want mandatory monthly fees to reflect the source fee rules so that household obligations can be determined. | Must | Service fees can use apartment area and a configured rate; management fees can use apartment area and a configured BlueMoon management-fee rate. |
+| US-FEE-001 | As a Management Board user, I want to manage fee and contribution information so that the system represents the amounts apartments owe and households may voluntarily contribute. | Must | The system maintains effective-dated rates for the two fixed mandatory fee types and lifecycle-managed voluntary campaigns without hard-deleting financial history. |
+| US-FEE-002 | As a Management Board user, I want mandatory monthly fees to reflect the source fee rules so that apartment-owner obligations can be determined. | Must | Service and management charges use the apartment area and effective configured rate, remain payable while vacant, and belong to the owner at the first day of the month. |
 | US-FEE-003 | As a Management Board user, I want voluntary contributions to remain optional so that households are not treated as obligatorily owing them. | Must | Contribution records can be identified as voluntary and campaign/period-based. |
-| US-PAY-001 | As a Management Board user, I want to record household fee collection so that I can track what has been paid. | Must | The system can record collection/payment information associated with a household and a fee/contribution. Exact payment fields and partial-payment rules are TBD. |
-| US-APT-001 | As a Management Board user, I want to manage apartment information so that apartment data is available for administration and fee calculation. | Must | Apartment information can be stored and maintained. The exact set of fields and allowed CRUD operations are TBD. |
-| US-RES-001 | As a Management Board user, I want to manage resident information so that resident and household population data is available when required. | Must | Resident information can be stored and maintained and associated with the relevant household/apartment model once that model is approved. |
-| US-POP-001 | As a Management Board user, I want to manage household population information and population changes so that current population records can be maintained. | Must | The system can record household population information and population-change activities described by the source. Exact change types are TBD. |
-| US-POP-002 | As a Management Board user, I want to record temporary absence information so that temporary absence can be tracked. | Must | Temporary-absence information can be stored and retrieved. Exact fields and lifecycle are TBD. |
-| US-POP-003 | As a Management Board user, I want to record temporary residence information so that temporary residence can be tracked. | Must | Temporary-residence information can be stored and retrieved. Exact fields and lifecycle are TBD. |
-| US-SEARCH-001 | As a Management Board user, I want lookup and search so that I can find relevant management information efficiently. | Must | Search/lookup is available for relevant v1.0 management data. Exact searchable fields and filters are TBD. |
-| US-STAT-001 | As a Management Board user, I want basic fee-collection statistics so that I can understand the current collection status. | Must | The system presents basic statistics about collected fees/contributions. Exact metrics are TBD. |
+| US-PAY-001 | As a Management Board user, I want to record fee collection so that I can track what has been paid. | Must | A receipt can partially pay and allocate money across multiple mandatory charges without overpayment. Cash and bank transfer are supported. Confirmed receipts are immutable and mistakes are corrected through reversal. Voluntary contributions use separate single-campaign receipts. |
+| US-APT-001 | As a Management Board user, I want to manage apartment information so that apartment data is available for administration and fee calculation. | Must | Each apartment has a unique code, a floor from 1 through 30, a positive area, one owner at a time, and a history of owner and household changes. Records with history are ended or deactivated instead of hard-deleted. |
+| US-RES-001 | As a Management Board user, I want to manage resident information so that resident and household population data is available when required. | Must | A person has a required full name and optional gender, phone, email, and citizen identification number. Ownership, household membership, household leadership, occupancy, temporary absence, and temporary residence are represented as separate effective-dated relationships. |
+| US-POP-001 | As a Management Board user, I want to manage household population information and population changes so that current population records can be maintained. | Must | Population changes are derived from the histories of household occupancy, membership, and household leadership rather than duplicated in a separate population-change record. |
+| US-POP-002 | As a Management Board user, I want to record temporary absence information so that temporary absence can be tracked. | Must | A temporary-absence record belongs to a current household member and stores its period, destination, reason, actual end, and `REGISTERED`, `ENDED`, or `CANCELLED` lifecycle. |
+| US-POP-003 | As a Management Board user, I want to record temporary residence information so that temporary residence can be tracked. | Must | A temporary-residence record belongs to a person, apartment, and receiving household, stores its period, prior location, reason, actual end, and lifecycle, and does not automatically add the person to the household. |
+| US-SEARCH-001 | As a Management Board user, I want lookup and search so that I can find relevant management information efficiently. | Must | Search covers people by accent- and case-insensitive contained name plus exact identity/contact fields; apartments by code, floor, current owner, or current household; and financial records by period, lifecycle, and receipt number. |
+| US-STAT-001 | As a Management Board user, I want basic fee-collection statistics so that I can understand the current collection status. | Must | The system reports mandatory amounts due, net collected, outstanding, and collection rate by month and fee type, plus net voluntary contributions by campaign and time range. |
 | US-V2-001 | As a Management Board user, I want to manage monthly parking fees based on registered vehicles. | Won't | Deferred to v2.0. |
 | US-V2-002 | As a Management Board user, I want to manage electricity, water, and internet charges collected on behalf of providers. | Won't | Deferred to v2.0. |
 
@@ -154,59 +154,69 @@ Priority uses `Must`, `Should`, `Could`, and `Won't` relative to **v1.0**.
 | FR-AUTH-001 | The system shall require successful login before the Management Board can access the protected apartment, resident, population, fee, payment, search, statistics, and account-management functions. | US-AUTH-001 | Draft |
 | FR-AUTH-002 | The system shall allow an authenticated Management Board user to change their password. | US-AUTH-002 | Draft |
 | FR-AUTH-003 | The system shall allow an authenticated Management Board user to manage the personal information stored for their own account. | US-AUTH-003 | Draft |
-| FR-AUTH-004 | The system shall implement account registration as internal staff-account provisioning by an account administrator. Public self-registration and account issuance by ordinary staff shall be unavailable. | US-AUTH-004 | Policy accepted (ADR-004); account fields and validation TBD |
+| FR-AUTH-004 | The system shall implement account registration as internal staff-account provisioning by the one account administrator. Public self-registration, additional administrator grants, and account issuance by ordinary staff shall be unavailable. | US-AUTH-004 | Accepted (ADR-004, ADR-009); password validation TBD |
 | FR-AUTH-005 | Staff shall activate an issued account by setting their own password through a single-use link sent by email and valid for 24 hours from issuance. Normal login shall remain unavailable until activation succeeds. | US-AUTH-004 | Accepted (ADR-005); password policy TBD |
 | FR-AUTH-006 | When explicitly enabled through backend runtime configuration and the account store is empty, the system shall create exactly one initial account administrator in pending-activation state using the configured email, then send the normal 24-hour activation link. It shall not create or reset an account when any account already exists, and no bootstrap password shall exist in code, migration, or configuration. | US-AUTH-004 | Accepted (ADR-006) |
 | FR-AUTH-007 | When an administrator issues a staff account, the system shall send account-access instructions and the activation link to the staff email supplied by the administrator. The email shall not contain a password. | US-AUTH-004 | Accepted (ADR-005); email provider and send-failure handling TBD |
-| FR-AUTH-008 | A staff email shall be the account's login identifier and shall identify at most one account. | US-AUTH-001, US-AUTH-004 | Accepted (ADR-005); email canonicalization rules TBD |
+| FR-AUTH-008 | A staff email shall be trimmed, lowercased, used as the login identifier, and identify at most one account. | US-AUTH-001, US-AUTH-004 | Accepted (ADR-005, ADR-009) |
 | FR-AUTH-009 | An account administrator shall be able to send a replacement activation link for an unactivated account. Issuing the replacement shall invalidate every prior activation link for that account, and the replacement shall be valid for 24 hours from its issuance. | US-AUTH-004 | Accepted (ADR-005); send-failure feedback TBD |
+| FR-AUTH-010 | Accounts shall use the fixed roles `ACCOUNT_ADMIN` and `STAFF`. Exactly one bootstrap-created `ACCOUNT_ADMIN` may exist; it may issue `STAFF` accounts, and staff cannot issue accounts. | US-AUTH-004 | Accepted (ADR-009) |
+| FR-AUTH-011 | An account shall store an independently managed full name and optional phone number. An authenticated user may update those fields but not their own login email, role, or status. Account records shall not depend on resident/person records. | US-AUTH-003 | Accepted (ADR-009) |
+| FR-AUTH-012 | The account administrator shall be able to disable and restore a staff account. Disabling shall deny further login and revoke its refresh sessions; each disable/restore action shall retain its actor, time, and reason. | US-AUTH-004 | Accepted (ADR-009) |
+| FR-AUTH-013 | Authentication shall use short-lived access tokens and hashed, rotating refresh sessions. Raw refresh tokens shall not be persisted. A password change shall revoke every refresh session other than the replacement/current session. | US-AUTH-001, US-AUTH-002 | Accepted direction (ADR-009); token lifetimes TBD |
+| FR-AUTH-014 | `ACCOUNT_ADMIN` and `STAFF` shall access the approved v1.0 apartment, population, fee, collection, search, and statistics functions. Only `ACCOUNT_ADMIN` shall issue, disable, or restore staff accounts. | US-AUTH-001, US-AUTH-004 | Accepted (ADR-009) |
 
 ### 8.2 Fee And Contribution Management
 
 | ID | Requirement | Related story | Status |
 | --- | --- | --- | --- |
-| FR-FEE-001 | The system shall manage fee/contribution information used by the Management Board. | US-FEE-001 | Draft |
-| FR-FEE-002 | The system shall support mandatory monthly apartment service fees calculated from apartment area and a configured service-fee rate. | US-FEE-002 | Draft |
-| FR-FEE-003 | The system shall support mandatory monthly apartment management fees based on apartment area and a configured management-fee rate. | US-FEE-002 | Draft |
-| FR-FEE-004 | The system shall support voluntary contribution campaigns that are not treated as mandatory household fees. | US-FEE-003 | Draft |
-| FR-FEE-005 | The system shall support the source-stated service-fee range of 2,500–16,500 VND/m²/month as business data/configuration rather than hard-coding a single rate. | US-FEE-002 | Draft |
-| FR-FEE-006 | The exact BlueMoon management-fee configuration shall remain configurable until the stakeholder confirms the intended rate rule. | US-FEE-002 | Draft |
+| FR-FEE-001 | The system shall manage the fixed mandatory types `SERVICE_FEE` and `MANAGEMENT_FEE` plus voluntary contribution campaigns. Administrators shall not create another mandatory fee type in v1.0. | US-FEE-001 | Accepted (ADR-008) |
+| FR-FEE-002 | Mandatory monthly service and management charges shall equal the apartment-area snapshot multiplied by the effective rate snapshot and rounded to the nearest whole VND using `HALF_UP`. | US-FEE-002 | Accepted (ADR-008) |
+| FR-FEE-003 | Each mandatory fee type shall have effective-dated, non-overlapping VND/m²/month rates. Service rates shall be within 2,500–16,500 VND/m²/month and management rates shall be at least 7,000 VND/m²/month. No rate is seeded until an approved rate is configured. | US-FEE-002 | Accepted (ADR-008) |
+| FR-FEE-004 | An authorized user shall preview and then transactionally confirm a monthly billing cycle with a due date. Repeating confirmation for the same month shall not duplicate charges. | US-FEE-001, US-FEE-002 | Accepted (ADR-008) |
+| FR-FEE-005 | Each apartment shall receive one active charge per mandatory fee type and month, including vacant apartments. The owner at the first day of the month shall be the debtor for the entire month; no daily proration shall occur. | US-FEE-002 | Accepted (ADR-008) |
+| FR-FEE-006 | A mandatory charge shall preserve the apartment, debtor, area, rate, fee type, amount, and billing-period snapshots used to create it. A charge may be voided only after every receipt allocation against it has been reversed, and a replacement shall retain a link to the voided charge. | US-FEE-001, US-FEE-002 | Accepted (ADR-008) |
+| FR-FEE-007 | A voluntary campaign shall have a name, description, date range, lifecycle, and optional target and suggested amounts. It shall not generate household debt. | US-FEE-003 | Accepted (ADR-008) |
 
 ### 8.3 Household Fee Collection
 
 | ID | Requirement | Related story | Status |
 | --- | --- | --- | --- |
-| FR-PAY-001 | The system shall record fee/contribution collection for households. | US-PAY-001 | Draft |
-| FR-PAY-002 | Collection records shall identify the relevant household and fee/contribution. | US-PAY-001 | Draft |
-| FR-PAY-003 | Rules for partial payments, overpayments, reversals, receipts, and payment methods are not specified by the source and shall not be invented without approval. | US-PAY-001 | Requires clarification before such behavior is implemented |
+| FR-PAY-001 | A mandatory-fee receipt shall use cash or bank transfer, identify the collecting account, preserve the payer name, and optionally link the payer to a person record. | US-PAY-001 | Accepted (ADR-008) |
+| FR-PAY-002 | One mandatory-fee receipt may allocate positive amounts to multiple charges, and a charge may be paid through multiple receipts. Partial payment is allowed; allocation totals shall not exceed either the receipt total or a charge's outstanding amount. | US-PAY-001 | Accepted (ADR-008) |
+| FR-PAY-003 | Confirmed receipts and allocations shall be immutable. An input mistake shall be corrected by a separate one-time reversal that retains the original receipt, actor, time, and reason. | US-PAY-001 | Accepted (ADR-008) |
+| FR-PAY-004 | Voluntary contributions shall use receipts separate from mandatory-fee receipts. Each contribution receipt shall identify one campaign and the household occupying the apartment at payment time. | US-FEE-003, US-PAY-001 | Accepted (ADR-008) |
+| FR-PAY-005 | v1.0 shall not support overpayment, refund, hard deletion of a financial record, or combining mandatory fees and contributions on one receipt. | US-PAY-001 | Accepted (ADR-008) |
 
 ### 8.4 Apartment Management
 
 | ID | Requirement | Related story | Status |
 | --- | --- | --- | --- |
-| FR-APT-001 | The system shall maintain basic apartment information for BlueMoon. | US-APT-001 | Draft |
-| FR-APT-002 | Apartment data shall support area information because mandatory fee calculations depend on apartment area. | US-APT-001, US-FEE-002 | Draft |
-| FR-APT-003 | The exact apartment fields and CRUD operations are not defined by the source and shall be approved before implementation of destructive operations. | US-APT-001 | Requires clarification |
+| FR-APT-001 | Each BlueMoon apartment shall have a unique code, a floor from 1 through 30, and a positive area. Occupancy/vacancy shall be derived rather than stored as an independent mutable status. | US-APT-001 | Accepted (ADR-007) |
+| FR-APT-002 | Each apartment shall have exactly one owner at a time, and a person shall own at most one apartment at a time. Owner history shall be retained; ownership does not imply residence. | US-APT-001, US-FEE-002 | Accepted (ADR-007) |
+| FR-APT-003 | An apartment may be owner-occupied, occupied by one tenant household, or vacant. One apartment and one household shall each participate in at most one active occupancy relationship at a time. | US-APT-001, US-POP-001 | Accepted (ADR-007) |
+| FR-APT-004 | Apartment, ownership, occupancy, and referenced history shall not be hard-deleted. Corrections shall close, void, or replace records according to their lifecycle. | US-APT-001 | Accepted (ADR-007) |
 
 ### 8.5 Resident And Population Management
 
 | ID | Requirement | Related story | Status |
 | --- | --- | --- | --- |
-| FR-RES-001 | The system shall maintain basic resident information. | US-RES-001 | Draft |
-| FR-RES-002 | The system shall maintain household population information. | US-POP-001 | Draft |
-| FR-RES-003 | The system shall maintain population-change activity information. | US-POP-001 | Draft |
-| FR-RES-004 | The system shall maintain temporary-absence information. | US-POP-002 | Draft |
-| FR-RES-005 | The system shall maintain temporary-residence information. | US-POP-003 | Draft |
-| FR-RES-006 | The system shall allow the Management Board to retrieve resident/population information when it is needed for provision to competent authorities. | US-RES-001, US-SEARCH-001 | Draft |
+| FR-RES-001 | A person shall have a required full name and optional gender, phone, normalized email, and unique-when-present CCCD. A current apartment owner or household head shall have both email and CCCD. | US-RES-001 | Accepted (ADR-007) |
+| FR-RES-002 | A household shall exist independently from an apartment. Household membership shall retain effective-dated history, and a person shall belong to at most one household at a time. | US-POP-001 | Accepted (ADR-007) |
+| FR-RES-003 | Each active household shall have exactly one current head who is a current household member. Household-head history shall be retained; member relationship labels such as spouse or child shall not be stored in v1.0. | US-POP-001 | Accepted (ADR-007) |
+| FR-RES-004 | Population changes shall be derived from effective-dated household occupancy, membership, and head histories; the system shall not maintain a duplicate generic population-change entity. | US-POP-001 | Accepted (ADR-007) |
+| FR-RES-005 | A temporary absence shall belong to a current household member and retain its registered period, actual end, destination, reason, and `REGISTERED`, `ENDED`, or `CANCELLED` lifecycle. | US-POP-002 | Accepted (ADR-007) |
+| FR-RES-006 | A temporary residence shall belong to a person, apartment, and receiving household, retain its registered period, actual end, previous location, reason, and lifecycle, and shall not automatically create household membership. | US-POP-003 | Accepted (ADR-007) |
+| FR-RES-007 | The system shall allow the Management Board to retrieve resident/population information when it is needed for provision to competent authorities. | US-RES-001, US-SEARCH-001 | Accepted scope; export format TBD |
 
 ### 8.6 Search And Statistics
 
 | ID | Requirement | Related story | Status |
 | --- | --- | --- | --- |
-| FR-SEARCH-001 | The system shall provide lookup and search for v1.0 management information. | US-SEARCH-001 | Draft |
-| FR-SEARCH-002 | Searchable resources, fields, filters, sorting, and pagination behavior are TBD. | US-SEARCH-001 | Requires clarification |
-| FR-STAT-001 | The system shall provide basic statistics that help the Management Board understand the current fee/contribution collection status. | US-STAT-001 | Draft |
-| FR-STAT-002 | Exact statistical indicators, grouping periods, charts, and export behavior are TBD. | US-STAT-001 | Requires clarification |
+| FR-SEARCH-001 | People shall be searchable by accent- and case-insensitive contained full name and by CCCD, email, or phone. | US-SEARCH-001 | Accepted (ADR-007) |
+| FR-SEARCH-002 | Apartments shall be searchable/filterable by code, floor, current owner, and current household. Charges and receipts shall be filterable by billing/payment period, fee type, lifecycle/derived payment state, and receipt number. Paginated operations shall follow the shared API conventions. | US-SEARCH-001 | Accepted (ADR-007, ADR-008) |
+| FR-STAT-001 | Mandatory-fee statistics shall report amount due, net collected, outstanding, and collection rate grouped by month and fee type. Reversed receipts shall not contribute to net collection. | US-STAT-001 | Accepted (ADR-008) |
+| FR-STAT-002 | Contribution statistics shall report net collected amounts grouped by campaign and requested time range. v1.0 shall calculate these metrics from transactional records rather than persistent summary tables. | US-STAT-001 | Accepted (ADR-008) |
 
 ### 8.7 Version 2.0 Deferred Requirements
 
@@ -226,7 +236,7 @@ The assignment explicitly identifies these business flows:
 3. Collect fees.
 4. View statistics for contributions/collections.
 
-Detailed use-case flows, alternate flows, validation rules, and permissions are not included in the source and should be specified before implementation of each flow.
+ADR-007 through ADR-009 define the approved data relationships, billing/collection rules, and account persistence direction. Endpoint shapes and screen-level interaction flows remain to be specified before implementation.
 
 ### 9.1 Internal Account Provisioning — Accepted Direction
 
@@ -240,7 +250,7 @@ The requirement decision-maker selected internal provisioning on 2026-09-29 and 
 
 For an unactivated account, the administrator may send a replacement activation email. The replacement link receives a new 24-hour validity period and invalidates every previous activation link for that account.
 
-This resolves who creates accounts, the initial-administrator bootstrap, the login identifier, how staff receive activation instructions, link lifetime, and replacement-link behavior. Remaining account fields, email canonicalization, password policy, email failure handling/provider, detailed business permissions, and login-session token lifecycle must be specified before implementation. The flow does not yet approve account deletion, locking, password recovery, or granting administrator privileges to additional users.
+This resolves who creates accounts, the initial-administrator bootstrap, the login identifier, how staff receive activation instructions, link lifetime, and replacement-link behavior. ADR-009 additionally fixes email canonicalization, account profile fields, the two roles, disable/restore behavior, and hashed rotating refresh sessions. Password policy, token lifetimes, password recovery, email failure handling/provider, and API shapes remain to be specified. No additional account administrator may be created in v1.0.
 
 ### 9.2 Email Activation Acceptance Criteria
 
@@ -254,7 +264,7 @@ This resolves who creates accounts, the initial-administrator bootstrap, the log
 - An account administrator can send a replacement activation link only while the account remains unactivated. Once the replacement is issued, every older link fails and the replacement expires 24 hours after its own issuance.
 - An email-send failure does not activate the account. Provider acceptance of a message is not proof of inbox delivery; the detailed admin feedback and recovery behavior remain TBD.
 
-Implementation verification must cover these cases through the real frontend/backend flow and include a controlled email-delivery check. It must include the 24-hour boundary, duplicate email, replacement-link invalidation, invalid/used links, concurrent activation, and pending-account access denial. Password validation, email canonicalization, and email-send failure recovery cases must be completed once their policies are agreed.
+Implementation verification must cover these cases through the real frontend/backend flow and include a controlled email-delivery check. It must include the 24-hour boundary, canonicalized duplicate email, replacement-link invalidation, invalid/used links, concurrent activation, and pending-account access denial. Password validation and email-send failure recovery cases must be completed once their policies are agreed.
 
 ### 9.3 Initial Administrator Bootstrap Acceptance Criteria
 
@@ -266,6 +276,23 @@ Implementation verification must cover these cases through the real frontend/bac
 - A pending initial administrator cannot use protected functions until activation succeeds.
 - Recovery for an expired link or email-send failure is an explicit operator action available only while no activated account administrator exists. It rotates the activation token and sends a replacement email; it is not exposed as a public HTTP endpoint. The exact operator command will be specified with the implementation and deployment environment.
 - Logs may report bootstrap state and the target email but must not contain raw activation tokens, passwords, or mail-provider credentials.
+
+### 9.4 Monthly Mandatory Billing Acceptance Criteria
+
+- An authorized user can preview a month before confirmation. Preview does not persist charges.
+- Confirmation requires an approved effective rate for both fixed fee types and a due date, creates the billing cycle and all charges atomically, and is idempotent for the same month.
+- Every non-retired apartment receives one service-fee charge and one management-fee charge, even when it is vacant.
+- Each charge snapshots the apartment area, effective rate, owner on the first calendar day of the month, and rounded whole-VND amount. Later apartment, owner, or rate changes do not rewrite it.
+- A mid-month owner change does not prorate or transfer that month's charges.
+- A charge with any effective receipt allocation cannot be voided. After every related receipt is reversed, it may be voided and replaced once without deleting the original.
+
+### 9.5 Collection Acceptance Criteria
+
+- A mandatory-fee receipt has a unique number, positive amount, collection date/time, cash or bank-transfer method, payer-name snapshot, optional payer-person link, and collecting account.
+- One receipt can allocate to multiple charges and multiple receipts can partially pay one charge. The transaction rejects a receipt whose allocation lines do not equal the receipt total or would make any charge overpaid.
+- A confirmed receipt and its allocations cannot be edited or deleted. One reversal record, with actor, time, and reason, removes its amount from net collection and reopens the affected balances.
+- A contribution receipt is separate, belongs to one active campaign and the household occupying its apartment at payment time, and creates no amount due.
+- Refunds, overpayments, and mixed mandatory/contribution receipts are unavailable in v1.0.
 
 ## 10. Non-Functional Requirements
 
@@ -298,7 +325,7 @@ The repository's accepted architecture decision supersedes the source's MySQL im
 - PostgreSQL as the relational database.
 - REST/OpenAPI for the frontend/backend contract.
 
-Exact versions and tooling belong to `docs/tech_stack.md` and `docs/decisions.md`, not this PRD.
+Exact versions and tooling belong to `docs/architecture/tech_stack.md` and `docs/architecture/decisions.md`, not this PRD.
 
 ## 12. Success Metrics
 
@@ -316,11 +343,10 @@ The source does not define measurable success targets. Do not invent them before
 | Item | Type | Impact | Response |
 | --- | --- | --- | --- |
 | “Manage” is not decomposed into exact CRUD operations in the source. | Requirement gap | High | Define allowed operations per resource before coding destructive actions. |
-| Email activation and initial-administrator bootstrap are accepted, but password policy, email canonicalization, provider selection, and send-failure handling remain unspecified. | Requirement gap | High | Follow ADR-004 through ADR-006; resolve the remaining policies before implementation and verify email delivery. |
-| Exact data fields for apartments, residents, population changes, temporary absence, and temporary residence are not specified. | Requirement gap | High | Define domain fields before database and API design are finalized. |
-| Exact statistics are not specified. | Requirement gap | Medium | Agree on required metrics before implementing the statistics module. |
-| Search fields and filtering behavior are not specified. | Requirement gap | Medium | Define per-resource search behavior in the API contract. |
-| Partial-payment, overpayment, refund/reversal, receipt, and payment-method behavior are not specified. | Requirement gap | High | Keep these out of scope until explicitly approved. |
+| Email activation and initial-administrator bootstrap are accepted, but password policy, token lifetimes, provider selection, and send-failure handling remain unspecified. | Requirement gap | High | Follow ADR-004 through ADR-006 and ADR-009; resolve the remaining policies before authentication implementation and verify email delivery. |
+| The approved database model is documentation-only and has not been exercised as a migration. | Delivery risk | High | Reserve a Flyway version, verify required PostgreSQL extensions on target environments, and test a later migration on clean and prior supported schemas. |
+| Search requires Vietnamese accent-insensitive contained-name matching. | Technical risk | Medium | Persist a deterministic normalized search value and use the approved trigram index; verify Vietnamese normalization cases before implementation. |
+| Financial correctness depends on transaction-level checks across receipts, allocations, reversals, and charge replacement. | Integrity risk | High | Enforce row-level constraints in PostgreSQL and cross-row invariants in locked backend transactions with integration tests. |
 | The v2.0 car parking fee text is ambiguous. | Source ambiguity | Medium | Confirm the intended numeric amount before implementing v2.0 parking fees. |
 | The source uses MySQL while the team has selected PostgreSQL. | Implementation divergence | Low | Treat PostgreSQL as an accepted technical decision; preserve product behavior. |
 
@@ -328,19 +354,11 @@ The source does not define measurable success targets. Do not invent them before
 
 These questions must be answered before the corresponding implementation is considered stable:
 
-1. **Account provisioning details:** Administrator-issued staff accounts use a unique login email, a 24-hour activation link, and administrator-issued replacement links that invalidate all prior links. The initial administrator uses the empty-store, configuration-driven bootstrap in ADR-006. How are emails canonicalized, and what other account fields/password rules are required? Which email provider/sender is used, and how are sending failures reported and recovered? Separately, what are the login-session token issuance, expiry, refresh, revocation, and storage rules?
-2. **Permissions:** Only the account administrator may issue staff accounts. What business functions may administrators and staff access, and are any further permission distinctions needed?
-3. **Apartment fields:** Which fields are mandatory beyond apartment area? Examples are intentionally not assumed here.
-4. **Household model:** What is the exact relationship between apartment, household, apartment owner, and residents?
-5. **Resident fields:** Which resident identity and demographic fields must be stored?
-6. **Population changes:** Which change types must be represented and what data must each record contain?
-7. **Temporary absence/residence:** What fields, dates, statuses, and lifecycle rules are required?
-8. **Fee configuration:** What exact BlueMoon service-fee and management-fee rates should be configured initially?
-9. **Fee lifecycle:** Can a fee/collection item be edited or deleted after household obligations/payments exist?
-10. **Payment rules:** Are partial payments supported? Are overpayments, reversals, refunds, payment methods, and receipts required?
-11. **Search:** Which resources and fields must be searchable, and are pagination/sorting/filtering required?
-12. **Statistics:** Which statistics must be displayed in v1.0 and over which time periods?
-13. **v2.0 car fee:** What exact monthly car parking fee is intended by the source wording `1.200.000 nghìn đồng/xe/một tháng`?
+1. **Authentication completion:** What password policy and access/refresh-token lifetimes apply? Which email provider/sender is used, and how are send failures reported and recovered? Is password recovery required?
+2. **API and UI contracts:** Which endpoints, request/response shapes, sortable fields, default ordering, and screen workflows expose the approved data and behavior?
+3. **Operational data:** What approved service-fee and management-fee rates are entered before the first billing cycle? The schema intentionally seeds neither rate.
+4. **Authority export:** Is an export required for resident/population information, and if so, in which format and with which fields?
+5. **v2.0 car fee:** What exact monthly car parking fee is intended by the source wording `1.200.000 nghìn đồng/xe/một tháng`?
 
 ## 15. Requirement Interpretation Rules For Agents
 

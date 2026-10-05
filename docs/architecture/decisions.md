@@ -82,8 +82,8 @@ The project owner requested implementation of the shared-conventions milestone a
 
 - Each feature has one owner responsible for both applications, contract, schema changes, tests, and documentation, plus one reviewer. An integration coordinator is selected from the same five members for each milestone.
 - Organize both applications by feature, with the technical shared boundaries and planned paths documented in `architecture.md`, `backend.md`, and `frontend.md`. Use `vn.bluemoon` as the backend root package.
-- Integrate small reviewed PRs into `main`; coordinate changes to dependencies, shared configuration, contracts, and migrations according to `team_workflow.md`.
-- Run applications on the host and PostgreSQL in Compose for local development. Default ports are frontend `5173`, backend `8080`, and PostgreSQL `5432`. `setup.md` defines the environment loading requirements to implement during scaffolding.
+- Integrate small reviewed PRs into `main`; coordinate changes to dependencies, shared configuration, contracts, and migrations according to `docs/development/team_workflow.md`.
+- Run applications on the host and PostgreSQL in Compose for local development. Default ports are frontend `5173`, backend `8080`, and PostgreSQL `5432`. `docs/development/setup.md` defines the environment loading requirements to implement during scaffolding.
 - Adopt the API conventions in `api.md`: zero-based optional pagination with a default size of 20 and maximum of 100, an operation-defined sort allowlist, and typed validation details. Paginated collection results contain `items`, `page`, `size`, `totalElements`, and `totalPages`; other successful responses keep their operation-specific shape.
 - Reserve sequential Flyway versions centrally before parallel feature work; merge and apply them in order, retaining immutability once shared.
 
@@ -119,7 +119,7 @@ The source requires account registration while also referring to provided Manage
 
 The provisioning direction is approved, not implemented. At the time of this decision, account fields, login identifier, bootstrap, credential delivery, activation details, business permissions beyond account issuance, and token lifecycle remained open. This decision does not authorize account deletion, locking, password recovery, or granting administrator privileges to additional users. Define those behaviors if needed before implementation. API endpoints and database entities will be specified after the relevant details are agreed; this documentation change adds neither.
 
-Follow-up: ADR-005 resolves activation and delivery as an expiring, single-use link sent by email. The remaining details listed there are still open.
+Follow-up: ADR-005 resolves activation and delivery; ADR-006 resolves bootstrap; ADR-009 resolves account fields, email canonicalization, role cardinality, disable/restore, and refresh-session persistence. Password policy, token lifetimes, provider/failure handling, password recovery, and API shapes remain open.
 
 ## ADR-005: Activate Staff Accounts Through Emailed Links
 
@@ -151,9 +151,9 @@ After approving administrator-issued internal accounts, the requirement decision
 
 This refines ADR-004 and adds FR-AUTH-007 through FR-AUTH-009 for activation-email delivery, email login identity, and replacement links. PRD section 9.2 records acceptance criteria. It is a requirements decision, not an implemented feature; no emails have been sent as part of recording it.
 
-Email is required for delivery and is the unique login identifier. Link lifetime and replacement behavior are decided above. Email canonicalization, password policy, email provider/sender, send-failure feedback and recovery, remaining account fields, detailed business permissions, and login-session token lifecycle remain open. Do not treat email-provider acceptance as proof of inbox delivery. Plan a controlled delivery check alongside activation tests when implementing the feature. API/schema design and mail configuration follow once the relevant details are agreed.
+Email is required for delivery and is the unique login identifier. Link lifetime and replacement behavior are decided above. Do not treat email-provider acceptance as proof of inbox delivery. Plan a controlled delivery check alongside activation tests when implementing the feature. ADR-009 later resolves canonicalization, account fields, roles, disable/restore, and refresh-session persistence; password policy, token lifetimes, provider/failure handling, password recovery, and API/mail configuration remain open.
 
-Follow-up: ADR-006 resolves the initial administrator bootstrap mechanism. Other open items in this consequence remain open.
+Follow-up: ADR-006 resolves the initial administrator bootstrap mechanism, and ADR-009 resolves the schema-affecting account/session items.
 
 ## ADR-006: Bootstrap One Initial Administrator From Runtime Configuration
 
@@ -193,4 +193,99 @@ Internal account provisioning requires an initial administrator before any admin
 
 ### Consequences
 
-The repository contains no default administrator password, and the initial administrator follows the same activation security rules as later staff. Implementation depends on approval of the account schema, email canonicalization, password policy, mail provider/failure behavior, and activation API. Planned runtime property names belong in setup documentation and `.env.example` only when the code consumes them.
+The repository contains no default administrator password, and the initial administrator follows the same activation security rules as later staff. ADR-009 later approves the account schema and email canonicalization. Implementation still depends on password policy, token lifetimes, mail provider/failure behavior, and the activation API. Planned runtime property names belong in setup documentation and `.env.example` only when the code consumes them.
+
+## ADR-007: Model Apartments, People, And Households As Temporal Relationships
+
+- Date: 2026-10-03
+- Status: Accepted
+
+### Context
+
+BlueMoon must retain apartment, owner, resident, household, population-change, temporary-absence, and temporary-residence information. An apartment can change owner or household, its owner may live elsewhere, it may be occupied by a tenant household, and it may be vacant. Storing only current foreign keys would lose the history required by the product, while duplicating a generic population-change log would allow contradictory records.
+
+### Options
+
+- Store only the current owner, household, and member values on master records.
+- Store current values plus a separately entered generic population-change log.
+- Store effective-dated ownership, occupancy, membership, and household-head relationships and derive population changes from those histories.
+
+### Decision
+
+- Use separate `person`, `apartment`, and `household` master entities. Accounts remain independent from people managed by the resident feature.
+- An apartment has one owner at a time, and a person owns at most one BlueMoon apartment at a time. Ownership does not imply residence. An owner must have a normalized email and unique CCCD.
+- A household exists independently of an apartment. A household and apartment each participate in at most one occupancy at a time, classified as `OWNER_OCCUPIED` or `TENANT`; no active occupancy means that the apartment is vacant.
+- A person belongs to at most one household at a time. Each active household has exactly one current head who is a current member and has email and CCCD. v1.0 does not record relationship labels such as spouse or child.
+- Preserve ownership, occupancy, membership, and household-head history as half-open date ranges. Derive population changes from these histories rather than creating a `population_change` table.
+- A person requires only a full name. Gender, phone, normalized email, and CCCD are optional unless the person is a current owner or household head. CCCD is unique when present.
+- An apartment stores a unique code, floor from 1 through 30, and positive area. Current vacancy and occupancy classification are derived, not separately editable.
+- A temporary absence belongs to a current household member. A temporary residence belongs to a person and the apartment/household receiving them but does not create household membership. Both retain registered dates, actual end, location, reason, and `REGISTERED`, `ENDED`, or `CANCELLED` lifecycle.
+- Do not hard-delete master or historical domain data. Close temporal relationships and archive master records only when no active relationship prevents it.
+- Use PostgreSQL 18 `daterange`, `WITHOUT OVERLAPS`, and temporal `PERIOD` foreign keys where they express the invariant. Use UUIDv7 identifiers, the standard `btree_gist` support required by the temporal keys, and a normalized name plus trigram index for accent- and case-insensitive contained-name search.
+
+### Consequences
+
+The approved model represents owner-occupied, tenant-occupied, and vacant apartments without conflating owner and resident. Database constraints can reject overlapping ownership, occupancy, membership, and household-head ranges. Cross-table completeness rules—such as an owner/head having email and CCCD and every active household having a head—must also be enforced in the same backend transaction and verified by integration tests. v1.0 does not support co-ownership, one person owning multiple BlueMoon apartments concurrently, one household occupying multiple apartments concurrently, or one person belonging to multiple households concurrently.
+
+## ADR-008: Use Immutable Charges And Receipts For Fee Collection
+
+- Date: 2026-10-03
+- Status: Accepted
+
+### Context
+
+The PRD requires monthly area-based mandatory fees, voluntary contribution campaigns, household collection, and statistics, but previously left fee lifecycle, partial payment, reversals, and payment methods open. Mutable totals or a single paid flag would not support partial payment, multiple-charge receipts, or auditable corrections.
+
+### Options
+
+- Recalculate fees on demand and update paid totals directly on apartments or households.
+- Store charges and editable receipts with a single receipt-to-charge relationship.
+- Store immutable charge snapshots, multi-line receipt allocation, and separate reversal records.
+
+### Decision
+
+- v1.0 has two fixed mandatory fee codes: `SERVICE_FEE` and `MANAGEMENT_FEE`. Their VND/m²/month rates are effective-dated and non-overlapping. Service rates remain within the source-stated 2,500–16,500 range and management rates are at least the source-stated 7,000. No initial rate is seeded.
+- An authorized user previews and confirms one idempotent billing cycle per month with a due date. Confirmation atomically creates two charges for every non-retired apartment, including vacant apartments.
+- The debtor is the owner at the first calendar day of the month. Mid-month ownership changes do not prorate or transfer that month's charge.
+- Billing months and date-based eligibility use the building timezone `Asia/Ho_Chi_Minh`; stored instants remain UTC.
+- Each charge snapshots its apartment, owner, area, rate, type, and amount. Amount equals area times rate, rounded to whole VND with `HALF_UP`.
+- A receipt uses cash or bank transfer, preserves the payer name, optionally links an existing person, and may allocate positive amounts across multiple charges. Multiple receipts may partially pay one charge. The system rejects receipt-total mismatches and overpayment.
+- Confirmed charges, receipts, and allocations are immutable and are never hard-deleted. A mistaken receipt is neutralized by one separate reversal with actor, time, and reason. A charge may be voided only when no effective allocation remains and may be linked to one replacement charge.
+- Voluntary campaigns do not create debt. A separate contribution receipt records one campaign, the household/apartment context, payer, collector, and amount. Mandatory and voluntary items never share a receipt.
+- Contribution campaigns have `DRAFT`, `ACTIVE`, `CLOSED`, or `CANCELLED` lifecycle, a date range, and optional target and suggested amounts.
+- v1.0 excludes overpayment, refund, mixed receipts, and persistent summary tables. Net statistics derive from charges and non-reversed receipts.
+- Human-facing receipt numbers use independent monotonic sequences formatted as `PAY-0000000001` and `CON-0000000001`.
+
+### Consequences
+
+The data model supports partial payment, a single payment across charges, audit-preserving correction, and accurate historical calculations after rate, area, or owner changes. Backend services must lock affected charges and validate allocation sums in one transaction. Statistics report amount due, net collected, outstanding, and collection rate by month/type, and net campaign contributions by campaign/time range. Refund behavior requires a future requirement and schema decision.
+
+## ADR-009: Persist One Administrator, Staff Accounts, And Rotating Refresh Sessions
+
+- Date: 2026-10-03
+- Status: Accepted
+
+### Context
+
+ADR-004 through ADR-006 approve internal provisioning, email activation, and one bootstrap administrator but left account fields, email canonicalization, disabling, role cardinality, and refresh-session persistence open. These choices affect the first schema even though token lifetimes and API shapes remain future work.
+
+### Options
+
+- Link every account to a resident `person` and use access tokens without persisted sessions.
+- Keep accounts independent, allow dynamic roles, and persist one refresh token per account.
+- Keep accounts independent with two fixed roles, one administrator, hashed rotating refresh sessions, and auditable status changes.
+
+### Decision
+
+- `account` is independent from resident/person data and stores normalized login email, full name, optional phone, password hash, role, and lifecycle status.
+- Normalize account and person emails by trimming and lowercasing before persistence. Account email is unique after normalization.
+- The fixed roles are `ACCOUNT_ADMIN` and `STAFF`. Exactly one `ACCOUNT_ADMIN` may exist and it is created only by the ADR-006 bootstrap. It may issue only `STAFF` accounts; v1.0 has no administrator transfer or additional administrator grant.
+- Account statuses are `PENDING_ACTIVATION`, `ACTIVE`, and `DISABLED`. The administrator can disable and restore staff accounts. Each transition retains the actor, time, previous/new status, and reason.
+- A user may update their own full name and phone but cannot change their own email, role, or status.
+- Activation tokens and refresh tokens are persisted only as cryptographic hashes. Activation-token expiry, use, invalidation, and replacement follow ADR-005.
+- Use per-session rotating refresh tokens with rotation lineage, expiry, last use, and revocation. Reuse of a rotated token revokes the affected token family. Disabling an account revokes all of its sessions. A password change revokes every other session and replaces/retains only the current session according to the later API flow.
+- Do not hard-delete accounts, activation history, status events, or session history.
+
+### Consequences
+
+The account schema can support activation, concurrent-device sessions, logout/revocation, disable/restore, and security investigation without coupling staff accounts to population data. Password policy, access/refresh-token lifetimes, email provider and failure feedback, password recovery, and endpoint contracts remain open because they do not alter the approved entity relationships. Raw passwords and tokens must never be logged or persisted.

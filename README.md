@@ -20,37 +20,26 @@ bluemoon/
 `-- .github/       CI and collaboration templates
 ```
 
-See [`docs/project_map.md`](docs/project_map.md) for the complete map.
+See [`docs/project/project_map.md`](docs/project/project_map.md) for the complete map.
 
 ## Start Here
 
-1. Define the problem, users, scope, and success criteria in [`docs/prd.md`](docs/prd.md).
-2. Review the selected technology stack in [`docs/tech_stack.md`](docs/tech_stack.md).
-3. Describe the initial system design in [`docs/architecture.md`](docs/architecture.md).
-4. Follow [`docs/setup.md`](docs/setup.md) when initializing the applications.
-5. Track implementation work in [`docs/tasks.md`](docs/tasks.md).
+1. Define the problem, users, scope, and success criteria in [`docs/product/prd.md`](docs/product/prd.md).
+2. Review the selected technology stack in [`docs/architecture/tech_stack.md`](docs/architecture/tech_stack.md).
+3. Describe the initial system design in [`docs/architecture/architecture.md`](docs/architecture/architecture.md).
+4. Follow [`docs/development/setup.md`](docs/development/setup.md) when initializing the applications.
+5. Track implementation work in [`docs/project/tasks.md`](docs/project/tasks.md).
 
 ## Documentation Index
 
-- [Product requirements](docs/prd.md)
-- [Use case model](docs/use_cases.md)
-- [Architecture](docs/architecture.md)
-- [Project map](docs/project_map.md)
-- [Technology stack](docs/tech_stack.md)
-- [Frontend](docs/frontend.md)
-- [Backend](docs/backend.md)
-- [API](docs/api.md)
-- [Database schema](docs/database_schema.md)
-- [Conventions](docs/conventions.md)
-- [Team workflow](docs/team_workflow.md)
-- [Error handling](docs/error_handling.md)
-- [Testing strategy](docs/testing_strategy.md)
-- [Tasks](docs/tasks.md)
-- [Decisions](docs/decisions.md)
-- [Setup](docs/setup.md)
+- Product: [requirements](docs/product/prd.md), [use cases](docs/product/use_cases.md), [use case diagram](docs/product/use_case_diagram.puml)
+- Architecture: [system](docs/architecture/architecture.md), [decisions](docs/architecture/decisions.md), [technology stack](docs/architecture/tech_stack.md), [database schema](docs/architecture/database_schema.md)
+- Engineering: [frontend](docs/architecture/frontend.md), [backend](docs/architecture/backend.md), [API](docs/architecture/api.md), [error handling](docs/architecture/error_handling.md)
+- Development: [setup](docs/development/setup.md), [conventions](docs/development/conventions.md), [team workflow](docs/development/team_workflow.md), [testing strategy](docs/development/testing_strategy.md)
+- Project: [project map](docs/project/project_map.md), [tasks](docs/project/tasks.md)
 
 ## Development
 
-For backend development, install JDK 17 and Docker Compose, then follow [`docs/setup.md`](docs/setup.md). Copy `.env.example` to an untracked `.env`, configure the local database password, run `docker compose up -d --wait`, and start the backend with `powershell -File scripts/backend.ps1 run` (Windows) or `bash scripts/backend.sh run` (macOS/Linux).
+For backend development, install JDK 17 and Docker Compose, then follow [`docs/development/setup.md`](docs/development/setup.md). Copy `.env.example` to an untracked `.env`, configure the local database password, run `docker compose up -d --wait`, and start the backend with `powershell -File scripts/backend.ps1 run` (Windows) or `bash scripts/backend.sh run` (macOS/Linux).
 
 `GET http://localhost:8080/health` returns `{"status":"ok"}`. Product APIs remain closed until authentication and feature permissions are implemented. The frontend has not been initialized.
