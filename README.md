@@ -6,7 +6,7 @@ Bluemoon is a software project currently in the discovery and planning phase. Th
 
 - Product scope: not finalized
 - Technology stack: finalized
-- Backend: foundation initialized (health, security guard, error handling, PostgreSQL/Flyway configuration)
+- Backend: foundation initialized; Flyway migrations define the approved v1.0 database schema
 - Frontend: not initialized
 
 ## Repository

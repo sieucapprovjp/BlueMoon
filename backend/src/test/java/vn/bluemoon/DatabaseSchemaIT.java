@@ -1,0 +1,216 @@
+package vn.bluemoon;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
+import java.util.UUID;
+import javax.sql.DataSource;
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationVersion;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@ActiveProfiles("local")
+class DatabaseSchemaIT {
+  private static final List<String> DOMAIN_TABLES = List.of(
+      "account",
+      "account_activation_token",
+      "refresh_session",
+      "account_status_event",
+      "person",
+      "apartment",
+      "apartment_ownership",
+      "household",
+      "household_occupancy",
+      "household_membership",
+      "household_head_term",
+      "temporary_absence",
+      "temporary_residence",
+      "fee_rate",
+      "billing_cycle",
+      "mandatory_charge",
+      "payment_receipt",
+      "payment_allocation",
+      "payment_receipt_reversal",
+      "contribution_campaign",
+      "contribution_receipt",
+      "contribution_receipt_reversal");
+
+  @Autowired JdbcTemplate jdbc;
+  @Autowired DataSource dataSource;
+  @Autowired Flyway flyway;
+
+  @Test
+  void installsTheApprovedSchemaAndInfrastructure() {
+    var tables = jdbc.queryForList(
+        """
+        SELECT table_name
+        FROM information_schema.tables
+        WHERE table_schema = 'public'
+          AND table_type = 'BASE TABLE'
+          AND table_name <> 'flyway_schema_history'
+        """,
+        String.class);
+
+    assertThat(tables).containsExactlyInAnyOrderElementsOf(DOMAIN_TABLES);
+    assertThat(DOMAIN_TABLES).hasSize(22);
+    assertThat(jdbc.queryForList(
+        "SELECT extname FROM pg_extension WHERE extname IN ('btree_gist', 'pg_trgm')", String.class))
+        .containsExactlyInAnyOrder("btree_gist", "pg_trgm");
+    assertThat(jdbc.queryForList(
+        """
+        SELECT sequence_name
+        FROM information_schema.sequences
+        WHERE sequence_schema = 'public'
+        """,
+        String.class))
+        .contains("payment_receipt_number_seq", "contribution_receipt_number_seq");
+    assertThat(jdbc.queryForObject("SELECT uuid_extract_version(uuidv7())", Integer.class)).isEqualTo(7);
+    assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
+  }
+
+  @Test
+  void migratesAFormerV1SchemaThroughEveryReservedVersion() {
+    String schema = "migration_it_" + UUID.randomUUID().toString().replace("-", "");
+    Flyway versionOne = isolatedFlyway(schema, "1", false);
+
+    try {
+      assertThat(versionOne.migrate().migrationsExecuted).isEqualTo(1);
+      assertThat(isolatedFlyway(schema, "2", false).migrate().migrationsExecuted).isEqualTo(1);
+      Flyway latest = isolatedFlyway(schema, null, false);
+      assertThat(latest.migrate().migrationsExecuted).isEqualTo(1);
+      assertThat(latest.validateWithResult().validationSuccessful).isTrue();
+    } finally {
+      isolatedFlyway(schema, null, true).clean();
+    }
+  }
+
+  @Test
+  @Transactional
+  void rejectsOverlappingApartmentOwnership() {
+    UUID ownerOne = insertPerson("Nguyen Van A", "nguyen van a", "owner-a@example.com", "000000000001");
+    UUID ownerTwo = insertPerson("Nguyen Van B", "nguyen van b", "owner-b@example.com", "000000000002");
+    UUID apartment = jdbc.queryForObject(
+        "INSERT INTO apartment (code, floor, area_square_meters) VALUES ('A101', 1, 72.50) RETURNING id",
+        UUID.class);
+    jdbc.update(
+        "INSERT INTO apartment_ownership (apartment_id, owner_person_id, valid_period) VALUES (?, ?, daterange('2026-01-01', '2027-01-01', '[)'))",
+        apartment,
+        ownerOne);
+
+    assertThatThrownBy(() -> jdbc.update(
+        "INSERT INTO apartment_ownership (apartment_id, owner_person_id, valid_period) VALUES (?, ?, daterange('2026-06-01', NULL, '[)'))",
+        apartment,
+        ownerTwo))
+        .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Test
+  @Transactional
+  void requiresAHouseholdHeadTermToBeCoveredByMembership() {
+    UUID person = insertPerson("Tran Thi C", "tran thi c", "head-c@example.com", "000000000003");
+    UUID household = jdbc.queryForObject("INSERT INTO household DEFAULT VALUES RETURNING id", UUID.class);
+    jdbc.update(
+        "INSERT INTO household_membership (household_id, person_id, valid_period) VALUES (?, ?, daterange('2026-01-01', '2026-07-01', '[)'))",
+        household,
+        person);
+
+    assertThatThrownBy(() -> jdbc.update(
+        "INSERT INTO household_head_term (household_id, person_id, valid_period) VALUES (?, ?, daterange('2026-01-01', '2027-01-01', '[)'))",
+        household,
+        person))
+        .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Test
+  @Transactional
+  void generatesDistinctReceiptPrefixesFromIndependentSequences() {
+    UUID collector = jdbc.queryForObject(
+        """
+        INSERT INTO account (email, full_name, password_hash, role, status, activated_at)
+        VALUES ('collector@example.com', 'Collector', 'encoded', 'STAFF', 'ACTIVE', CURRENT_TIMESTAMP)
+        RETURNING id
+        """,
+        UUID.class);
+    String paymentNumber = jdbc.queryForObject(
+        """
+        INSERT INTO payment_receipt (total_amount, paid_at, payment_method, payer_name, collected_by)
+        VALUES (100000, CURRENT_TIMESTAMP, 'CASH', 'Nguyen Van A', ?)
+        RETURNING receipt_number
+        """,
+        String.class,
+        collector);
+    UUID campaign = jdbc.queryForObject(
+        """
+        INSERT INTO contribution_campaign
+          (name, start_date, end_date, status, created_by, updated_by)
+        VALUES ('Community fund', CURRENT_DATE, CURRENT_DATE, 'ACTIVE', ?, ?)
+        RETURNING id
+        """,
+        UUID.class,
+        collector,
+        collector);
+    UUID apartment = jdbc.queryForObject(
+        "INSERT INTO apartment (code, floor, area_square_meters) VALUES ('B202', 2, 68.00) RETURNING id",
+        UUID.class);
+    UUID household = jdbc.queryForObject("INSERT INTO household DEFAULT VALUES RETURNING id", UUID.class);
+    UUID occupancy = jdbc.queryForObject(
+        """
+        INSERT INTO household_occupancy (household_id, apartment_id, occupancy_type, valid_period)
+        VALUES (?, ?, 'TENANT', daterange(CURRENT_DATE, CURRENT_DATE + 1, '[)'))
+        RETURNING id
+        """,
+        UUID.class,
+        household,
+        apartment);
+    String contributionNumber = jdbc.queryForObject(
+        """
+        INSERT INTO contribution_receipt
+          (contribution_campaign_id, household_occupancy_id, amount, paid_at, payment_method, payer_name, collected_by)
+        VALUES (?, ?, 50000, CURRENT_TIMESTAMP, 'BANK_TRANSFER', 'Tran Thi C', ?)
+        RETURNING receipt_number
+        """,
+        String.class,
+        campaign,
+        occupancy,
+        collector);
+
+    assertThat(paymentNumber).matches("PAY-[0-9]{10}");
+    assertThat(contributionNumber).matches("CON-[0-9]{10}");
+  }
+
+  private UUID insertPerson(String fullName, String searchName, String email, String nationalId) {
+    return jdbc.queryForObject(
+        """
+        INSERT INTO person (full_name, search_name, email, national_id)
+        VALUES (?, ?, ?, ?)
+        RETURNING id
+        """,
+        UUID.class,
+        fullName,
+        searchName,
+        email,
+        nationalId);
+  }
+
+  private Flyway isolatedFlyway(String schema, String target, boolean cleanEnabled) {
+    var configuration = Flyway.configure()
+        .dataSource(dataSource)
+        .locations("classpath:db/migration")
+        .schemas(schema)
+        .createSchemas(true)
+        .cleanDisabled(!cleanEnabled)
+        .outOfOrder(false);
+    if (target != null) {
+      configuration.target(MigrationVersion.fromVersion(target));
+    }
+    return configuration.load();
+  }
+}

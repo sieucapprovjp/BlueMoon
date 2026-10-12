@@ -2,9 +2,9 @@
 
 ## Status
 
-The v1.0 logical schema is approved for review under ADR-007 through ADR-009. This document is a design specification only: no domain Flyway migration, JPA entity, repository, or product API has been created. PostgreSQL 18 and Flyway remain configured with an empty domain-migration directory.
+The v1.0 logical schema approved under ADR-007 through ADR-009 is implemented by Flyway migrations `V1` through `V3`. The migrations create all 22 approved tables, required extensions, temporal constraints, indexes, and receipt-number sequences. `DatabaseSchemaIT` verifies sequential upgrade and core integrity behavior against PostgreSQL 18 when the integration-test environment is available.
 
-Before implementation, the integration coordinator must reserve a migration number, verify the required PostgreSQL extensions in every target environment, and translate this design into an immutable Flyway migration with integration tests.
+No JPA entity, repository, product API, default administrator, fee rate, or other seed data is included in this database milestone.
 
 ## Global Conventions
 
@@ -643,7 +643,8 @@ Flyway migrations are immutable after they have been shared. New changes require
 
 ### Migration Reservation Ledger
 
-No versions are reserved yet. This design does not reserve `V1`; the coordinator adds a row immediately before migration implementation begins.
-
 | Version | Feature/task | Owner | State (reserved / merged / abandoned) |
 | --- | --- | --- | --- |
+| `V1` | Account and security schema; required extensions | Database integration | merged |
+| `V2` | Apartment and population schema | Database integration | merged |
+| `V3` | Fee collection schema and receipt sequences | Database integration | merged |

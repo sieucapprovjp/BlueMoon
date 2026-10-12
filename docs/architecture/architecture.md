@@ -2,7 +2,7 @@
 
 ## Status
 
-The technology architecture, feature-oriented code organization, and v1.0 logical data relationships are accepted. The logical schema in `database_schema.md` is documentation-only until a reserved Flyway migration implements and verifies it. Product APIs, UI flows, and external provider details remain subject to approval.
+The technology architecture, feature-oriented code organization, and v1.0 data relationships are accepted. Flyway migrations `V1` through `V3` implement the schema specified in `database_schema.md`; product APIs, JPA mappings, UI flows, and external provider details remain subject to approval.
 
 ## Context
 

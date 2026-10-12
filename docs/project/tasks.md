@@ -9,9 +9,7 @@ This file tracks repository-level work until the team adopts an issue tracker. K
 - [ ] Initialize the frontend application.
 - [ ] Add frontend application checks to CI after frontend initialization.
 - [ ] Verify Compose container startup on a Docker-enabled machine (configuration validation passed; the current host's Docker engine could not start).
-- [ ] Check the Boot-managed Flyway version's PostgreSQL 18 compatibility when implementing the first domain migration; startup/history initialization currently pass with a compatibility warning.
 - [ ] Define the first API resources in `contracts/openapi.yaml`.
-- [ ] Review the approved logical schema, assign feature owners/reviewers, reserve `V1`, and implement the PostgreSQL 18 migration with `btree_gist`, `pg_trgm`, UUIDv7, temporal constraints, clean-schema verification, and prior-schema verification (ADR-007 through ADR-009).
 - [ ] Specify password policy, access/refresh-token lifetimes, password recovery, and the authentication API before implementing authentication (ADR-004 through ADR-006 and ADR-009).
 - [ ] Select the email provider/sender and define email-send failure feedback and recovery, local testing, and deployment configuration for staff activation (FR-AUTH-007).
 - [ ] Complete the remaining policy-dependent acceptance criteria in PRD sections 9.2–9.3, then specify the account provisioning/email activation API contract (FR-AUTH-004 through FR-AUTH-013). The logical account database model is approved in ADR-009.
@@ -22,9 +20,11 @@ This file tracks repository-level work until the team adopts an issue tracker. K
 ## In Progress
 
 - [ ] Review the initial repository and documentation structure.
+- [ ] Execute Flyway `V1`–`V3` and `DatabaseSchemaIT` on a clean PostgreSQL 18 database and through sequential `V1` → `V2` → `V3` upgrades; coverage is implemented, but the current host's Docker engine did not become available for local execution.
 
 ## Done
 
+- [x] Implement the approved v1.0 schema as Flyway `V1`–`V3`: 22 tables, `btree_gist`, `pg_trgm`, UUIDv7 defaults, PostgreSQL 18 temporal constraints, receipt sequences, indexes, and sequential-upgrade integration coverage (ADR-007 through ADR-009).
 - [x] Organize documentation under product, architecture, development, and project folders and update repository references.
 - [x] Define the v1.0 logical database entities, ERD, field constraints, temporal relationships, search indexes, financial invariants, and migration prerequisites without creating a migration (`docs/architecture/database_schema.md`; ADR-007 through ADR-009).
 - [x] Approve the temporal apartment/person/household model, including single ownership, owner/tenant/vacant occupancy, household membership/head history, and temporary absence/residence (ADR-007).

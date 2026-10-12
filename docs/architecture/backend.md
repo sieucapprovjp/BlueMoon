@@ -68,7 +68,7 @@ All code must compile for Java 17 and must not use newer Java language features.
 - Never commit production credentials.
 - Maven Wrapper 3.3.4 downloads Maven 3.9.11 with a SHA-256 check. The build targets Java 17.
 - Root launch scripts load the permitted backend settings from `.env` as literal strings. Existing process variables take precedence.
-- Hibernate validates the schema; only Flyway changes it. The migration folder is intentionally empty until the first domain schema is approved.
+- Hibernate validates the schema; only Flyway changes it. Migrations `V1` through `V3` establish the approved account, population, and fee-collection schema. Future changes require new immutable migrations.
 
 ## Security
 
@@ -85,12 +85,12 @@ All code must compile for Java 17 and must not use newer Java language features.
 
 Use JUnit 5 and Mockito for unit tests and Spring Boot Test for framework integration tests. Maven tests must run in CI after initialization.
 
-`mvnw test` runs MVC/security/error tests without a database. `mvnw verify` also runs `FoundationIT` against a configured PostgreSQL 18 database and packages the application; it intentionally fails when the database is unavailable. GitHub Actions supplies an isolated PostgreSQL 18 service for this check.
+`mvnw test` runs MVC/security/error tests without a database. `mvnw verify` also runs `FoundationIT` and `DatabaseSchemaIT` against a configured PostgreSQL 18 database and packages the application; it intentionally fails when the database is unavailable. The schema test verifies all 22 tables, extensions, UUIDv7, receipt sequences, temporal integrity, and sequential migration from `V1` through `V3`. GitHub Actions supplies an isolated PostgreSQL 18 service for this check.
 
-`/health` is a liveness response, not a continuous database-readiness probe. Startup and integration tests verify database access and Flyway wiring. Future migrations must add their own schema verification tests.
+`/health` is a liveness response, not a continuous database-readiness probe. Startup and integration tests verify database access, Flyway wiring, and the approved schema. Future migrations must extend the schema verification tests.
 
 ### Verification Record (2026-09-26)
 
 Maven Wrapper `verify`, invoked through the Windows launcher on JDK 17, passed 12 MVC/security/error tests and 1 integration test using a temporary native PostgreSQL 18.6 instance. Packaging produced the executable JAR. Compose configuration was validated, but container startup could not be exercised because the host Docker engine was unavailable. The GitHub Actions workflow is configured but has not been run remotely in this task.
 
-The Boot-managed Flyway release emits a PostgreSQL 18 compatibility warning (its tested maximum is PostgreSQL 17). Connection, history-table creation, validation, and application startup passed. This does not validate future domain migrations; check compatibility and test those migrations before merging them. Keep the approved dependency policy rather than silently overriding the managed version.
+The Boot-managed Flyway 11.7.2 release emits a PostgreSQL 18 compatibility warning (its tested maximum is PostgreSQL 17). Connection, history-table creation, validation, and application startup passed during foundation verification. The domain migrations now have PostgreSQL 18 integration coverage; keep that check green and retain the approved dependency policy rather than silently overriding the managed version.

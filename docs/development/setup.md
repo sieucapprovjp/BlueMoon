@@ -107,5 +107,5 @@ Backend build: `bash mvnw --batch-mode verify` in `backend/` (requires a configu
 - Missing environment variable: use a root launcher, or set the corresponding IDE/process environment variable. Copying `.env` alone does not configure direct Maven runs.
 - Database authentication failure after editing `.env`: existing volume credentials are unchanged; restore the matching local values or intentionally change the database user's password.
 - A port conflict: update the service port and its corresponding origin/JDBC URL together, as listed above.
-- Flyway reports no migrations: expected at this foundation stage; the domain schema is not approved yet. Do not create a dummy table to silence the warning.
-- Flyway reports PostgreSQL 18 is newer than its tested support range: this is the version managed by the approved Spring Boot release. The foundation integration test passes, but the first domain migration must include a compatibility review and migration tests; see `docs/architecture/backend.md`.
+- Flyway migration failure: confirm the database is PostgreSQL 18, the configured user can install `btree_gist` and `pg_trgm`, and no schema objects were changed manually. Do not edit an applied migration; add a corrective migration.
+- Flyway reports PostgreSQL 18 is newer than its tested support range: this is the Flyway 11.7.2 version managed by the approved Spring Boot release. `DatabaseSchemaIT` exercises the domain migrations on PostgreSQL 18; keep that check green and see `docs/architecture/backend.md` before changing the managed dependency.
