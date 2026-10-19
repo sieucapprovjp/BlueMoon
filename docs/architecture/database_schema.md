@@ -6,6 +6,8 @@ The v1.0 logical schema approved under ADR-007 through ADR-009 is implemented by
 
 No JPA entity, repository, product API, default administrator, fee rate, or other seed data is included in this database milestone.
 
+Verified on 2026-10-14 against Docker PostgreSQL 18.6: clean-schema migration, sequential `V1` → `V2` → `V3` upgrade, and all current integration tests pass. See `backend.md` for the runtime and verification record.
+
 ## Global Conventions
 
 - SQL tables and columns use `snake_case`; domain names remain consistent across SQL, Java, and future API resources.
