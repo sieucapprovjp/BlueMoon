@@ -51,7 +51,7 @@ test: cover duplicate account creation
 ### Frontend
 
 - Use TypeScript for application code.
-- Use Node.js 22 LTS and npm only; do not use yarn, pnpm, or bun.
+- Use Node.js 24 LTS and npm only; do not use yarn, pnpm, or bun.
 - Use ESLint for static analysis and Prettier for formatting.
 - Keep `package.json` and `package-lock.json` synchronized for every dependency change.
 - Use HeroUI v3 and Tailwind CSS v4. Another component library requires an accepted architecture decision.

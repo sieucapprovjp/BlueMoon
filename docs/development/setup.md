@@ -18,7 +18,7 @@ The backend and PostgreSQL Compose configuration are initialized. The frontend r
 | Git | Current supported version | Yes |
 | JDK | 17 | For backend development |
 | Maven | 3.9.11, downloaded by Maven Wrapper 3.3.4 | No global Maven installation needed |
-| Node.js | 22 LTS | For frontend development |
+| Node.js | 24 LTS | For frontend development |
 | npm | Supplied with the approved Node.js release | For frontend dependencies and scripts |
 | Docker with Compose v2 | Current supported version | For local services |
 | PostgreSQL | 18 | Through Docker Compose |

@@ -289,3 +289,27 @@ ADR-004 through ADR-006 approve internal provisioning, email activation, and one
 ### Consequences
 
 The account schema can support activation, concurrent-device sessions, logout/revocation, disable/restore, and security investigation without coupling staff accounts to population data. Password policy, access/refresh-token lifetimes, email provider and failure feedback, password recovery, and endpoint contracts remain open because they do not alter the approved entity relationships. Raw passwords and tokens must never be logged or persisted.
+
+## ADR-010: Use Node.js 24 LTS As The Frontend Runtime
+
+- Date: 2026-10-19
+- Status: Accepted
+
+### Context
+
+ADR-002 and `tech_stack.md` selected Node.js 22 LTS as the frontend runtime before any frontend application exists. The development machine prepared for frontend initialization runs Node.js 24.14.1 with npm 11.11.0. By 2026-10-19, Node.js 24 is the current LTS line, and all approved frontend dependencies (React, Vite, HeroUI, Tailwind CSS, React Router, Axios, TanStack Query, Vitest, ESLint, Prettier) support it. Holding the repository on Node 22 LTS would require a team member to install and maintain a second runtime mismatched with the rest of the toolchain.
+
+### Options
+
+- Require all members to install Node.js 22 LTS to match the recorded stack.
+- Raise the recorded stack to Node.js 24 LTS and record it as an accepted architecture decision.
+
+### Decision
+
+- Use Node.js 24 LTS and the npm release supplied with it as the frontend runtime and package manager, replacing the Node.js 22 LTS selection in ADR-002.
+- CI and documentation must pin Node.js 24 LTS after frontend initialization.
+- The runtime version change does not alter any application dependency, framework version, or product behavior.
+
+### Consequences
+
+Developers keep a single current LTS runtime; the discrepancy between the documented and installed runtime is resolved before the first `npm ci`. ADR-002's original wording remains as history; this decision supersedes it for the Node.js version only. If Node.js 24 LTS reaches end of maintenance before the remaining milestones complete, a later decision must select the successor LTS line.

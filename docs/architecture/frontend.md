@@ -6,7 +6,7 @@ The frontend stack is selected but the application has not been initialized.
 
 ## Stack
 
-- Node.js 22 LTS and npm
+- Node.js 24 LTS and npm
 - React 19 with TypeScript 6
 - Vite 8
 - HeroUI 3 and Tailwind CSS 4

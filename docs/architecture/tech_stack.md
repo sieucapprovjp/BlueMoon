@@ -16,7 +16,7 @@ This is the final approved technology stack. Application dependency versions mus
 
 | Technology | Version | Purpose |
 | --- | --- | --- |
-| Node.js | 22 LTS | Frontend runtime and tooling |
+| Node.js | 24 LTS | Frontend runtime and tooling |
 | npm | Version supplied with the approved Node.js release | Package manager |
 | React | 19 | UI framework |
 | TypeScript | 6 | Statically typed frontend language |
