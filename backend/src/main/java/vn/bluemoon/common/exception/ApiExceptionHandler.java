@@ -15,6 +15,8 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.dao.DataIntegrityViolationException;
+import vn.bluemoon.apartment.service.ApartmentConflictException;
+import vn.bluemoon.apartment.service.ApartmentNotFoundException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -38,6 +40,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
     return new ResponseEntity<>(ApiError.of("VALIDATION_FAILED", "Input validation failed."),
         headers, HttpStatus.UNPROCESSABLE_ENTITY);
+  }
+
+  @ExceptionHandler(ApartmentNotFoundException.class)
+  ResponseEntity<ApiError> handleApartmentNotFound(ApartmentNotFoundException ex) {
+    return ResponseEntity.status(HttpStatus.NOT_FOUND)
+        .body(ApiError.of("RESOURCE_NOT_FOUND", ex.getMessage()));
+  }
+
+  @ExceptionHandler(ApartmentConflictException.class)
+  ResponseEntity<ApiError> handleApartmentConflict(ApartmentConflictException ex) {
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(ApiError.of("DATA_CONFLICT", ex.getMessage()));
   }
 
   @ExceptionHandler(DataIntegrityViolationException.class)
