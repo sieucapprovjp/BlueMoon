@@ -254,4 +254,36 @@ class ApartmentControllerTest {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.error.code").value("DATA_CONFLICT"));
   }
+
+  // ---------- restore ----------
+
+  @Test
+  void restoreReturns200WithoutRetiredAt() throws Exception {
+    when(service.restore(ID)).thenReturn(sample());
+
+    mvc.perform(post("/api/v1/apartments/{id}/restore", ID))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(ID.toString()))
+        .andExpect(jsonPath("$.retiredAt").doesNotExist());
+  }
+
+  @Test
+  void restoreNotFoundMapsTo404() throws Exception {
+    when(service.restore(any(UUID.class)))
+        .thenThrow(new ApartmentNotFoundException("apartment not found"));
+
+    mvc.perform(post("/api/v1/apartments/{id}/restore", UUID.randomUUID()))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+  }
+
+  @Test
+  void restoreAlreadyActiveMapsTo409() throws Exception {
+    when(service.restore(any(UUID.class)))
+        .thenThrow(new ApartmentConflictException("already active"));
+
+    mvc.perform(post("/api/v1/apartments/{id}/restore", ID))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("DATA_CONFLICT"));
+  }
 }

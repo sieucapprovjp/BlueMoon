@@ -81,6 +81,10 @@ public class Apartment {
     this.retiredAt = Instant.now();
   }
 
+  public void restore() {
+    this.retiredAt = null;
+  }
+
   public void updateDetails(String newCode, short newFloor, BigDecimal newArea) {
     this.code = normalizeCode(newCode);
     this.floor = newFloor;
