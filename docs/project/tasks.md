@@ -6,8 +6,6 @@ This file tracks repository-level work until the team adopts an issue tracker. K
 
 - [ ] Assign the five members to feature tasks, reviewers, and a milestone integration coordinator using `docs/development/team_workflow.md`.
 - [ ] Agree on the first-release scope and acceptance criteria.
-- [ ] Initialize the frontend application.
-- [ ] Add frontend application checks to CI after frontend initialization.
 - [ ] Define the first API resources in `contracts/openapi.yaml`.
 - [ ] Specify password policy, access/refresh-token lifetimes, password recovery, and the authentication API before implementing authentication (ADR-004 through ADR-006 and ADR-009).
 - [ ] Select the email provider/sender and define email-send failure feedback and recovery, local testing, and deployment configuration for staff activation (FR-AUTH-007).
@@ -22,6 +20,9 @@ This file tracks repository-level work until the team adopts an issue tracker. K
 
 ## Done
 
+- [x] Initialize the frontend application shell on 2026-10-24: Vite 8 + React 19 + TypeScript 6 scaffold, HeroUI 3 with Tailwind CSS 4, app shell (providers, router, placeholder/error pages, shared layout), Axios API boundary reading `VITE_API_ORIGIN`, Vitest + React Testing Library smoke tests, and Node 24 (`>=24 <25`) engines pinned (ADR-010).
+- [x] Replace template oxlint with ESLint 9 flat config (typescript-eslint, react-hooks, react-refresh, jsx-a11y, prettier interop) and Prettier with the Tailwind class-sorting plugin; add `lint`, `format`, `format:check`, and `typecheck` scripts (2026-10-24).
+- [x] Add frontend checks (lint, format, typecheck, build, tests) to CI (2026-10-24).
 - [x] Verify Docker Compose startup and healthy PostgreSQL 18.6 on 2026-10-14; use local port 5433 because native PostgreSQL occupies 5432. Run Maven `verify` with JVM UTC: 12 web tests and 6 integration tests pass, including clean-schema migration and sequential `V1` → `V2` → `V3` upgrades. Local runtime is JDK 21 with Java 17 compilation target; CI retains JDK 17.
 - [x] Implement the approved v1.0 schema as Flyway `V1`–`V3`: 22 tables, `btree_gist`, `pg_trgm`, UUIDv7 defaults, PostgreSQL 18 temporal constraints, receipt sequences, indexes, and sequential-upgrade integration coverage (ADR-007 through ADR-009).
 - [x] Organize documentation under product, architecture, development, and project folders and update repository references.

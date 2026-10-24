@@ -1,13 +1,13 @@
 # Bluemoon
 
-Bluemoon is a software project currently in the discovery and planning phase. This repository contains product documentation, architecture decisions, API contracts, backend code, and frontend code.
+Bluemoon is an apartment management system project. This repository contains product documentation, architecture decisions, API contracts, backend code, and frontend code.
 
 ## Status
 
 - Product scope: not finalized
 - Technology stack: finalized
 - Backend: foundation initialized; Flyway migrations define the approved v1.0 database schema
-- Frontend: not initialized
+- Frontend: application shell initialized (Vite, HeroUI, routing, API client, tests); product features not started
 
 ## Repository
 
@@ -42,4 +42,4 @@ See [`docs/project/project_map.md`](docs/project/project_map.md) for the complet
 
 For backend development, install JDK 17 and Docker Compose, then follow [`docs/development/setup.md`](docs/development/setup.md). Copy `.env.example` to an untracked `.env`, configure the local database password, run `docker compose up -d --wait`, and start the backend with `powershell -File scripts/backend.ps1 run` (Windows) or `bash scripts/backend.sh run` (macOS/Linux).
 
-`GET http://localhost:8080/health` returns `{"status":"ok"}`. Product APIs remain closed until authentication and feature permissions are implemented. The frontend has not been initialized.
+`GET http://localhost:8080/health` returns `{"status":"ok"}`. Product APIs remain closed until authentication and feature permissions are implemented. The frontend application shell is implemented; product features are not started.

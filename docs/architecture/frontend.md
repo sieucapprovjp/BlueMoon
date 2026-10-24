@@ -2,7 +2,7 @@
 
 ## Status
 
-The frontend stack is selected but the application has not been initialized.
+The frontend application shell is initialized: Vite 8 + React 19 + TypeScript 6, HeroUI 3 with Tailwind CSS 4, React Query and React Router providers, an Axios API boundary, Vitest with React Testing Library, and ESLint 9 + Prettier tooling. Product features are not started; the shell covers placeholder pages only. Frontend checks (lint, formatting, typecheck, build, tests) run in CI.
 
 ## Stack
 
@@ -25,28 +25,29 @@ Exact dependency versions are locked by `package.json` and `package-lock.json`. 
 - Integrate only through documented contracts.
 - Handle loading, empty, success, and error states.
 
-## Planned Structure
+## Structure
 
-These are the agreed paths for initialization, not existing application files:
+The agreed layout; existing paths are implemented, future paths are created as features need them:
 
 ```text
-frontend/src/
-  app/
-    providers/
-    router/
-  layouts/
-  components/
-  lib/api/
-  features/
-    <feature>/
-      api/
-      components/
-      pages/
-      types/
-  styles/
+frontend/
+  src/
+    app/
+      providers/AppProviders.tsx   # React Query + Router providers
+      router/                      # route composition
+      pages/                       # shared placeholder and error pages
+    layouts/ShellLayout.tsx
+    lib/api/                       # Axios instance and typed health call
+    components/                    # reusable UI (created when needed)
+    features/                      # business features (created per feature)
+      <feature>/api, components, pages, types
+    styles/global.css              # Tailwind 4 + HeroUI styles entry
+    test/setup.ts                  # Vitest + jest-dom setup
+  eslint.config.js                 # ESLint 9 flat config
+  .prettierrc.json / .prettierignore
 ```
 
-Colocate component and hook tests as `*.test.ts` or `*.test.tsx`. Create folders only as needed. Feature owners expose their route definitions for composition by `app/router`; the application shell and providers remain shared. `components` contains reusable UI, while business-specific UI stays in the feature.
+Colocate component and hook tests as `*.test.ts` or `*.test.tsx`. Feature owners expose their route definitions for composition by `app/router`; the application shell and providers remain shared. `components` contains reusable UI, while business-specific UI stays in the feature.
 
 ## State And Data
 
@@ -70,4 +71,4 @@ HeroUI is the component library and Tailwind CSS is the styling system. Material
 
 ## Verification
 
-Use Vitest and React Testing Library for frontend behavior. npm scripts for ESLint, Prettier, tests, TypeScript checking, and the Vite production build must run in CI after initialization.
+Use Vitest and React Testing Library for frontend behavior. `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run build`, and `npm run test` must pass before merging; CI executes them from `frontend/`.

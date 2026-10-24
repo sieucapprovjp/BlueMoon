@@ -2,7 +2,7 @@
 
 ## Current State
 
-The backend and PostgreSQL Compose configuration are initialized. The frontend remains planned; its commands below are not executable yet.
+The backend and PostgreSQL Compose configuration are initialized. The frontend application shell is initialized; its commands below are executable. Product feature work has not started.
 
 ## Repository Setup
 
@@ -51,7 +51,7 @@ The root `.env.example` defines the local environment. Copy it to an untracked r
 - The shared Axios base URL is an origin. Application calls use `/api/v1/...`; the health call uses `/health`.
 - Production configuration comes from Render environment settings; local `.env` files are not deployed. JWT variables will be added after the authentication policy is agreed.
 
-Compose and backend launchers exist. Frontend port handling and Vite configuration remain requirements for the frontend milestone.
+Compose and backend launchers exist. The frontend Vite configuration reads `FRONTEND_PORT` and `VITE_API_ORIGIN` from the root `.env` through Vite's `envDir` and enforces the strict port.
 
 ## First Backend Run
 
@@ -81,6 +81,9 @@ The first Maven run downloads Maven and dependencies and requires network access
 | Run frontend | `npm run dev` from `frontend/` |
 | Test frontend | `npm run test` from `frontend/` |
 | Lint frontend | `npm run lint` from `frontend/` |
+| Check frontend formatting | `npm run format:check` from `frontend/` |
+| Reformat frontend | `npm run format` from `frontend/` |
+| Typecheck frontend | `npm run typecheck` from `frontend/` |
 | Build frontend | `npm run build` from `frontend/` |
 | Start local services | `docker compose up -d --wait` from repository root |
 

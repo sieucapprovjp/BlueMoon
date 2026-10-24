@@ -42,4 +42,4 @@
 
 ## Dependency Direction
 
-The module boundaries are defined in `docs/architecture/architecture.md`, with paths in `docs/architecture/frontend.md` and `docs/architecture/backend.md`. Frontend and backend communicate through the OpenAPI contract. Backend cross-feature calls go through documented services; frontend features do not import each other's internals. The backend foundation exists; frontend initialization is pending.
+The module boundaries are defined in `docs/architecture/architecture.md`, with paths in `docs/architecture/frontend.md` and `docs/architecture/backend.md`. Frontend and backend communicate through the OpenAPI contract. Backend cross-feature calls go through documented services; frontend features do not import each other's internals. Both foundation applications exist; product features are not started.
