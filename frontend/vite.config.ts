@@ -1,6 +1,8 @@
+/// <reference types="vitest/config" />
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
+import tailwindcss from '@tailwindcss/vite'
 
 const srcDir = fileURLToPath(new URL('./src', import.meta.url))
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
@@ -10,7 +12,7 @@ export default defineConfig(({ mode }) => {
   const port = Number(env.FRONTEND_PORT) || 5173
 
   return {
-    plugins: [react()],
+    plugins: [react(), tailwindcss()],
     // The shared root .env defines VITE_API_ORIGIN and FRONTEND_PORT.
     envDir: repoRoot,
     resolve: {
@@ -28,6 +30,12 @@ export default defineConfig(({ mode }) => {
       // Serving a production build must use the same origin contract.
       port,
       strictPort: true,
+    },
+    test: {
+      environment: 'jsdom',
+      globals: false,
+      setupFiles: ['./src/test/setup.ts'],
+      css: false,
     },
   }
 })
