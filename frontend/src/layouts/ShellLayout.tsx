@@ -1,10 +1,23 @@
-import { Outlet } from 'react-router'
+import { NavLink, Outlet } from 'react-router'
 
-// Shared application shell. Authenticated chrome (navigation, user menu)
-// arrives with the authentication feature once the API is specified.
+// Shared application shell. Authenticated chrome (user menu) arrives with the
+// authentication feature once the API is specified.
 export function ShellLayout() {
   return (
     <div className="flex min-h-screen flex-col">
+      <header className="flex items-center gap-6 border-b border-default px-6 py-3">
+        <span className="text-lg font-semibold">BlueMoon</span>
+        <nav aria-label="Điều hướng chính">
+          <NavLink
+            to="/apartments"
+            className={({ isActive }) =>
+              isActive ? 'text-primary text-sm font-medium' : 'text-default-500 text-sm'
+            }
+          >
+            Căn hộ
+          </NavLink>
+        </nav>
+      </header>
       <Outlet />
     </div>
   )

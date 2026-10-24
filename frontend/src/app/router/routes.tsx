@@ -1,5 +1,5 @@
-import type { RouteObject } from 'react-router'
-import { PlaceholderPage } from '../pages/PlaceholderPage'
+import { Navigate, type RouteObject } from 'react-router'
+import { apartmentRoutes } from '@/features/apartment/routes'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { ShellLayout } from '@/layouts/ShellLayout'
 
@@ -10,7 +10,8 @@ export function createRootRoutes(): RouteObject[] {
     {
       element: <ShellLayout />,
       children: [
-        { path: '/', element: <PlaceholderPage /> },
+        { path: '/', element: <Navigate to="/apartments" replace /> },
+        ...apartmentRoutes,
         { path: '*', element: <NotFoundPage /> },
       ],
     },
