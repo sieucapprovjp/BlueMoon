@@ -27,7 +27,7 @@ The backend foundation is initialized. It provides a health endpoint, shared HTT
 
 ## Structure And Layers
 
-The base Java package is `vn.bluemoon`. The shared packages and `system/controller/HealthController` exist; `<feature>` illustrates the structure for future approved work:
+The base Java package is `vn.bluemoon`. The shared packages, `system/controller/HealthController`, and the `apartment` feature slice exist; `<feature>` illustrates the structure for future approved work:
 
 ```text
 backend/

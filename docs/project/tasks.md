@@ -17,8 +17,11 @@ This file tracks repository-level work until the team adopts an issue tracker. K
 ## In Progress
 
 - [ ] Review the initial repository and documentation structure.
+- [ ] Build the frontend slice for the apartment feature (list, create, edit, retire) against the approved contract.
 
 ## Done
+
+- [x] Implement the apartment vertical slice backend and tests on 2026-10-24: OpenAPI operations `listApartments`, `getApartment`, `createApartment`, `updateApartment`, `retireApartment`; `apartment` entity/repository/service/controller with code normalization, floor `1`–`30`, positive area, filter/pagination support, and `404`/`409`/`422` error mapping; `@WebMvcTest` controller tests and `@SpringBootTest` integration tests pass (27 web tests, 24 integration tests) against local PostgreSQL 18.6.
 
 - [x] Initialize the frontend application shell on 2026-10-24: Vite 8 + React 19 + TypeScript 6 scaffold, HeroUI 3 with Tailwind CSS 4, app shell (providers, router, placeholder/error pages, shared layout), Axios API boundary reading `VITE_API_ORIGIN`, Vitest + React Testing Library smoke tests, and Node 24 (`>=24 <25`) engines pinned (ADR-010).
 - [x] Replace template oxlint with ESLint 9 flat config (typescript-eslint, react-hooks, react-refresh, jsx-a11y, prettier interop) and Prettier with the Tailwind class-sorting plugin; add `lint`, `format`, `format:check`, and `typecheck` scripts (2026-10-24).

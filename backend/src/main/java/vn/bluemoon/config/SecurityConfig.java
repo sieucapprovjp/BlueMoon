@@ -38,6 +38,8 @@ public class SecurityConfig {
             auth.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**",
                 "/v3/api-docs.yaml", "/swagger-ui.html", "/swagger-ui/**").permitAll();
           }
+          // Auth policy deferred: apartments are open until the authentication milestone lands.
+          auth.requestMatchers("/api/v1/apartments/**").permitAll();
           // Authentication and feature permissions will replace this guard in their own milestone.
           auth.anyRequest().denyAll();
         })

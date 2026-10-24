@@ -31,6 +31,246 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+  /api/v1/apartments:
+    get:
+      operationId: listApartments
+      summary: List apartments with pagination and filters
+      description: Returns a paginated list of apartments. Supports filtering by code, floor, status, and area range.
+      security: []
+      tags:
+        - Apartments
+      parameters:
+        - name: page
+          in: query
+          description: Zero-based page index
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          description: Page size (1-100)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: sort
+          in: query
+          description: Sort order (field,asc or field,desc)
+          schema:
+            type: string
+            example: "code,asc"
+        - name: code
+          in: query
+          description: Filter by apartment code (partial match, case-insensitive)
+          schema:
+            type: string
+        - name: floor
+          in: query
+          description: Filter by exact floor number
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 30
+        - name: status
+          in: query
+          description: Filter by status
+          schema:
+            type: string
+            enum:
+              - ACTIVE
+              - RETIRED
+        - name: minArea
+          in: query
+          description: Minimum area in square meters
+          schema:
+            type: number
+            minimum: 0
+        - name: maxArea
+          in: query
+          description: Maximum area in square meters
+          schema:
+            type: number
+            minimum: 0
+      responses:
+        "200":
+          description: Paginated list of apartments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApartmentListResponse"
+        "400":
+          description: Malformed query parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Invalid query parameter values
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+    post:
+      operationId: createApartment
+      summary: Create a new apartment
+      description: Creates a new apartment without initial owner (ADR-007 ownership rule deferred). Code is automatically uppercased.
+      security: []
+      tags:
+        - Apartments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApartmentRequest"
+      responses:
+        "201":
+          description: Apartment created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApartmentResponse"
+        "400":
+          description: Malformed request body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Apartment code already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/apartments/{id}:
+    get:
+      operationId: getApartment
+      summary: Get apartment by ID
+      description: Returns detailed information about a specific apartment.
+      security: []
+      tags:
+        - Apartments
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Apartment UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Apartment details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApartmentResponse"
+        "404":
+          description: Apartment not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+    patch:
+      operationId: updateApartment
+      summary: Update apartment details
+      description: Updates apartment code, floor, or area. Code changes are automatically uppercased.
+      security: []
+      tags:
+        - Apartments
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Apartment UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApartmentRequest"
+      responses:
+        "200":
+          description: Apartment updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApartmentResponse"
+        "400":
+          description: Malformed request body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Apartment not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Apartment code already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/apartments/{id}/retire:
+    post:
+      operationId: retireApartment
+      summary: Retire an apartment
+      description: Marks an apartment as retired. Slice 1 implementation checks only if already retired; full validation (ownership, occupancy, charges) deferred to slice 2.
+      security: []
+      tags:
+        - Apartments
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Apartment UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Apartment retired successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApartmentResponse"
+        "404":
+          description: Apartment not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Apartment already retired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   parameters:
     Page:
@@ -133,3 +373,84 @@ components:
                 $ref: "#/components/schemas/ErrorDetail"
             requestId:
               type: string
+    ResourceId:
+      type: string
+      format: uuid
+      description: Universally unique identifier (UUIDv7).
+    Timestamp:
+      type: string
+      format: date-time
+      description: ISO 8601 timestamp in UTC.
+    ApartmentRequest:
+      type: object
+      description: Request payload for creating or updating an apartment.
+      required:
+        - code
+        - floor
+        - areaSquareMeters
+      properties:
+        code:
+          type: string
+          description: Unique apartment code (automatically uppercased by server).
+          minLength: 1
+          maxLength: 32
+          example: "A101"
+        floor:
+          type: integer
+          description: Floor number (1-30).
+          minimum: 1
+          maximum: 30
+          example: 1
+        areaSquareMeters:
+          type: number
+          description: Apartment area in square meters (must be positive).
+          exclusiveMinimum: 0
+          example: 75.5
+    ApartmentResponse:
+      type: object
+      description: Apartment resource representation.
+      required:
+        - id
+        - code
+        - floor
+        - areaSquareMeters
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: "#/components/schemas/ResourceId"
+        code:
+          type: string
+          description: Unique apartment code (uppercased).
+          example: "A101"
+        floor:
+          type: integer
+          description: Floor number.
+          example: 1
+        areaSquareMeters:
+          type: number
+          description: Apartment area in square meters.
+          example: 75.5
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+        updatedAt:
+          $ref: "#/components/schemas/Timestamp"
+        retiredAt:
+          allOf:
+            - $ref: "#/components/schemas/Timestamp"
+          description: Timestamp when the apartment was retired. Null if active.
+          nullable: true
+    ApartmentListResponse:
+      type: object
+      description: Paginated list of apartments.
+      required:
+        - items
+        - page
+      properties:
+        items:
+          type: array
+          description: Array of apartment resources.
+          items:
+            $ref: "#/components/schemas/ApartmentResponse"
+        page:
+          $ref: "#/components/schemas/PageMetadata"

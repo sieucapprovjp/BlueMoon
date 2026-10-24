@@ -36,7 +36,7 @@ Validation errors use `VALIDATION_FAILED` with typed details as documented in [`
 
 ## Authentication
 
-Protected endpoints will use JWT bearer authentication through Spring Security. The current foundation exposes only `GET /health` by default and denies other requests (`401` for anonymous requests, `403` for authenticated callers without access). No token issuance or verification exists yet. Token issuance, claims, expiration, refresh, revocation, and frontend storage rules must be approved before authentication endpoints are added.
+Protected endpoints will use JWT bearer authentication through Spring Security. No token issuance or verification exists yet, so security remains default-deny except for `GET /health` and the `/api/v1/apartments/**` operations, which are explicitly public until the authentication policy is approved (ADR-004 through ADR-006 and ADR-009). Other requests are denied (`401` for anonymous requests, `403` for authenticated callers without access). Token issuance, claims, expiration, refresh, revocation, and frontend storage rules must be approved before authentication endpoints are added.
 
 The `local` profile additionally exposes Swagger UI and generated API docs. They are disabled by default in other environments. `/health` reports process liveness; database connectivity is verified at startup and in integration tests rather than on every health request.
 
