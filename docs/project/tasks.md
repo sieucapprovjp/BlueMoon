@@ -12,7 +12,7 @@ This file tracks repository-level work until the team adopts an issue tracker. K
 - [ ] Complete the remaining policy-dependent acceptance criteria in PRD sections 9.2–9.3, then specify the account provisioning/email activation API contract (FR-AUTH-004 through FR-AUTH-013). The logical account database model is approved in ADR-009.
 - [ ] Implement the idempotent, concurrency-safe initial administrator bootstrap after the account schema and email delivery are approved: backend-only enable/email settings, empty-store guard, pending `ACCOUNT_ADMIN`, post-commit activation email, safe logging, and explicit pending-admin recovery (ADR-006; FR-AUTH-006).
 - [ ] Implement and verify administrator-issued staff accounts, activation email, password setup, and subsequent login after the outstanding decisions are resolved; cover invalid/expired/reused links, concurrent activation, pending-account access denial, and email failures (PRD section 9.2).
-- [ ] Verify the completed foundation setup on another team member's machine.
+- [ ] Verify the completed foundation setup on another team member's machine using `docs/development/onboarding_checklist.md`.
 
 ## In Progress
 

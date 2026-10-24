@@ -42,4 +42,6 @@ See [`docs/project/project_map.md`](docs/project/project_map.md) for the complet
 
 For backend development, install JDK 17 and Docker Compose, then follow [`docs/development/setup.md`](docs/development/setup.md). Copy `.env.example` to an untracked `.env`, configure the local database password, run `docker compose up -d --wait`, and start the backend with `powershell -File scripts/backend.ps1 run` (Windows) or `bash scripts/backend.sh run` (macOS/Linux).
 
+New team members: run [`docs/development/onboarding_checklist.md`](docs/development/onboarding_checklist.md) to verify the full stack on your machine before starting feature work.
+
 `GET http://localhost:8080/health` returns `{"status":"ok"}`. Product APIs remain closed until authentication and feature permissions are implemented. The frontend application shell is implemented; product features are not started.

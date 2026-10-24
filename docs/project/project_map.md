@@ -37,6 +37,7 @@
 | `docs/development/conventions.md` | Code and naming conventions change |
 | `docs/development/testing_strategy.md` | Test scope or verification practices change |
 | `docs/development/team_workflow.md` | Feature ownership, shared-file coordination, or review workflow changes |
+| `docs/development/onboarding_checklist.md` | Setup verification steps or prerequisites change |
 | `docs/project/tasks.md` | Backlog or completed work changes |
 | `docs/project/project_map.md` | Repository layout or document ownership changes |
 
