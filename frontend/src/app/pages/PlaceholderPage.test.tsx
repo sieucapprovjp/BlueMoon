@@ -11,7 +11,9 @@ vi.mock('@/lib/api/health', () => ({
 
 function renderPage(children: React.ReactNode) {
   return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <MemoryRouter initialEntries={['/']}>{children}</MemoryRouter>
     </QueryClientProvider>,
   )

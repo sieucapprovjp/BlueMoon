@@ -1,5 +1,5 @@
-@import "tailwindcss";
-@import "@heroui/styles";
+@import 'tailwindcss';
+@import '@heroui/styles';
 
 /* Import order matters (HeroUI v3 Quick Start): tailwindcss first.
    App-specific base styles stay minimal — HeroUI tokens drive the look. */

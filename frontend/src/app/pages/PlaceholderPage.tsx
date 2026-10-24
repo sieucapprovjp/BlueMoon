@@ -24,9 +24,7 @@ export function PlaceholderPage() {
       <p className="text-gray-600">
         Frontend shell đã sẵn sàng — đang chờ các API feature được approve trong contract.
       </p>
-      <Chip color={backendState.color}>
-        {backendState.text}
-      </Chip>
+      <Chip color={backendState.color}>{backendState.text}</Chip>
       <Button>HeroUI + Tailwind wired ✓</Button>
     </main>
   )

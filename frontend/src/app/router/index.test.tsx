@@ -7,7 +7,9 @@ import { createRootRoutes } from './routes'
 function renderRouted(initialEntry: string) {
   const router = createMemoryRouter(createRootRoutes(), { initialEntries: [initialEntry] })
   return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
