@@ -313,3 +313,29 @@ ADR-002 and `tech_stack.md` selected Node.js 22 LTS as the frontend runtime befo
 ### Consequences
 
 Developers keep a single current LTS runtime; the discrepancy between the documented and installed runtime is resolved before the first `npm ci`. ADR-002's original wording remains as history; this decision supersedes it for the Node.js version only. If Node.js 24 LTS reaches end of maintenance before the remaining milestones complete, a later decision must select the successor LTS line.
+
+## ADR-011: Allow Reversible Apartment Retirement In v1
+
+- Date: 2026-10-24
+- Status: Accepted
+
+### Context
+
+The apartment slice originally exposed only `POST /api/v1/apartments/{id}/retire`, making retirement one-way. `apartment.retired_at` is already a nullable timestamp, and listing, filtering, and future billing/occupancy work derive "active" from `retired_at IS NULL`, so an operator who retires the wrong apartment (or finishes a temporary closure) would otherwise need a manual database change.
+
+### Options
+
+- Keep retirement one-way in v1 and require a manual database fix for mistakes.
+- Add a restore operation that clears `retired_at`, without keeping history.
+- Add a retirement-history table and derive current state from it (deferred: needs a new table and migration).
+
+### Decision
+
+- Expose `POST /api/v1/apartments/{id}/restore` (`restoreApartment`) returning `200 ApartmentResponse`, `404 RESOURCE_NOT_FOUND` when the apartment does not exist, and `409 DATA_CONFLICT` when it is already active.
+- Treat retire and restore as status transitions on `apartment.retired_at`: retire sets the timestamp, restore clears it. v1 keeps no history, so restoring discards the previous retirement timestamp.
+- Keep `retiredAt` nullable and omitted from `ApartmentResponse` while the apartment is active; clients must treat a missing value as active.
+- Expose one confirmed status action per apartment row: "Ngưng" for active apartments and "Khôi phục" for retired ones.
+
+### Consequences
+
+Operators can undo a retirement immediately without a schema change, and every consumer keeps deriving status from `retired_at`. The trade-off is lost audit information about when an apartment was retired and restored; if billing, reporting, or compliance later needs that trail, a new ADR should add a status-history table consistent with ADR-007's temporal model. Concurrent retire/restore requests are resolved by the 409 rules, and clients refresh the list after either mutation.
