@@ -4,16 +4,25 @@ This file tracks repository-level work until the team adopts an issue tracker. K
 
 ## Backlog
 
-- [ ] Assign the five members to feature tasks, reviewers, and a milestone integration coordinator using `docs/development/team_workflow.md`.
-- [ ] Agree on the first-release scope and acceptance criteria.
-- [ ] Define the first API resources in `contracts/openapi.yaml`.
-- [ ] Specify password policy, access/refresh-token lifetimes, password recovery, and the authentication API before implementing authentication (ADR-004 through ADR-006 and ADR-009).
-- [ ] Select the email provider/sender and define email-send failure feedback and recovery, local testing, and deployment configuration for staff activation (FR-AUTH-007).
-- [ ] Complete the remaining policy-dependent acceptance criteria in PRD sections 9.2–9.3, then specify the account provisioning/email activation API contract (FR-AUTH-004 through FR-AUTH-013). The logical account database model is approved in ADR-009.
-- [ ] Implement the idempotent, concurrency-safe initial administrator bootstrap after the account schema and email delivery are approved: backend-only enable/email settings, empty-store guard, pending `ACCOUNT_ADMIN`, post-commit activation email, safe logging, and explicit pending-admin recovery (ADR-006; FR-AUTH-006).
-- [ ] Implement and verify administrator-issued staff accounts, activation email, password setup, and subsequent login after the outstanding decisions are resolved; cover invalid/expired/reused links, concurrent activation, pending-account access denial, and email failures (PRD section 9.2).
-- [ ] Verify the completed foundation setup on another team member's machine using `docs/development/onboarding_checklist.md`.
-- [ ] Add an apartment retirement history (retire/restore audit trail) when billing or reporting needs it; v1 clears `retired_at` on restore (ADR-011).
+Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication, B = apartment ownership/occupancy, C = person/household core, D = temporary absence/residence, E = fees/collection/statistics.
+
+- [ ] Map the five members to lanes A–E in `team_plan.md`, then record each task's owner, reviewer, and the first milestone integration coordinator using `docs/development/team_workflow.md`.
+- [ ] [All] Agree on the first-release scope and acceptance criteria.
+- [ ] Continue the contract-first workflow: each lane defines its API resources in `contracts/openapi.yaml` before implementation (next: people [C], fee rates and campaigns [E], ownership/occupancy [B], temporary records [D]).
+- [ ] [C] Build the person feature slice from its approved plan (list/get/create/update/archive/restore, accent-insensitive search, shared `PageMetadata`).
+- [ ] [C] Build the household core slice (household, membership, head terms; cross-row invariants 1–2) after the person slice.
+- [ ] [B] Define the ownership/occupancy API, then implement ownership transfer and occupancy with owner/household filters (invariants 3–4; FR-SEARCH-002) after the person/household core merges.
+- [ ] [D] Define the temporary absence/residence API and decide the FR-RES-007 authority export format with the project leader; implement after membership and occupancy exist.
+- [ ] [E] Build the `fee_rate` and `contribution_campaign` slices (no cross-lane dependencies).
+- [ ] [E] Implement billing cycle preview/confirmation and mandatory charges after apartment ownership exists (ADR-008).
+- [ ] [E] Implement payment receipts, allocations, reversals, contribution receipts, and statistics after charges exist (ADR-008).
+- [ ] [A] Specify password policy, access/refresh-token lifetimes, password recovery, and the authentication API before implementing authentication (ADR-004 through ADR-006 and ADR-009).
+- [ ] [A] Select the email provider/sender and define email-send failure feedback and recovery, local testing, and deployment configuration for staff activation (FR-AUTH-007).
+- [ ] [A] Complete the remaining policy-dependent acceptance criteria in PRD sections 9.2–9.3, then specify the account provisioning/email activation API contract (FR-AUTH-004 through FR-AUTH-013). The logical account database model is approved in ADR-009.
+- [ ] [A] Implement the idempotent, concurrency-safe initial administrator bootstrap after the account schema and email delivery are approved: backend-only enable/email settings, empty-store guard, pending `ACCOUNT_ADMIN`, post-commit activation email, safe logging, and explicit pending-admin recovery (ADR-006; FR-AUTH-006).
+- [ ] [A] Implement and verify administrator-issued staff accounts, activation email, password setup, and subsequent login after the outstanding decisions are resolved; cover invalid/expired/reused links, concurrent activation, pending-account access denial, and email failures (PRD section 9.2).
+- [ ] [All] Verify the completed foundation setup on another team member's machine using `docs/development/onboarding_checklist.md`.
+- [ ] [B] Add an apartment retirement history (retire/restore audit trail) when billing or reporting needs it; v1 clears `retired_at` on restore (ADR-011).
 
 ## In Progress
 
@@ -21,6 +30,7 @@ This file tracks repository-level work until the team adopts an issue tracker. K
 
 ## Done
 
+- [x] Create the team feature plan with five lanes (A–E), per-lane milestones, delivery waves, and open-decision routing (2026-11-14).
 - [x] Build the frontend slice for the apartment feature (list, create, edit, retire, restore) on 2026-10-24 against the approved contract: `src/features/apartment` feature module (typed API boundary, TanStack Query hooks, filter/validation helpers, HeroUI table/form/filter components, and one confirmed status dialog reused for retire and restore, with Vietnamese copy), `/apartments` list and form routes with `/` redirect and shell navigation, shared API error normalization in `src/lib/api/errors.ts`, and 42 Vitest + React Testing Library tests. `lint`, `format:check`, `typecheck`, `build`, and `test` pass; list/create/edit/retire/restore verified against the running backend.
 - [x] Implement the apartment vertical slice backend and tests on 2026-10-24: OpenAPI operations `listApartments`, `getApartment`, `createApartment`, `updateApartment`, `retireApartment`, `restoreApartment`; `apartment` entity/repository/service/controller with code normalization, floor `1`–`30`, positive area, filter/pagination support, reversible retire/restore status transitions, and `404`/`409`/`422` error mapping; `@WebMvcTest` controller tests and `@SpringBootTest` integration tests pass (30 web tests, 27 integration tests) against local PostgreSQL 18.6.
 - [x] Initialize the frontend application shell on 2026-10-24: Vite 8 + React 19 + TypeScript 6 scaffold, HeroUI 3 with Tailwind CSS 4, app shell (providers, router, placeholder/error pages, shared layout), Axios API boundary reading `VITE_API_ORIGIN`, Vitest + React Testing Library smoke tests, and Node 24 (`>=24 <25`) engines pinned (ADR-010).
