@@ -9,7 +9,7 @@ Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication,
 - [ ] Map the five members to lanes A–E in `team_plan.md`, then record each task's owner, reviewer, and the first milestone integration coordinator using `docs/development/team_workflow.md`.
 - [ ] [All] Agree on the first-release scope and acceptance criteria.
 - [ ] Continue the contract-first workflow: each lane defines its API resources in `contracts/openapi.yaml` before implementation (next: people [C], fee rates and campaigns [E], ownership/occupancy [B], temporary records [D]).
-- [ ] [C] Build the person feature slice from its approved plan (list/get/create/update/archive/restore, accent-insensitive search, shared `PageMetadata`).
+- [ ] [C] Build the person feature slice from [its approved plan](plans/person-slice.md) (list/get/create/update/archive/restore, accent-insensitive search, shared `PageMetadata`).
 - [ ] [C] Build the household core slice (household, membership, head terms; cross-row invariants 1–2) after the person slice.
 - [ ] [B] Define the ownership/occupancy API, then implement ownership transfer and occupancy with owner/household filters (invariants 3–4; FR-SEARCH-002) after the person/household core merges.
 - [ ] [D] Define the temporary absence/residence API and decide the FR-RES-007 authority export format with the project leader; implement after membership and occupancy exist.
