@@ -34,3 +34,6 @@ __pycache__/
 *.iml
 .DS_Store
 Thumbs.db
+
+# Local agent tooling state
+.commandcode/
