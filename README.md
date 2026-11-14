@@ -6,8 +6,8 @@ Bluemoon is an apartment management system project. This repository contains pro
 
 - Product scope: not finalized
 - Technology stack: finalized
-- Backend: foundation initialized; Flyway migrations define the approved v1.0 database schema
-- Frontend: application shell initialized (Vite, HeroUI, routing, API client, tests); product features not started
+- Backend: foundation initialized; Flyway migrations define the approved v1.0 schema and the apartment vertical slice is implemented
+- Frontend: application shell plus the apartment feature slice (list, create, edit, retire, restore)
 
 ## Repository
 
@@ -36,7 +36,7 @@ See [`docs/project/project_map.md`](docs/project/project_map.md) for the complet
 - Architecture: [system](docs/architecture/architecture.md), [decisions](docs/architecture/decisions.md), [technology stack](docs/architecture/tech_stack.md), [database schema](docs/architecture/database_schema.md)
 - Engineering: [frontend](docs/architecture/frontend.md), [backend](docs/architecture/backend.md), [API](docs/architecture/api.md), [error handling](docs/architecture/error_handling.md)
 - Development: [setup](docs/development/setup.md), [conventions](docs/development/conventions.md), [team workflow](docs/development/team_workflow.md), [testing strategy](docs/development/testing_strategy.md)
-- Project: [project map](docs/project/project_map.md), [tasks](docs/project/tasks.md)
+- Project: [project map](docs/project/project_map.md), [team plan](docs/project/team_plan.md), [tasks](docs/project/tasks.md)
 
 ## Development
 
@@ -44,4 +44,4 @@ For backend development, install JDK 17 and Docker Compose, then follow [`docs/d
 
 New team members: run [`docs/development/onboarding_checklist.md`](docs/development/onboarding_checklist.md) to verify the full stack on your machine before starting feature work.
 
-`GET http://localhost:8080/health` returns `{"status":"ok"}`. Product APIs remain closed until authentication and feature permissions are implemented. The frontend application shell is implemented; product features are not started.
+`GET http://localhost:8080/health` returns `{"status":"ok"}`. Product APIs remain closed until authentication and feature permissions are implemented. The apartment feature slice is implemented on both applications; remaining product features follow [`docs/project/team_plan.md`](docs/project/team_plan.md).

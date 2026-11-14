@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { Toast } from '@heroui/react'
 import type { PropsWithChildren } from 'react'
 
 const queryClient = new QueryClient({
@@ -14,5 +15,10 @@ const queryClient = new QueryClient({
 })
 
 export function AppProviders({ children }: PropsWithChildren) {
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  return (
+    <QueryClientProvider client={queryClient}>
+      {children}
+      <Toast.Provider />
+    </QueryClientProvider>
+  )
 }

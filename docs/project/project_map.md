@@ -39,8 +39,9 @@
 | `docs/development/team_workflow.md` | Feature ownership, shared-file coordination, or review workflow changes |
 | `docs/development/onboarding_checklist.md` | Setup verification steps or prerequisites change |
 | `docs/project/tasks.md` | Backlog or completed work changes |
+| `docs/project/team_plan.md` | Lane assignments, delivery waves, or decision routing change |
 | `docs/project/project_map.md` | Repository layout or document ownership changes |
 
 ## Dependency Direction
 
-The module boundaries are defined in `docs/architecture/architecture.md`, with paths in `docs/architecture/frontend.md` and `docs/architecture/backend.md`. Frontend and backend communicate through the OpenAPI contract. Backend cross-feature calls go through documented services; frontend features do not import each other's internals. Both foundation applications exist; product features are not started.
+The module boundaries are defined in `docs/architecture/architecture.md`, with paths in `docs/architecture/frontend.md` and `docs/architecture/backend.md`. Frontend and backend communicate through the OpenAPI contract. Backend cross-feature calls go through documented services; frontend features do not import each other's internals. Both foundation applications exist; the apartment slice is implemented and remaining product features follow `docs/project/team_plan.md`.

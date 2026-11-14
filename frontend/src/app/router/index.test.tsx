@@ -1,8 +1,20 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import { RouterProvider, createMemoryRouter } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createRootRoutes } from './routes'
+
+vi.mock('@/features/apartment/api/apartments', () => ({
+  listApartments: vi.fn().mockResolvedValue({
+    items: [],
+    page: { page: 0, size: 20, totalElements: 0, totalPages: 0 },
+  }),
+  getApartment: vi.fn(),
+  createApartment: vi.fn(),
+  updateApartment: vi.fn(),
+  retireApartment: vi.fn(),
+  restoreApartment: vi.fn(),
+}))
 
 function renderRouted(initialEntry: string) {
   const router = createMemoryRouter(createRootRoutes(), { initialEntries: [initialEntry] })
@@ -16,9 +28,9 @@ function renderRouted(initialEntry: string) {
 }
 
 describe('rootRouter', () => {
-  it('renders the placeholder page at /', () => {
+  it('opens the apartment workspace from /', async () => {
     renderRouted('/')
-    expect(screen.getByRole('heading', { name: 'BlueMoon' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Căn hộ' })).toBeInTheDocument()
   })
 
   it('routes unknown paths to the 404 page', () => {

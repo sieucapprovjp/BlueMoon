@@ -73,4 +73,10 @@ public class ApartmentController {
   public ResponseEntity<ApartmentResponse> retire(@PathVariable UUID id) {
     return ResponseEntity.ok(service.retire(id));
   }
+
+  @PostMapping("/{id}/restore")
+  @Operation(operationId = "restoreApartment", summary = "Restore a retired apartment")
+  public ResponseEntity<ApartmentResponse> restore(@PathVariable UUID id) {
+    return ResponseEntity.ok(service.restore(id));
+  }
 }

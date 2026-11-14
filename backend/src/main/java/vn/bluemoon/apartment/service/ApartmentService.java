@@ -93,6 +93,16 @@ public class ApartmentService {
     return ApartmentResponse.from(apartment);
   }
 
+  @Transactional
+  public ApartmentResponse restore(UUID id) {
+    Apartment apartment = findOrThrow(id);
+    if (!apartment.isRetired()) {
+      throw new ApartmentConflictException("Apartment is already active.");
+    }
+    apartment.restore();
+    return ApartmentResponse.from(apartment);
+  }
+
   private Apartment findOrThrow(UUID id) {
     return repository.findById(id)
         .orElseThrow(() -> new ApartmentNotFoundException("Apartment not found: " + id));

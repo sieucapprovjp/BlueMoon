@@ -318,4 +318,44 @@ class ApartmentIT {
     assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     assertThat(errorCode(resp)).isEqualTo("RESOURCE_NOT_FOUND");
   }
+
+  // ── RESTORE ────────────────────────────────────────────────────────
+
+  @Test
+  void restore_retiredApartment_returns200_withoutRetiredAt() {
+    UUID id = insertRawApartment(code("RES1"), (short) 5, new BigDecimal("68"));
+    jdbc.update("UPDATE apartment SET retired_at = NOW() WHERE id = ?", id);
+
+    ResponseEntity<Map> resp = http.postForEntity(
+        "/api/v1/apartments/" + id + "/restore",
+        new HttpEntity<>(jsonHeaders()), Map.class);
+
+    assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(body(resp)).doesNotContainKey("retiredAt");   // NON_NULL omission
+    assertThat(jdbc.queryForObject(
+        "SELECT COUNT(*) FROM apartment WHERE id = ? AND retired_at IS NULL", Integer.class, id))
+        .isEqualTo(1);
+  }
+
+  @Test
+  void restore_activeApartment_returns409() {
+    UUID id = insertRawApartment(code("RES2"), (short) 5, new BigDecimal("68"));
+
+    ResponseEntity<Map> resp = http.postForEntity(
+        "/api/v1/apartments/" + id + "/restore",
+        new HttpEntity<>(jsonHeaders()), Map.class);
+
+    assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(errorCode(resp)).isEqualTo("DATA_CONFLICT");
+  }
+
+  @Test
+  void restore_missing_returns404() {
+    ResponseEntity<Map> resp = http.postForEntity(
+        "/api/v1/apartments/" + UUID.randomUUID() + "/restore",
+        new HttpEntity<>(jsonHeaders()), Map.class);
+
+    assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(errorCode(resp)).isEqualTo("RESOURCE_NOT_FOUND");
+  }
 }

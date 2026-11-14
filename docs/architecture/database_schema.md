@@ -332,7 +332,7 @@ Indexes: unique partial `national_id`; btree on `email` and `phone`; GIN `search
 | `code` | `varchar(32)` | No | Trimmed uppercase business code; unique |
 | `floor` | `smallint` | No | Between 1 and 30 |
 | `area_square_meters` | `numeric(10,2)` | No | Greater than zero |
-| `retired_at` | `timestamptz` | Yes | Logical retirement; forbidden while current ownership/occupancy or unsettled charges exist |
+| `retired_at` | `timestamptz` | Yes | Logical retirement; cleared when the apartment is restored (ADR-011); forbidden while current ownership/occupancy or unsettled charges exist |
 | `created_at`, `updated_at` | `timestamptz` | No | Audit instants |
 | `created_by`, `updated_by` | `uuid` | Yes | FKs to `account` |
 

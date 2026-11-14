@@ -97,9 +97,12 @@ class DatabaseSchemaIT {
   void rejectsOverlappingApartmentOwnership() {
     UUID ownerOne = insertPerson("Nguyen Van A", "nguyen van a", "owner-a@example.com", "000000000001");
     UUID ownerTwo = insertPerson("Nguyen Van B", "nguyen van b", "owner-b@example.com", "000000000002");
+    // Unique per run: the local database may already hold demo rows, and this
+    // test only needs a code that satisfies the unique/normalized constraint.
+    String code = "OWN" + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
     UUID apartment = jdbc.queryForObject(
-        "INSERT INTO apartment (code, floor, area_square_meters) VALUES ('A101', 1, 72.50) RETURNING id",
-        UUID.class);
+        "INSERT INTO apartment (code, floor, area_square_meters) VALUES (?, 1, 72.50) RETURNING id",
+        UUID.class, code);
     jdbc.update(
         "INSERT INTO apartment_ownership (apartment_id, owner_person_id, valid_period) VALUES (?, ?, daterange('2026-01-01', '2027-01-01', '[)'))",
         apartment,

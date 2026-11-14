@@ -2,7 +2,7 @@
 
 ## Status
 
-The frontend application shell is initialized: Vite 8 + React 19 + TypeScript 6, HeroUI 3 with Tailwind CSS 4, React Query and React Router providers, an Axios API boundary, Vitest with React Testing Library, and ESLint 9 + Prettier tooling. Product features are not started; the shell covers placeholder pages only. Frontend checks (lint, formatting, typecheck, build, tests) run in CI.
+The frontend application shell is initialized: Vite 8 + React 19 + TypeScript 6, HeroUI 3 with Tailwind CSS 4, React Query and React Router providers, an Axios API boundary, Vitest with React Testing Library, and ESLint 9 + Prettier tooling. The first product slice is implemented: the apartment feature (`src/features/apartment`) lists, creates, edits, retires, and restores apartments through the approved contract, with `/` redirecting to `/apartments`. Frontend checks (lint, formatting, typecheck, build, tests) run in CI.
 
 ## Stack
 
@@ -35,12 +35,12 @@ frontend/
     app/
       providers/AppProviders.tsx   # React Query + Router providers
       router/                      # route composition
-      pages/                       # shared placeholder and error pages
+      pages/                       # shared error pages
     layouts/ShellLayout.tsx
-    lib/api/                       # Axios instance and typed health call
+    lib/api/                       # Axios instance, health call, error normalization
     components/                    # reusable UI (created when needed)
     features/                      # business features (created per feature)
-      <feature>/api, components, pages, types
+      <feature>/api, components, pages, queries, types
     styles/global.css              # Tailwind 4 + HeroUI styles entry
     test/setup.ts                  # Vitest + jest-dom setup
   eslint.config.js                 # ESLint 9 flat config
@@ -53,7 +53,7 @@ Colocate component and hook tests as `*.test.ts` or `*.test.tsx`. Feature owners
 
 - Server-state approach: TanStack Query
 - Local-state approach: React component state; use context for genuinely shared UI state when needed
-- Form handling: to be defined
+- Form handling: React controlled component state plus HeroUI `TextField`/`NumberField` composition. Feature-local validation helpers (for example `features/apartment/validation.ts`) produce field errors for usability, while API field errors from `422`/`409` responses are mapped back onto the same fields. No form library is used in v1.
 - HTTP client: a configured Axios instance at the API boundary
 - Routing: React Router
 - Authentication state and token storage: to be defined before implementation

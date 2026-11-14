@@ -271,6 +271,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+  /api/v1/apartments/{id}/restore:
+    post:
+      operationId: restoreApartment
+      summary: Restore a retired apartment
+      description: Returns a retired apartment to active use by clearing its retirement timestamp. Slice 1 implementation checks only if already active; full validation (ownership, occupancy, charges) deferred to slice 2.
+      security: []
+      tags:
+        - Apartments
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Apartment UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Apartment restored successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApartmentResponse"
+        "404":
+          description: Apartment not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Apartment is already active
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   parameters:
     Page:
@@ -438,7 +474,7 @@ components:
         retiredAt:
           allOf:
             - $ref: "#/components/schemas/Timestamp"
-          description: Timestamp when the apartment was retired. Null if active.
+          description: Timestamp when the apartment was retired. Omitted while the apartment is active.
           nullable: true
     ApartmentListResponse:
       type: object
