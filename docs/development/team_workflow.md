@@ -4,7 +4,7 @@
 
 The team has five members and divides work by feature. A feature owner delivers its frontend, backend, API contract, database migrations, tests, and documentation together. There are no separate frontend and backend handoff queues. [`docs/project/team_plan.md`](../project/team_plan.md) assigns the five feature lanes (A–E), their milestones, and delivery waves; per-task owner and reviewer assignments refine it as members are mapped to lanes.
 
-For every task, record one owner and one reviewer in `docs/project/tasks.md` or the linked issue. Actual member assignments remain unassigned until the team provides names and agrees on scope.
+For every task, record one owner and one reviewer in `docs/project/tasks.md` or the linked issue. Members are mapped to lanes in [`team_plan.md`](../project/team_plan.md) as of 2026-11-15.
 
 One of the five members also coordinates integration for each milestone. This is a rotating responsibility, not a sixth position or an exclusive owner of shared code. The coordinator keeps shared-file changes and migration ordering consistent.
 

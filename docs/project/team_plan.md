@@ -4,7 +4,19 @@
 
 Created 2026-11-14. This plan assigns the five team members to feature lanes under [ADR-003](../architecture/decisions.md): one owner per lane delivers the contract, backend, frontend, tests, and documentation, and a reviewer from another lane approves each PR. Flyway migrations `V1`–`V3` already create all 22 approved tables, so no lane needs a new migration initially. If a lane later needs DDL, reserve the next version through the migration ledger in [`database_schema.md`](../architecture/database_schema.md).
 
-Owner names remain to be mapped by the team; lane B is the owner of the completed apartment slice.
+Members are mapped to lanes as of 2026-11-15; lane B is the owner of the completed apartment slice.
+
+## Member Assignment
+
+| Member | Lane | Scope |
+| --- | --- | --- |
+| Việt Hưng | A | Account and authentication |
+| Hùng Lâm | B | Apartment ownership and occupancy (completed apartment slice) |
+| Khánh Phùng | C | Person and household core (critical path) |
+| Nguyễn Huy Hoàng | D + E4 | Temporary absence and residence, statistics (E4) |
+| htran | E1–E3 | Fee rates, contribution campaigns, billing, and collection |
+
+Lane E is split by milestone rather than by feature: E1–E3 (rates, campaigns, billing, collection) stay with one owner because invariants 5–10 are inseparable, while E4 (statistics) pairs with the light lane D for workload balance. Each PR is reviewed by the owner of a different lane; suggested pairs are A↔B, C↔E1–E3, and (D+E4)↔B.
 
 ## Lane Overview
 
@@ -99,7 +111,7 @@ Critical path: B2/B3 and D2 wait on this lane.
 ## Coordination Rules
 
 1. Contract-first per slice: PR against `contracts/openapi.yaml`, reviewed by another lane's owner, before implementation.
-2. One coherent increment per PR, CI green, conventional commits; the integration coordinator rotates per milestone — propose the lane C owner for wave 1 because lane C is the critical path.
+2. One coherent increment per PR, CI green, conventional commits; the integration coordinator rotates per milestone — Khánh Phùng (lane C) coordinates wave 1 because lane C is the critical path.
 3. Cross-feature access goes through documented service interfaces only; never another feature's repository or entities.
 4. Each lane temporarily adds a commented `permitAll` rule for its paths in `SecurityConfig` until A6 replaces them with JWT guards per FR-AUTH-014.
 5. Never infer an open product decision — route it through the project leader first (see below).

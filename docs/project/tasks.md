@@ -6,7 +6,6 @@ This file tracks repository-level work until the team adopts an issue tracker. K
 
 Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication, B = apartment ownership/occupancy, C = person/household core, D = temporary absence/residence, E = fees/collection/statistics.
 
-- [ ] Map the five members to lanes A–E in `team_plan.md`, then record each task's owner, reviewer, and the first milestone integration coordinator using `docs/development/team_workflow.md`.
 - [ ] [All] Agree on the first-release scope and acceptance criteria.
 - [ ] Continue the contract-first workflow: each lane defines its API resources in `contracts/openapi.yaml` before implementation (next: people [C], fee rates and campaigns [E], ownership/occupancy [B], temporary records [D]).
 - [ ] [C] Build the person feature slice from [its approved plan](plans/person-slice.md) (list/get/create/update/archive/restore, accent-insensitive search, shared `PageMetadata`).
@@ -30,6 +29,7 @@ Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication,
 
 ## Done
 
+- [x] Map the five members to lanes A–E in `team_plan.md` (A: Việt Hưng, B: Hùng Lâm, C: Khánh Phùng, D+E4: Nguyễn Huy Hoàng, E1–E3: htran); suggested reviewer pairs A↔B, C↔E1–E3, (D+E4)↔B; wave 1 integration coordinator: Khánh Phùng (2026-11-15).
 - [x] Create the team feature plan with five lanes (A–E), per-lane milestones, delivery waves, and open-decision routing (2026-11-14).
 - [x] Build the frontend slice for the apartment feature (list, create, edit, retire, restore) on 2026-10-24 against the approved contract: `src/features/apartment` feature module (typed API boundary, TanStack Query hooks, filter/validation helpers, HeroUI table/form/filter components, and one confirmed status dialog reused for retire and restore, with Vietnamese copy), `/apartments` list and form routes with `/` redirect and shell navigation, shared API error normalization in `src/lib/api/errors.ts`, and 42 Vitest + React Testing Library tests. `lint`, `format:check`, `typecheck`, `build`, and `test` pass; list/create/edit/retire/restore verified against the running backend.
 - [x] Implement the apartment vertical slice backend and tests on 2026-10-24: OpenAPI operations `listApartments`, `getApartment`, `createApartment`, `updateApartment`, `retireApartment`, `restoreApartment`; `apartment` entity/repository/service/controller with code normalization, floor `1`–`30`, positive area, filter/pagination support, reversible retire/restore status transitions, and `404`/`409`/`422` error mapping; `@WebMvcTest` controller tests and `@SpringBootTest` integration tests pass (30 web tests, 27 integration tests) against local PostgreSQL 18.6.
