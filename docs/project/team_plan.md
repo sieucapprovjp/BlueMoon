@@ -34,8 +34,8 @@ Invariant numbers refer to the cross-row transaction invariants in [`database_sc
 
 **Milestones:**
 
-1. **A1 — Decision packet (no code).** Draft the open decisions for the project leader, then record the accepted result as a new ADR and update PRD sections 9.2–9.3: password policy; access-token and refresh-session lifetimes and rotation window; email provider, local testing approach, and send-failure handling; whether password recovery is required (PRD open question 1).
-2. **A2 — Contract.** Add `Accounts` and `Auth` tags to `contracts/openapi.yaml`: `issueStaffAccount`, `listAccounts`, `disableStaffAccount`, `restoreStaffAccount`, `sendReplacementActivationLink`, `activateAccount`, `login`, `refresh`, `logout`, `getCurrentAccount` (`/api/v1/me`), `updateMyProfile`, `changeMyPassword`. The ADR-006 bootstrap exposes no public endpoint.
+1. **A1 — Decision packet (no code).** Draft the open decisions for the project leader, then record the accepted result as a new ADR and update PRD sections 9.2–9.3: password policy; access-token and refresh-session lifetimes and rotation window; email provider, local testing approach, and send-failure handling; whether password recovery is required (PRD open question 1). Completed 2026-11-15: the leader decided directly and [ADR-012](../architecture/decisions.md) records the password policy, token lifetimes, Gmail delivery, send-failure handling, and self-service reset.
+2. **A2 — Contract.** Add `Accounts` and `Auth` tags to `contracts/openapi.yaml`: `issueStaffAccount`, `listAccounts`, `disableStaffAccount`, `restoreStaffAccount`, `sendReplacementActivationLink`, `activateAccount`, `login`, `refresh`, `logout`, `getCurrentAccount` (`/api/v1/me`), `updateMyProfile`, `changeMyPassword`, `requestPasswordReset`, `resetPassword` (ADR-012). The ADR-006 bootstrap exposes no public endpoint.
 3. **A3 — Backend bootstrap (ADR-006).** Backend-only enable/email configuration, empty-store guard inside one transaction, exactly one pending `ACCOUNT_ADMIN`, post-commit event to the email adapter, operator-only recovery command that rotates the pending token while no activated administrator exists. Logs never contain passwords, raw tokens, or mail credentials.
 4. **A4 — Backend auth core.** Administrator-issued staff accounts; activation tokens stored only as hashes with 24-hour single-use validity and replacement invalidation; login with short-lived JWT access tokens and rotating refresh sessions with reuse detection and family revocation; disable/restore with actor, time, and reason and session revocation; self profile update and password change revoking other sessions.
 5. **A5 — Frontend auth.** Login page; public activation route outside the shell; administrator screens (issue account, staff list with disable/restore); personal profile and password change. Record the frontend authentication-state and token-storage decision in [`frontend.md`](../architecture/frontend.md) before implementation.
@@ -120,7 +120,7 @@ Critical path: B2/B3 and D2 wait on this lane.
 
 | Decision | Owning lane | Blocks |
 | --- | --- | --- |
-| Password policy, token lifetimes, password recovery, email provider and send-failure handling | A | All of lane A beyond A1; A6 guards |
+| Password policy, token lifetimes, password recovery, email provider and send-failure handling | A — decided 2026-11-15 in [ADR-012](../architecture/decisions.md) | Nothing; A1 complete |
 | Operational fee rates before the first billing cycle | E | First `confirmBillingCycle` |
 | FR-RES-007 authority export format | D | Export implementation |
 | Endpoint shapes and screen flows | Each lane via its contract PR | That slice's implementation |

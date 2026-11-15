@@ -339,3 +339,31 @@ The apartment slice originally exposed only `POST /api/v1/apartments/{id}/retire
 ### Consequences
 
 Operators can undo a retirement immediately without a schema change, and every consumer keeps deriving status from `retired_at`. The trade-off is lost audit information about when an apartment was retired and restored; if billing, reporting, or compliance later needs that trail, a new ADR should add a status-history table consistent with ADR-007's temporal model. Concurrent retire/restore requests are resolved by the 409 rules, and clients refresh the list after either mutation.
+
+## ADR-012: Set Authentication Password, Token, And Email-Delivery Policy
+
+- Date: 2026-11-15
+- Status: Accepted
+
+### Context
+
+ADR-004 through ADR-006 and ADR-009 approved internal provisioning, emailed activation links, one bootstrap administrator, and hashed rotating refresh sessions, but left four policies open: password validation, access/refresh-token lifetimes, the email provider with send-failure handling, and whether self-service password recovery exists (PRD open question 1). Lane A cannot implement the authentication contract and backend until these are set, so the project leader decided them directly on 2026-11-15.
+
+### Options
+
+- Password: length-only, length plus composition rules, or length plus a common-password blocklist.
+- Tokens: short access tokens with short refresh sessions, medium access tokens with long refresh sessions, or very short access tokens with daily refresh.
+- Email: a fixed Gmail SMTP app password, configurable SMTP with a local capture service, or a third-party email API.
+- Recovery: none in v1 with administrator assistance, or a self-service emailed reset link.
+
+### Decision
+
+1. Password policy: minimum 8 characters with at least one uppercase letter, one lowercase letter, and one digit, enforced at activation, password change, and password reset. No other composition or history rules in v1.
+2. Token lifetimes: access tokens live 30 minutes. Refresh sessions live 30 days measured from the last use (sliding), rotate on every refresh per ADR-009, and reuse detection revokes the token family.
+3. Email delivery: Gmail SMTP (`smtp.gmail.com:587`) authenticated by a Gmail app password supplied through backend-only configuration (environment variables only; never in source, migrations, or logs). For local testing the same configuration may point at a local capture service such as Mailpit; deployed environments use Gmail.
+4. Send-failure handling: the send attempt runs after the database transaction commits, so it cannot roll back account or token creation. The issuing and bootstrap operations report the send outcome (sent/failed). A failure leaves the account `PENDING_ACTIVATION` with a valid 24-hour link, is logged without credentials or raw tokens, and is recovered by the administrator sending a replacement activation link (ADR-005) or, for the initial administrator, the operator recovery command (ADR-006).
+5. Password recovery: v1 includes self-service reset. `requestPasswordReset` accepts any submitted email and always responds identically (no account enumeration), and emails a single-use 24-hour reset link only for `ACTIVE` accounts. `resetPassword` validates the same password policy, consumes the token, and revokes every refresh session of that account. Replacement activation links stay limited to unactivated accounts (ADR-005); `PENDING_ACTIVATION` and `DISABLED` accounts keep using the existing activation paths.
+
+### Consequences
+
+Lane A can implement A2–A6 without further product decisions. The contract gains two public operations, `requestPasswordReset` and `resetPassword`, whose anti-enumeration semantics must be preserved in every response. Public reset endpoints need basic throttling; the exact mechanism is decided in the A2 contract PR. The 30-day sliding refresh session favors convenience on trusted devices, so losing a device requires the administrator to disable the account, which revokes all sessions per ADR-009. Gmail app passwords depend on the Google account owner enabling two-step verification and generating the app password outside the application.
