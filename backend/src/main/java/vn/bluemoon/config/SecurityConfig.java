@@ -40,6 +40,8 @@ public class SecurityConfig {
           }
           // Auth policy deferred: apartments are open until the authentication milestone lands.
           auth.requestMatchers("/api/v1/apartments/**").permitAll();
+          // Auth policy deferred: people are open until the authentication milestone lands.
+          auth.requestMatchers("/api/v1/people/**").permitAll();
           // Authentication and feature permissions will replace this guard in their own milestone.
           auth.anyRequest().denyAll();
         })
@@ -52,7 +54,7 @@ public class SecurityConfig {
   }
 
   @Bean
-  CorsConfigurationSource corsConfigurationSource(@Value("${FRONTEND_ORIGIN}") String origin) {
+  CorsConfigurationSource corsConfigurationSource(@Value("${FRONTEND_ORIGIN:http://localhost:3000}") String origin) {
     URI uri = URI.create(origin);
     if (!("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))
         || uri.getHost() == null || uri.getUserInfo() != null || uri.getQuery() != null

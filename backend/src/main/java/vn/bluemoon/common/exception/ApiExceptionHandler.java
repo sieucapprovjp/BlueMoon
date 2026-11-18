@@ -17,6 +17,8 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.dao.DataIntegrityViolationException;
 import vn.bluemoon.apartment.service.ApartmentConflictException;
 import vn.bluemoon.apartment.service.ApartmentNotFoundException;
+import vn.bluemoon.person.service.PersonConflictException;
+import vn.bluemoon.person.service.PersonNotFoundException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -58,6 +60,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   ResponseEntity<ApiError> handleDataConflict(DataIntegrityViolationException ex) {
     return ResponseEntity.status(HttpStatus.CONFLICT)
         .body(ApiError.of("DATA_CONFLICT", "The change conflicts with existing data."));
+  }
+
+  @ExceptionHandler(PersonNotFoundException.class)
+  ResponseEntity<ApiError> handlePersonNotFound(PersonNotFoundException ex) {
+    return ResponseEntity.status(HttpStatus.NOT_FOUND)
+        .body(ApiError.of("RESOURCE_NOT_FOUND", ex.getMessage()));
+  }
+
+  @ExceptionHandler(PersonConflictException.class)
+  ResponseEntity<ApiError> handlePersonConflict(PersonConflictException ex) {
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(ApiError.of("DATA_CONFLICT", ex.getMessage()));
   }
 
   @Override
