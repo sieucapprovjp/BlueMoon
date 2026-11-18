@@ -30,7 +30,7 @@ import vn.bluemoon.apartment.dto.ApartmentFilter;
 import vn.bluemoon.apartment.dto.ApartmentListResponse;
 import vn.bluemoon.apartment.dto.ApartmentRequest;
 import vn.bluemoon.apartment.dto.ApartmentResponse;
-import vn.bluemoon.apartment.dto.PageMetadata;
+import vn.bluemoon.common.dto.PageMetadata;
 import vn.bluemoon.apartment.service.ApartmentConflictException;
 import vn.bluemoon.apartment.service.ApartmentNotFoundException;
 import vn.bluemoon.apartment.service.ApartmentService;
