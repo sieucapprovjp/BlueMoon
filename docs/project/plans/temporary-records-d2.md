@@ -56,6 +56,8 @@ git diff --check
 
 `TemporaryRecordWebTest` covers request binding, missing/blank/unknown fields, date syntax, query validation, and errors. Service tests cover the building-date/UTC boundary and rejecting non-current membership before a write. `TemporaryRecordIT` exercises real HTTP/database registration, end/cancel, temporal coverage failures, rollback, per-person overlap and adjacency, date filters, stable pagination, missing references, unchanged membership, and concurrent writes. Test fixtures use isolated generated IDs and are removed after each case.
 
-Local Docker is installed but its daemon is unavailable and starting it requires host administrator access. Local unit/web tests run on Java 17; PostgreSQL integration verification runs on the existing CI PostgreSQL 18 service. Record final results after CI completes.
+Verification on 2026-11-20: 48 unit/web tests pass locally on Java 17, including 18 D2 cases; all nine OpenAPI/payload tests pass. The [initial CI run](https://github.com/sieucapprovjp/Project_CNPM/actions/runs/44631176515) passes repository validation, backend build and PostgreSQL 18 integration (54 cases, including 27 D2 cases), and all frontend checks. Subsequent request-validation refinements are also covered by the branch's CI before handoff. `git diff --check` passes. A merge simulation with B1 `fe3c7c1` is clean; neither B1 nor main is merged or changed.
+
+Local Docker is installed but its daemon is unavailable and starting it requires host administrator access. PostgreSQL integration verification therefore uses the existing isolated CI service, not a local database. The tests do not use or seed production data.
 
 Still pending: B/C interface review; end-to-end integration through actual C3/B3 creation/transfer/closure APIs; A6 JWT guards and actor audit; D3 frontend; leader decision and separate export contract. D2 backend tests alone do not complete these milestones.

@@ -14,6 +14,8 @@ public class TemporaryResidenceRegistrationRequest extends StrictTemporaryRecord
   @NotNull public LocalDate startDate;
   @JsonDeserialize(using = TemporaryRecordDateDeserializer.class)
   @NotNull public LocalDate expectedEndDate;
+  @JsonDeserialize(using = TemporaryRecordTextDeserializer.class)
   @NotBlank public String previousLocation;
+  @JsonDeserialize(using = TemporaryRecordTextDeserializer.class)
   @NotBlank public String reason;
 }

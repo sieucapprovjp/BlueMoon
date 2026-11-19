@@ -73,7 +73,8 @@ class TemporaryRecordWebTest {
         "createdBy", "updatedBy", "effectivePeriod", "knownFieldsOnly", "unexpected"}) {
       var body = valid(kind); body.put(field, "client-value");
       mvc.perform(post("/api/v1/temporary-" + kind).contentType(MediaType.APPLICATION_JSON)
-          .content(json.writeValueAsBytes(body))).andExpect(status().isUnprocessableEntity());
+          .content(json.writeValueAsBytes(body))).andExpect(status().isUnprocessableEntity())
+          .andExpect(jsonPath("$.error.details[0].field").doesNotExist());
     }
     verifyNoInteractions(service);
   }
@@ -82,7 +83,7 @@ class TemporaryRecordWebTest {
   @ValueSource(strings = {"absences", "residences"})
   void malformedTypesDatesAndJsonReturn400(String kind) throws Exception {
     String path = "/api/v1/temporary-" + kind;
-    for (Object date : new Object[] {"2026-02-30", "20/11/2026", "2026-11-20T00:00:00Z", new int[] {2026, 11, 20}}) {
+    for (Object date : new Object[] {"2026-02-30", "0000-01-01", "20/11/2026", "2026-11-20T00:00:00Z", new int[] {2026, 11, 20}}) {
       var body = valid(kind); body.put("startDate", date);
       mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(body)))
           .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("MALFORMED_REQUEST"));
@@ -93,6 +94,19 @@ class TemporaryRecordWebTest {
       mvc.perform(get(path + "?" + query)).andExpect(status().isBadRequest());
     }
     mvc.perform(post(path + "/not-a-uuid/cancel")).andExpect(status().isBadRequest());
+    verifyNoInteractions(service);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"absences", "residences"})
+  void doesNotCoerceNumbersOrBooleansIntoText(String kind) throws Exception {
+    for (String field : new String[] {"reason", kind.equals("absences") ? "destination" : "previousLocation"}) {
+      for (Object value : new Object[] {123, true}) {
+        var body = valid(kind); body.put(field, value);
+        mvc.perform(post("/api/v1/temporary-" + kind).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsBytes(body))).andExpect(status().isBadRequest());
+      }
+    }
     verifyNoInteractions(service);
   }
 

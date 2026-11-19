@@ -13,6 +13,8 @@ public class TemporaryAbsenceRegistrationRequest extends StrictTemporaryRecordRe
   @NotNull public LocalDate startDate;
   @JsonDeserialize(using = TemporaryRecordDateDeserializer.class)
   @NotNull public LocalDate expectedEndDate;
+  @JsonDeserialize(using = TemporaryRecordTextDeserializer.class)
   @NotBlank public String destination;
+  @JsonDeserialize(using = TemporaryRecordTextDeserializer.class)
   @NotBlank public String reason;
 }

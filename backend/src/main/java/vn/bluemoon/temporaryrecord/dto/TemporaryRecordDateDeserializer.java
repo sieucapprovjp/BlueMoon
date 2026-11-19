@@ -18,7 +18,8 @@ public class TemporaryRecordDateDeserializer extends JsonDeserializer<LocalDate>
     String value = parser.getText();
     if (value.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
       try {
-        return LocalDate.parse(value);
+        LocalDate date = LocalDate.parse(value);
+        if (date.getYear() > 0) return date;
       } catch (DateTimeParseException ignored) {
         // Report a parse failure without changing other features' ObjectMapper configuration.
       }
