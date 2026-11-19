@@ -27,6 +27,14 @@ Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication,
 
 - [ ] Review the initial repository and documentation structure.
 
+## D1 Deliverables — Ready For Review
+
+The overall D backlog item remains open for cross-lane contract review, the leader's export decision, and D2/D3 implementation. D1 deliverables below are drafts ready for review, not implemented endpoints.
+
+- [x] Draft eight temporary absence/residence operations in `contracts/openapi.yaml`, including filters, pagination, lifecycle, temporal coverage, errors, and target role protection (US-POP-002/003, FR-RES-005/006, FR-AUTH-014).
+- [x] Prepare the [FR-RES-007 decision packet](plans/temporary-records-d1.md) with export options, a conditional CSV recommendation, candidate fields, and questions for the leader. Export remains unapproved and unimplemented.
+- [x] Add OpenAPI and temporary-record payload validation to CI. Owner: Nguyễn Huy Hoàng; suggested reviewer: Hùng Lâm.
+
 ## Done
 
 - [x] Map the five members to lanes A–E in `team_plan.md` (A: Việt Hưng, B: Hùng Lâm, C: Khánh Phùng, D+E4: Nguyễn Huy Hoàng, E1–E3: htran); suggested reviewer pairs A↔B, C↔E1–E3, (D+E4)↔B; wave 1 integration coordinator: Khánh Phùng (2026-11-15).

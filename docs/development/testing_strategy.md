@@ -56,6 +56,7 @@ GitHub Actions validates repository structure and the OpenAPI file, and runs bac
 | Area | Command |
 | --- | --- |
 | Repository validation | Defined in `.github/workflows/ci.yml` |
+| OpenAPI and D1 payload checks | Install `contracts/requirements-test.txt` in a Python virtual environment, then run `python -m unittest discover -s contracts/tests -v` from the root; see [D1 validation](../project/plans/temporary-records-d1.md#review-and-validation) |
 | Backend tests (no DB) | `bash mvnw test` or `.\mvnw.cmd test` from `backend/` |
 | Backend build and integration tests | `bash mvnw verify` or `.\mvnw.cmd verify` from `backend/`, with PostgreSQL environment variables |
 | Frontend tests | `npm run test` from `frontend/` |

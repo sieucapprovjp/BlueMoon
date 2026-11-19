@@ -359,7 +359,7 @@ These questions must be answered before the corresponding implementation is cons
 1. **Authentication completion — answered 2026-11-15 (ADR-012):** password policy of at least 8 characters with uppercase, lowercase, and digit; access tokens 30 minutes with 30-day sliding refresh sessions; Gmail SMTP with an app password; send-failure recovery through replacement links; and self-service password reset. The remaining API-shape details follow the lane A contract.
 2. **API and UI contracts:** Which endpoints, request/response shapes, sortable fields, default ordering, and screen workflows expose the approved data and behavior?
 3. **Operational data:** What approved service-fee and management-fee rates are entered before the first billing cycle? The schema intentionally seeds neither rate.
-4. **Authority export:** Is an export required for resident/population information, and if so, in which format and with which fields?
+4. **Authority export:** Is an export required for resident/population information, and if so, in which format and with which fields? [D1 decision packet](../project/plans/temporary-records-d1.md) prepared 2026-11-19; pending project leader decision, no export format approved.
 5. **v2.0 car fee:** What exact monthly car parking fee is intended by the source wording `1.200.000 nghìn đồng/xe/một tháng`?
 
 ## 15. Requirement Interpretation Rules For Agents
