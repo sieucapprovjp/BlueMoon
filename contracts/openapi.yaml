@@ -8,7 +8,7 @@ paths:
     get:
       operationId: listTemporaryAbsences
       summary: List temporary absences
-      description: 'Contract for D2 implementation; not yet served by the backend. ACCOUNT_ADMIN and
+      description: 'D2 development endpoint, public until A6 installs JWT guards. Target roles are ACCOUNT_ADMIN and
         STAFF (FR-AUTH-014). Calendar dates use Asia/Ho_Chi_Minh. Filters are combined with AND; omitted
         status includes REGISTERED, ENDED, and CANCELLED. Date filtering selects effective periods
         overlapping [dateFrom, dateTo), using actualEndDate when present, otherwise expectedEndDate.
@@ -19,7 +19,8 @@ paths:
         not automatically changed when expectedEndDate passes.'
       tags:
         - Temporary Absences
-      security:
+      security: []
+      x-target-security:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/Page'
@@ -44,13 +45,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: Missing or invalid authentication.
+          description: Target after A6 - missing or invalid authentication.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+          description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
           content:
             application/json:
               schema:
@@ -65,7 +66,7 @@ paths:
     post:
       operationId: registerTemporaryAbsence
       summary: Register temporary absence
-      description: Contract for D2 implementation; not yet served by the backend. ACCOUNT_ADMIN and
+      description: D2 development endpoint, public until A6 installs JWT guards. Target roles are ACCOUNT_ADMIN and
         STAFF (FR-AUTH-014). Calendar dates use Asia/Ho_Chi_Minh. The person must be a current member
         of the specified household on the building business date at registration. The entire effective
         period must also be covered by membership for that household and person. expectedEndDate must
@@ -75,7 +76,8 @@ paths:
         occupancy histories.
       tags:
         - Temporary Absences
-      security:
+      security: []
+      x-target-security:
         - bearerAuth: []
       requestBody:
         required: true
@@ -97,13 +99,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: Missing or invalid authentication.
+          description: Target after A6 - missing or invalid authentication.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+          description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
           content:
             application/json:
               schema:
@@ -135,7 +137,7 @@ paths:
     post:
       operationId: endTemporaryAbsence
       summary: End temporary absence
-      description: Contract for D2 implementation; not yet served by the backend. ACCOUNT_ADMIN and
+      description: D2 development endpoint, public until A6 installs JWT guards. Target roles are ACCOUNT_ADMIN and
         STAFF (FR-AUTH-014). Calendar dates use Asia/Ho_Chi_Minh. Only REGISTERED may transition to
         ENDED. actualEndDate is required and must be after startDate; it is the first day outside the
         period. It may be earlier or later than expectedEndDate. Revalidate full membership/occupancy
@@ -143,7 +145,8 @@ paths:
         stays absent. Repeating this action or acting on ENDED/CANCELLED returns 409. No hard delete.
       tags:
         - Temporary Absences
-      security:
+      security: []
+      x-target-security:
         - bearerAuth: []
       responses:
         '200':
@@ -159,13 +162,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: Missing or invalid authentication.
+          description: Target after A6 - missing or invalid authentication.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+          description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
           content:
             application/json:
               schema:
@@ -203,7 +206,7 @@ paths:
     post:
       operationId: cancelTemporaryAbsence
       summary: Cancel temporary absence
-      description: Contract for D2 implementation; not yet served by the backend. ACCOUNT_ADMIN and
+      description: D2 development endpoint, public until A6 installs JWT guards. Target roles are ACCOUNT_ADMIN and
         STAFF (FR-AUTH-014). Calendar dates use Asia/Ho_Chi_Minh. Only REGISTERED may transition to
         CANCELLED. No request body is required. The backend sets cancelledAt to the current UTC instant;
         actualEndDate stays absent. Preserve the registered dates and history. Cancellation removes
@@ -211,7 +214,8 @@ paths:
         foreign key. Repeating this action or acting on ENDED/CANCELLED returns 409. No hard delete.
       tags:
         - Temporary Absences
-      security:
+      security: []
+      x-target-security:
         - bearerAuth: []
       responses:
         '200':
@@ -227,13 +231,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: Missing or invalid authentication.
+          description: Target after A6 - missing or invalid authentication.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+          description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
           content:
             application/json:
               schema:
@@ -255,7 +259,7 @@ paths:
     get:
       operationId: listTemporaryResidences
       summary: List temporary residences
-      description: 'Contract for D2 implementation; not yet served by the backend. ACCOUNT_ADMIN and
+      description: 'D2 development endpoint, public until A6 installs JWT guards. Target roles are ACCOUNT_ADMIN and
         STAFF (FR-AUTH-014). Calendar dates use Asia/Ho_Chi_Minh. Filters are combined with AND; omitted
         status includes REGISTERED, ENDED, and CANCELLED. Date filtering selects effective periods
         overlapping [dateFrom, dateTo), using actualEndDate when present, otherwise expectedEndDate.
@@ -266,7 +270,8 @@ paths:
         not automatically changed when expectedEndDate passes.'
       tags:
         - Temporary Residences
-      security:
+      security: []
+      x-target-security:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/Page'
@@ -291,13 +296,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: Missing or invalid authentication.
+          description: Target after A6 - missing or invalid authentication.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+          description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
           content:
             application/json:
               schema:
@@ -312,7 +317,7 @@ paths:
     post:
       operationId: registerTemporaryResidence
       summary: Register temporary residence
-      description: Contract for D2 implementation; not yet served by the backend. ACCOUNT_ADMIN and
+      description: D2 development endpoint, public until A6 installs JWT guards. Target roles are ACCOUNT_ADMIN and
         STAFF (FR-AUTH-014). Calendar dates use Asia/Ho_Chi_Minh. The entire effective period must
         be covered by occupancy for the receiving household and apartment. This operation never creates
         household membership. expectedEndDate must be after startDate. The backend sets status REGISTERED
@@ -321,7 +326,8 @@ paths:
         preserves existing membership and occupancy histories.
       tags:
         - Temporary Residences
-      security:
+      security: []
+      x-target-security:
         - bearerAuth: []
       requestBody:
         required: true
@@ -343,13 +349,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: Missing or invalid authentication.
+          description: Target after A6 - missing or invalid authentication.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+          description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
           content:
             application/json:
               schema:
@@ -381,7 +387,7 @@ paths:
     post:
       operationId: endTemporaryResidence
       summary: End temporary residence
-      description: Contract for D2 implementation; not yet served by the backend. ACCOUNT_ADMIN and
+      description: D2 development endpoint, public until A6 installs JWT guards. Target roles are ACCOUNT_ADMIN and
         STAFF (FR-AUTH-014). Calendar dates use Asia/Ho_Chi_Minh. Only REGISTERED may transition to
         ENDED. actualEndDate is required and must be after startDate; it is the first day outside the
         period. It may be earlier or later than expectedEndDate. Revalidate full membership/occupancy
@@ -389,7 +395,8 @@ paths:
         stays absent. Repeating this action or acting on ENDED/CANCELLED returns 409. No hard delete.
       tags:
         - Temporary Residences
-      security:
+      security: []
+      x-target-security:
         - bearerAuth: []
       responses:
         '200':
@@ -405,13 +412,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: Missing or invalid authentication.
+          description: Target after A6 - missing or invalid authentication.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+          description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
           content:
             application/json:
               schema:
@@ -449,7 +456,7 @@ paths:
     post:
       operationId: cancelTemporaryResidence
       summary: Cancel temporary residence
-      description: Contract for D2 implementation; not yet served by the backend. ACCOUNT_ADMIN and
+      description: D2 development endpoint, public until A6 installs JWT guards. Target roles are ACCOUNT_ADMIN and
         STAFF (FR-AUTH-014). Calendar dates use Asia/Ho_Chi_Minh. Only REGISTERED may transition to
         CANCELLED. No request body is required. The backend sets cancelledAt to the current UTC instant;
         actualEndDate stays absent. Preserve the registered dates and history. Cancellation removes
@@ -457,7 +464,8 @@ paths:
         foreign key. Repeating this action or acting on ENDED/CANCELLED returns 409. No hard delete.
       tags:
         - Temporary Residences
-      security:
+      security: []
+      x-target-security:
         - bearerAuth: []
       responses:
         '200':
@@ -473,13 +481,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: Missing or invalid authentication.
+          description: Target after A6 - missing or invalid authentication.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+          description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
           content:
             application/json:
               schema:
