@@ -7,7 +7,7 @@ export function ShellLayout() {
     <div className="flex min-h-screen flex-col">
       <header className="flex items-center gap-6 border-b border-default px-6 py-3">
         <span className="text-lg font-semibold">BlueMoon</span>
-        <nav aria-label="Điều hướng chính">
+        <nav aria-label="Điều hướng chính" className="flex gap-6">
           <NavLink
             to="/apartments"
             className={({ isActive }) =>
@@ -15,6 +15,14 @@ export function ShellLayout() {
             }
           >
             Căn hộ
+          </NavLink>
+          <NavLink
+            to="/people"
+            className={({ isActive }) =>
+              isActive ? 'text-primary text-sm font-medium' : 'text-default-500 text-sm'
+            }
+          >
+            Cư dân
           </NavLink>
         </nav>
       </header>
