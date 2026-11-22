@@ -2,7 +2,7 @@
 
 ## Status
 
-The frontend application shell is initialized: Vite 8 + React 19 + TypeScript 6, HeroUI 3 with Tailwind CSS 4, React Query and React Router providers, an Axios API boundary, Vitest with React Testing Library, and ESLint 9 + Prettier tooling. The first product slice is implemented: the apartment feature (`src/features/apartment`) lists, creates, edits, retires, and restores apartments through the approved contract, with `/` redirecting to `/apartments`. Frontend checks (lint, formatting, typecheck, build, tests) run in CI.
+The frontend application shell is initialized: Vite 8 + React 19 + TypeScript 6, HeroUI 3 with Tailwind CSS 4, React Query and React Router providers, an Axios API boundary, Vitest with React Testing Library, and ESLint 9 + Prettier tooling. Two product slices are implemented: the apartment feature (`src/features/apartment`) and the person feature (`src/features/person`), both following the contract-first approach with full CRUD, archive/restore status transitions, filter/pagination support, and Vietnamese UI copy. `PageMetadata` is extracted into `src/lib/api/types.ts` as a shared type. Frontend checks (lint, formatting, typecheck, build, tests) run in CI.
 
 ## Stack
 
