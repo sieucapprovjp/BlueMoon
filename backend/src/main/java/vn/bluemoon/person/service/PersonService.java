@@ -109,9 +109,9 @@ public class PersonService {
         if (pageable.getSort().isSorted()) {
             for (Sort.Order order : pageable.getSort()) {
                 String property = order.getProperty();
-                // Validate sort allowlist, throw IllegalArgumentException (mapped to 422) if invalid
+                // Validate sort allowlist, throw PersonInvalidQueryException (mapped to 422) if invalid
                 if (!ALLOWED_SORT_FIELDS.contains(property)) {
-                    throw new IllegalArgumentException("Unsupported sort field: " + property);
+                    throw new PersonInvalidQueryException("Unsupported sort field: " + property);
                 }
                 orders.add(order);
             }
@@ -134,7 +134,12 @@ public class PersonService {
                 // Filter by search name (contains query, case-insensitive & diacritics-insensitive)
                 if (filter.q() != null && !filter.q().isBlank()) {
                     String normalizedQ = SearchNameNormalizer.normalize(filter.q());
-                    predicates.add(criteriaBuilder.like(root.get("searchName"), "%" + normalizedQ + "%"));
+                    // Escape LIKE wildcards so user input is matched literally
+                    String escapedQ = normalizedQ
+                            .replace("\\", "\\\\")
+                            .replace("%", "\\%")
+                            .replace("_", "\\_");
+                    predicates.add(criteriaBuilder.like(root.get("searchName"), "%" + escapedQ + "%", '\\'));
                 }
 
                 // Exact filters
@@ -156,6 +161,8 @@ public class PersonService {
                         predicates.add(criteriaBuilder.isNull(root.get("archivedAt")));
                     } else if ("ARCHIVED".equalsIgnoreCase(filter.status())) {
                         predicates.add(criteriaBuilder.isNotNull(root.get("archivedAt")));
+                    } else {
+                        throw new PersonInvalidQueryException("Unsupported status filter: " + filter.status());
                     }
                 }
             }

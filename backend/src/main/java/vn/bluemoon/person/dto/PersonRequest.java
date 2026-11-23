@@ -10,6 +10,7 @@ public record PersonRequest(
         @Size(max = 255, message = "Full name must not exceed 255 characters")
         String fullName,
 
+        @Pattern(regexp = "MALE|FEMALE|OTHER", message = "Gender must be MALE, FEMALE or OTHER")
         String gender,
 
         @Size(max = 32, message = "Phone must not exceed 32 characters")

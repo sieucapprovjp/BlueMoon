@@ -100,6 +100,13 @@ public class Person {
         return nationalId.trim();
     }
 
+    public static String normalizePhone(String phone) {
+        if (phone == null || phone.isBlank()) {
+            return null;
+        }
+        return phone.trim();
+    }
+
     // --- Lifecycle Actions ---
     public void archive() {
         this.archivedAt = Instant.now();
@@ -144,7 +151,7 @@ public class Person {
     }
 
     public void setPhone(String phone) {
-        this.phone = phone;
+        this.phone = normalizePhone(phone);
     }
 
     public String getEmail() {

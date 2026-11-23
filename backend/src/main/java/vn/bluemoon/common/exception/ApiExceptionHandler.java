@@ -18,6 +18,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import vn.bluemoon.apartment.service.ApartmentConflictException;
 import vn.bluemoon.apartment.service.ApartmentNotFoundException;
 import vn.bluemoon.person.service.PersonConflictException;
+import vn.bluemoon.person.service.PersonInvalidQueryException;
 import vn.bluemoon.person.service.PersonNotFoundException;
 
 @RestControllerAdvice
@@ -66,6 +67,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   ResponseEntity<ApiError> handlePersonNotFound(PersonNotFoundException ex) {
     return ResponseEntity.status(HttpStatus.NOT_FOUND)
         .body(ApiError.of("RESOURCE_NOT_FOUND", ex.getMessage()));
+  }
+
+  @ExceptionHandler(PersonInvalidQueryException.class)
+  ResponseEntity<ApiError> handlePersonInvalidQuery(PersonInvalidQueryException ex) {
+    return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+        .body(ApiError.of("VALIDATION_FAILED", ex.getMessage()));
   }
 
   @ExceptionHandler(PersonConflictException.class)
