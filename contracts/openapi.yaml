@@ -36,7 +36,7 @@ paths:
     get:
       operationId: listApartments
       summary: List apartments with pagination and filters
-      description: Returns a paginated list of apartments. Supports filtering by code, floor, status, and area range.
+      description: Returns a paginated list of apartments. Filters by code, floor, status, area range, current owner, and current household. Current relationships are evaluated on the building's business date (Asia/Ho_Chi_Minh).
       security: []
       tags:
         - Apartments
@@ -94,6 +94,16 @@ paths:
           schema:
             type: number
             minimum: 0
+        - name: ownerId
+          in: query
+          description: Match the owner whose ownership period covers the current business date.
+          schema:
+            $ref: "#/components/schemas/ResourceId"
+        - name: householdId
+          in: query
+          description: Match the household whose occupancy period covers the current business date.
+          schema:
+            $ref: "#/components/schemas/ResourceId"
       responses:
         "200":
           description: Paginated list of apartments
@@ -117,7 +127,14 @@ paths:
     post:
       operationId: createApartment
       summary: Create a new apartment
-      description: Creates a new apartment without initial owner (ADR-007 ownership rule deferred). Code is automatically uppercased.
+      description: |
+        Creates a new apartment. Code is automatically uppercased.
+        The current request remains valid without an initial owner. When invariant 3
+        is enforceable, a follow-up contract update must define a create-specific
+        request and a compatible rollout for existing clients and ownerless
+        apartments. Under that invariant the apartment and its first ownership
+        period must be inserted atomically, and the initial owner must have a
+        normalized email and CCCD.
       security: []
       tags:
         - Apartments
@@ -307,8 +324,214 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+  /api/v1/apartments/{id}/owner-transfer:
+    parameters:
+      - $ref: "#/components/parameters/ApartmentId"
+    post:
+      operationId: transferApartmentOwner
+      summary: Transfer apartment ownership
+      description: |
+        Ends the open ownership period at effectiveDate and starts the new period on
+        that same date in one locked transaction. Periods are half-open [start, end).
+        The effective date must be after the start of the open period. The new owner
+        must have a normalized email and CCCD. Neither the apartment nor the new
+        owner may have overlapping ownership periods. A transfer preserves the
+        occupancy record and its classification.
+      security: []
+      tags:
+        - Apartments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApartmentOwnerTransferRequest"
+      responses:
+        "201":
+          description: The new ownership period
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApartmentOwnershipResponse"
+        "400":
+          $ref: "#/components/responses/ApartmentMalformedRequest"
+        "404":
+          description: The apartment or new owner does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The apartment is retired, has no open ownership period, or the transfer conflicts with another ownership period.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: The new owner lacks email or CCCD, the effective date is invalid for the open period, or the request fails validation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/apartments/{id}/ownership-history:
+    parameters:
+      - $ref: "#/components/parameters/ApartmentId"
+    get:
+      operationId: listApartmentOwnershipHistory
+      summary: List apartment ownership history
+      description: Returns all periods ordered by startDate descending, then id ascending. An existing apartment without ownership records returns an empty array.
+      security: []
+      tags:
+        - Apartments
+      responses:
+        "200":
+          description: Ownership periods, most recent start date first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApartmentOwnershipResponse"
+              example:
+                - id: "019ac400-0000-7000-8000-000000000001"
+                  apartmentId: "019ac400-0000-7000-8000-000000000002"
+                  ownerId: "019ac400-0000-7000-8000-000000000003"
+                  startDate: "2026-11-01"
+                - id: "019ac400-0000-7000-8000-000000000004"
+                  apartmentId: "019ac400-0000-7000-8000-000000000002"
+                  ownerId: "019ac400-0000-7000-8000-000000000005"
+                  startDate: "2026-10-01"
+                  endDate: "2026-11-01"
+        "400":
+          $ref: "#/components/responses/ApartmentMalformedRequest"
+        "404":
+          description: The apartment does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/apartments/{id}/occupancy:
+    parameters:
+      - $ref: "#/components/parameters/ApartmentId"
+    post:
+      operationId: startApartmentOccupancy
+      summary: Start occupancy for a household
+      description: |
+        Creates an open occupancy period starting on startDate. Neither the
+        apartment nor the household may have overlapping occupancy periods.
+        OWNER_OCCUPIED requires the apartment owner on startDate to be a member of
+        the household on that date. Later ownership changes preserve the recorded
+        occupancy type. VACANT is derived and cannot be submitted.
+      security: []
+      tags:
+        - Apartments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApartmentOccupancyRequest"
+      responses:
+        "201":
+          description: The new occupancy period
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApartmentOccupancyResponse"
+        "400":
+          $ref: "#/components/responses/ApartmentMalformedRequest"
+        "404":
+          description: The apartment or household does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The apartment is retired or the occupancy period overlaps another period for the apartment or household.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: The owner is not a household member on startDate for OWNER_OCCUPIED, or the request fails validation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/apartments/{id}/occupancy/{occupancyId}/end:
+    parameters:
+      - $ref: "#/components/parameters/ApartmentId"
+      - name: occupancyId
+        in: path
+        required: true
+        description: Occupancy UUID
+        schema:
+          $ref: "#/components/schemas/ResourceId"
+    post:
+      operationId: endApartmentOccupancy
+      summary: End an apartment occupancy period
+      description: |
+        Closes the specified period at endDate and preserves the historical record.
+        endDate must be after startDate and is the first day outside the period.
+        From that date, the apartment is VACANT whenever no other period covers
+        the current business date. Ownership is unaffected.
+      security: []
+      tags:
+        - Apartments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApartmentOccupancyEndRequest"
+      responses:
+        "200":
+          description: The closed occupancy period
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClosedApartmentOccupancyResponse"
+        "400":
+          $ref: "#/components/responses/ApartmentMalformedRequest"
+        "404":
+          description: The apartment does not exist or the occupancy was not found under this apartment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The period is already closed or ending it would break required occupancy coverage for a dependent record.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: The end date is not after the start date or the request fails validation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
 components:
+  responses:
+    ApartmentMalformedRequest:
+      description: Malformed path identifier, JSON body, or date syntax.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
   parameters:
+    ApartmentId:
+      name: id
+      in: path
+      required: true
+      description: Apartment UUID
+      schema:
+        $ref: "#/components/schemas/ResourceId"
     Page:
       name: page
       in: query
@@ -417,6 +640,96 @@ components:
       type: string
       format: date-time
       description: ISO 8601 timestamp in UTC.
+    ApartmentBusinessDate:
+      type: string
+      format: date
+      description: Calendar date in the building timezone (Asia/Ho_Chi_Minh).
+    ApartmentOccupancyType:
+      type: string
+      enum: [OWNER_OCCUPIED, TENANT]
+    ApartmentOwnerTransferRequest:
+      type: object
+      required: [newOwnerId, effectiveDate]
+      properties:
+        newOwnerId:
+          $ref: "#/components/schemas/ResourceId"
+        effectiveDate:
+          $ref: "#/components/schemas/ApartmentBusinessDate"
+        changeNote:
+          type: string
+          description: Optional administrative note. It is not included in the public ownership history response.
+    ApartmentOwnershipResponse:
+      type: object
+      required: [id, apartmentId, ownerId, startDate]
+      properties:
+        id:
+          $ref: "#/components/schemas/ResourceId"
+        apartmentId:
+          $ref: "#/components/schemas/ResourceId"
+        ownerId:
+          $ref: "#/components/schemas/ResourceId"
+        startDate:
+          $ref: "#/components/schemas/ApartmentBusinessDate"
+          description: Inclusive start date.
+        endDate:
+          $ref: "#/components/schemas/ApartmentBusinessDate"
+          description: Exclusive end date, omitted for an open period.
+    ApartmentOccupancyRequest:
+      type: object
+      required: [householdId, occupancyType, startDate]
+      properties:
+        householdId:
+          $ref: "#/components/schemas/ResourceId"
+        occupancyType:
+          $ref: "#/components/schemas/ApartmentOccupancyType"
+        startDate:
+          $ref: "#/components/schemas/ApartmentBusinessDate"
+    ApartmentOccupancyEndRequest:
+      type: object
+      required: [endDate]
+      properties:
+        endDate:
+          $ref: "#/components/schemas/ApartmentBusinessDate"
+    ApartmentOccupancyResponse:
+      type: object
+      required: [id, apartmentId, householdId, occupancyType, startDate]
+      properties:
+        id:
+          $ref: "#/components/schemas/ResourceId"
+        apartmentId:
+          $ref: "#/components/schemas/ResourceId"
+        householdId:
+          $ref: "#/components/schemas/ResourceId"
+        occupancyType:
+          $ref: "#/components/schemas/ApartmentOccupancyType"
+        startDate:
+          $ref: "#/components/schemas/ApartmentBusinessDate"
+          description: Inclusive start date.
+        endDate:
+          $ref: "#/components/schemas/ApartmentBusinessDate"
+          description: Exclusive end date, omitted for an open period.
+    ClosedApartmentOccupancyResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApartmentOccupancyResponse"
+        - required: [endDate]
+    ApartmentOwnerSummary:
+      type: object
+      required: [id]
+      properties:
+        id:
+          $ref: "#/components/schemas/ResourceId"
+    ApartmentHouseholdSummary:
+      type: object
+      required: [id, occupancyId, occupancyStartDate]
+      properties:
+        id:
+          $ref: "#/components/schemas/ResourceId"
+        occupancyId:
+          $ref: "#/components/schemas/ResourceId"
+          description: Identifier of the current period to use when ending occupancy.
+        occupancyStartDate:
+          $ref: "#/components/schemas/ApartmentBusinessDate"
+          description: Inclusive start date of the current period.
     ApartmentRequest:
       type: object
       description: Request payload for creating or updating an apartment.
@@ -476,6 +789,16 @@ components:
             - $ref: "#/components/schemas/Timestamp"
           description: Timestamp when the apartment was retired. Omitted while the apartment is active.
           nullable: true
+        occupancyStatus:
+          type: string
+          enum: [VACANT, OWNER_OCCUPIED, TENANT]
+          description: Derived from the occupancy covering the current business date in Asia/Ho_Chi_Minh. VACANT means no such occupancy exists. Omitted while occupancy support is pending rollout.
+        currentOwner:
+          $ref: "#/components/schemas/ApartmentOwnerSummary"
+          description: Owner on the current business date, omitted if ownership support is pending rollout or no ownership period covers that date.
+        currentHousehold:
+          $ref: "#/components/schemas/ApartmentHouseholdSummary"
+          description: Household on the current business date, omitted if occupancy support is pending rollout or no occupancy period covers that date.
     ApartmentListResponse:
       type: object
       description: Paginated list of apartments.
