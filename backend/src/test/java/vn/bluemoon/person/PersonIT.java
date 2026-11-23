@@ -27,7 +27,8 @@ class PersonIT {
   @Autowired
   private PersonRepository personRepository;
 
-  private final String testNationalId = "9999" + System.currentTimeMillis() % 100000000L;
+  // Zero-pad to 8 digits so the ID is always 12 characters (matches ^[0-9]{12}$).
+  private final String testNationalId = String.format("9999%08d", System.currentTimeMillis() % 100000000L);
 
   @AfterEach
   void tearDown() {

@@ -22,4 +22,18 @@ public record PersonRequest(
 
     @Pattern(regexp = "^[0-9]{12}$", message = "National ID must be exactly 12 digits")
     String nationalId
-) {}
+) {
+  // Normalize before bean validation so values like " a@x.com " pass @Email
+  // and the entity-level normalization stays the single source of truth.
+  public PersonRequest {
+    if (phone != null) {
+      phone = phone.trim();
+    }
+    if (email != null) {
+      email = email.trim();
+    }
+    if (nationalId != null) {
+      nationalId = nationalId.trim();
+    }
+  }
+}
