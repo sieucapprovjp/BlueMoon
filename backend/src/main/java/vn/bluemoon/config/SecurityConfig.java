@@ -54,7 +54,7 @@ public class SecurityConfig {
   }
 
   @Bean
-  CorsConfigurationSource corsConfigurationSource(@Value("${FRONTEND_ORIGIN:http://localhost:3000}") String origin) {
+  CorsConfigurationSource corsConfigurationSource(@Value("${FRONTEND_ORIGIN}") String origin) {
     URI uri = URI.create(origin);
     if (!("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))
         || uri.getHost() == null || uri.getUserInfo() != null || uri.getQuery() != null

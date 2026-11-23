@@ -10,203 +10,201 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import vn.bluemoon.person.service.SearchNameNormalizer;
-
 import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
+import org.hibernate.annotations.UuidGenerator;
+import vn.bluemoon.person.service.SearchNameNormalizer;
 
 @Entity
 @Table(name = "person")
 public class Person {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+  @Id
+  @GeneratedValue(strategy = GenerationType.UUID)
+  @UuidGenerator(style = UuidGenerator.Style.TIME)
+  private UUID id;
 
-    @NotBlank
-    @Column(name = "full_name", nullable = false, columnDefinition = "TEXT")
-    private String fullName;
+  @NotBlank
+  @Column(name = "full_name", nullable = false, columnDefinition = "TEXT")
+  private String fullName;
 
-    @NotNull
-    @Column(name = "search_name", nullable = false, columnDefinition = "TEXT")
-    private String searchName;
+  @NotNull
+  @Column(name = "search_name", nullable = false, columnDefinition = "TEXT")
+  private String searchName;
 
-    @Column(name = "gender", length = 16)
-    private String gender;
+  @Column(name = "gender", length = 16)
+  private String gender;
 
-    @Column(name = "phone", length = 32)
-    private String phone;
+  @Column(name = "phone", length = 32)
+  private String phone;
 
-    @Column(name = "email", length = 320)
-    private String email;
+  @Column(name = "email", length = 320)
+  private String email;
 
-    @Column(name = "national_id", length = 12, unique = true)
-    private String nationalId;
+  @Column(name = "national_id", length = 12, unique = true)
+  private String nationalId;
 
-    @Column(name = "archived_at")
-    private Instant archivedAt;
+  @Column(name = "archived_at")
+  private Instant archivedAt;
 
-    @NotNull
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
+  @NotNull
+  @Column(name = "created_at", nullable = false, updatable = false)
+  private Instant createdAt;
 
-    @NotNull
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
+  @NotNull
+  @Column(name = "updated_at", nullable = false)
+  private Instant updatedAt;
 
-    @Column(name = "created_by")
-    private UUID createdBy;
+  @Column(name = "created_by")
+  private UUID createdBy;
 
-    @Column(name = "updated_by")
-    private UUID updatedBy;
+  @Column(name = "updated_by")
+  private UUID updatedBy;
 
-    @PrePersist
-    protected void onCreate() {
-        Instant now = Instant.now();
-        if (createdAt == null) {
-            createdAt = now;
-        }
-        if (updatedAt == null) {
-            updatedAt = now;
-        }
-        updateSearchName();
+  @PrePersist
+  protected void onCreate() {
+    Instant now = Instant.now();
+    if (createdAt == null) {
+      createdAt = now;
     }
-
-    @PreUpdate
-    protected void onUpdate() {
-        updatedAt = Instant.now();
-        updateSearchName();
+    if (updatedAt == null) {
+      updatedAt = now;
     }
+    updateSearchName();
+  }
 
-    private void updateSearchName() {
-        if (this.fullName != null) {
-            this.searchName = SearchNameNormalizer.normalize(this.fullName);
-        }
-    }
+  @PreUpdate
+  protected void onUpdate() {
+    updatedAt = Instant.now();
+    updateSearchName();
+  }
 
-    // --- Static Utility Helpers for Normalization ---
-    public static String normalizeEmail(String email) {
-        if (email == null || email.isBlank()) {
-            return null;
-        }
-        return email.trim().toLowerCase(Locale.ROOT);
+  private void updateSearchName() {
+    if (this.fullName != null) {
+      this.searchName = SearchNameNormalizer.normalize(this.fullName);
     }
+  }
 
-    public static String normalizeNationalId(String nationalId) {
-        if (nationalId == null || nationalId.isBlank()) {
-            return null;
-        }
-        return nationalId.trim();
+  public static String normalizeEmail(String email) {
+    if (email == null || email.isBlank()) {
+      return null;
     }
+    return email.trim().toLowerCase(Locale.ROOT);
+  }
 
-    public static String normalizePhone(String phone) {
-        if (phone == null || phone.isBlank()) {
-            return null;
-        }
-        return phone.trim();
+  public static String normalizeNationalId(String nationalId) {
+    if (nationalId == null || nationalId.isBlank()) {
+      return null;
     }
+    return nationalId.trim();
+  }
 
-    // --- Lifecycle Actions ---
-    public void archive() {
-        this.archivedAt = Instant.now();
+  public static String normalizePhone(String phone) {
+    if (phone == null || phone.isBlank()) {
+      return null;
     }
+    return phone.trim();
+  }
 
-    public void restore() {
-        this.archivedAt = null;
-    }
+  public void archive() {
+    this.archivedAt = Instant.now();
+  }
 
-    // --- Getters & Setters ---
-    public UUID getId() {
-        return id;
-    }
+  public void restore() {
+    this.archivedAt = null;
+  }
 
-    public void setId(UUID id) {
-        this.id = id;
-    }
+  public UUID getId() {
+    return id;
+  }
 
-    public String getFullName() {
-        return fullName;
-    }
+  public void setId(UUID id) {
+    this.id = id;
+  }
 
-    public void setFullName(String fullName) {
-        this.fullName = fullName;
-        updateSearchName();
-    }
+  public String getFullName() {
+    return fullName;
+  }
 
-    public String getSearchName() {
-        return searchName;
-    }
+  public void setFullName(String fullName) {
+    this.fullName = fullName;
+    updateSearchName();
+  }
 
-    public String getGender() {
-        return gender;
-    }
+  public String getSearchName() {
+    return searchName;
+  }
 
-    public void setGender(String gender) {
-        this.gender = gender;
-    }
+  public String getGender() {
+    return gender;
+  }
 
-    public String getPhone() {
-        return phone;
-    }
+  public void setGender(String gender) {
+    this.gender = gender;
+  }
 
-    public void setPhone(String phone) {
-        this.phone = normalizePhone(phone);
-    }
+  public String getPhone() {
+    return phone;
+  }
 
-    public String getEmail() {
-        return email;
-    }
+  public void setPhone(String phone) {
+    this.phone = normalizePhone(phone);
+  }
 
-    public void setEmail(String email) {
-        this.email = normalizeEmail(email);
-    }
+  public String getEmail() {
+    return email;
+  }
 
-    public String getNationalId() {
-        return nationalId;
-    }
+  public void setEmail(String email) {
+    this.email = normalizeEmail(email);
+  }
 
-    public void setNationalId(String nationalId) {
-        this.nationalId = normalizeNationalId(nationalId);
-    }
+  public String getNationalId() {
+    return nationalId;
+  }
 
-    public Instant getArchivedAt() {
-        return archivedAt;
-    }
+  public void setNationalId(String nationalId) {
+    this.nationalId = normalizeNationalId(nationalId);
+  }
 
-    public void setArchivedAt(Instant archivedAt) {
-        this.archivedAt = archivedAt;
-    }
+  public Instant getArchivedAt() {
+    return archivedAt;
+  }
 
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
+  public void setArchivedAt(Instant archivedAt) {
+    this.archivedAt = archivedAt;
+  }
 
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
-    }
+  public Instant getCreatedAt() {
+    return createdAt;
+  }
 
-    public Instant getUpdatedAt() {
-        return updatedAt;
-    }
+  public void setCreatedAt(Instant createdAt) {
+    this.createdAt = createdAt;
+  }
 
-    public void setUpdatedAt(Instant updatedAt) {
-        this.updatedAt = updatedAt;
-    }
+  public Instant getUpdatedAt() {
+    return updatedAt;
+  }
 
-    public UUID getCreatedBy() {
-        return createdBy;
-    }
+  public void setUpdatedAt(Instant updatedAt) {
+    this.updatedAt = updatedAt;
+  }
 
-    public void setCreatedBy(UUID createdBy) {
-        this.createdBy = createdBy;
-    }
+  public UUID getCreatedBy() {
+    return createdBy;
+  }
 
-    public UUID getUpdatedBy() {
-        return updatedBy;
-    }
+  public void setCreatedBy(UUID createdBy) {
+    this.createdBy = createdBy;
+  }
 
-    public void setUpdatedBy(UUID updatedBy) {
-        this.updatedBy = updatedBy;
-    }
+  public UUID getUpdatedBy() {
+    return updatedBy;
+  }
+
+  public void setUpdatedBy(UUID updatedBy) {
+    this.updatedBy = updatedBy;
+  }
 }
