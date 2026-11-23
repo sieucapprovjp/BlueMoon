@@ -7,9 +7,11 @@ This file tracks repository-level work until the team adopts an issue tracker. K
 Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication, B = apartment ownership/occupancy, C = person/household core, D = temporary absence/residence, E = fees/collection/statistics.
 
 - [ ] [All] Agree on the first-release scope and acceptance criteria.
-- [ ] Continue the contract-first workflow: each lane defines its API resources in `contracts/openapi.yaml` before implementation (next: fee rates and campaigns [E], ownership/occupancy [B], temporary records [D]).
+- [ ] Continue the contract-first workflow: each lane defines its API resources in `contracts/openapi.yaml` before implementation (next: people [C], fee rates and campaigns [E], ownership/occupancy [B], temporary records [D]).
+- [ ] [C] Build the person feature slice from [its approved plan](plans/person-slice.md) (list/get/create/update/archive/restore, accent-insensitive search, shared `PageMetadata`).
 - [ ] [C] Build the household core slice (household, membership, head terms; cross-row invariants 1–2) after the person slice.
-- [ ] [B] Define the ownership/occupancy API, then implement ownership transfer and occupancy with owner/household filters (invariants 3–4; FR-SEARCH-002) after the person/household core merges.
+- [ ] [B] Review the B1 ownership and occupancy contract in [`contracts/openapi.yaml`](../../contracts/openapi.yaml).
+- [ ] [B] Implement ownership transfer after C1 and occupancy with owner/household filters after C2–C3 (invariants 3–4; FR-SEARCH-002).
 - [ ] [D] Define the temporary absence/residence API and decide the FR-RES-007 authority export format with the project leader; implement after membership and occupancy exist.
 - [ ] [E] Build the `fee_rate` and `contribution_campaign` slices (no cross-lane dependencies).
 - [ ] [E] Implement billing cycle preview/confirmation and mandatory charges after apartment ownership exists (ADR-008).
@@ -26,8 +28,17 @@ Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication,
 
 - [ ] Review the initial repository and documentation structure.
 
+## D1 Deliverables — Ready For Review
+
+The overall D backlog item remains open for cross-lane contract review, the leader's export decision, and D2/D3 implementation. D1 deliverables below are drafts ready for review, not implemented endpoints.
+
+- [x] Draft eight temporary absence/residence operations in `contracts/openapi.yaml`, including filters, pagination, lifecycle, temporal coverage, errors, and target role protection (US-POP-002/003, FR-RES-005/006, FR-AUTH-014).
+- [x] Prepare the [FR-RES-007 decision packet](plans/temporary-records-d1.md) with export options, a conditional CSV recommendation, candidate fields, and questions for the leader. Export remains unapproved and unimplemented.
+- [x] Add OpenAPI and temporary-record payload validation to CI. Owner: Nguyễn Huy Hoàng; suggested reviewer: Hùng Lâm.
+
 ## Done
 
+- [x] [B] Draft the Wave 1 OpenAPI contract for owner transfer, ownership history, occupancy start/end, derived apartment relationships, and owner/household filters. The initial-owner change to `createApartment` follows when invariant 3 is enforceable.
 - [x] Map the five members to lanes A–E in `team_plan.md` (A: Việt Hưng, B: Hùng Lâm, C: Khánh Phùng, D+E4: Nguyễn Huy Hoàng, E1–E3: htran); suggested reviewer pairs A↔B, C↔E1–E3, (D+E4)↔B; wave 1 integration coordinator: Khánh Phùng (2026-11-15).
 - [x] Decide the open authentication policies (PRD open question 1) and record ADR-012: passwords of at least 8 characters with uppercase, lowercase, and digit; 30-minute access tokens with 30-day sliding refresh sessions; Gmail SMTP with app-password configuration and post-commit send-failure recovery; self-service single-use 24-hour password reset revoking all sessions; PRD sections 9.2, 13, and 14 and the lane A plan updated (2026-11-15).
 - [x] Create the team feature plan with five lanes (A–E), per-lane milestones, delivery waves, and open-decision routing (2026-11-14).

@@ -37,6 +37,14 @@ jobs:
         run: |
           ruby -e "require 'yaml'; spec = YAML.load_file('contracts/openapi.yaml'); abort('Missing OpenAPI version') unless spec['openapi']"
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate OpenAPI and temporary-record contract payloads
+        run: |
+          python -m pip install -r contracts/requirements-test.txt
+          python -m unittest discover -s contracts/tests -v
+
   backend:
     name: Backend Java 17 and PostgreSQL 18
     runs-on: ubuntu-latest
