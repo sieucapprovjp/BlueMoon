@@ -1,7 +1,7 @@
 // Types mirror the `Person*` schemas in contracts/openapi.yaml.
 // Keep them in sync with the contract, not with backend internals.
 
-import type { PageMetadata } from '@/lib/api/types'
+import type { PaginatedResponse } from '@/lib/api/types'
 
 export type PersonGender = 'MALE' | 'FEMALE' | 'OTHER'
 
@@ -30,10 +30,7 @@ export interface PersonRequest {
   nationalId?: string | null
 }
 
-export interface PersonListResponse {
-  items: Person[]
-  page: PageMetadata
-}
+export type PersonListResponse = PaginatedResponse<Person>
 
 export interface PersonListQuery {
   page: number

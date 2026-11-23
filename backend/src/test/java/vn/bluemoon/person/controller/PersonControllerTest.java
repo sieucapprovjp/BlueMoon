@@ -15,14 +15,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import vn.bluemoon.common.exception.ApiExceptionHandler;
 import vn.bluemoon.config.SecurityConfig;
+import vn.bluemoon.person.dto.PersonFilter;
 import vn.bluemoon.person.dto.PersonRequest;
 import vn.bluemoon.person.entity.Person;
 import vn.bluemoon.person.service.PersonConflictException;
+import vn.bluemoon.person.service.PersonInvalidQueryException;
 import vn.bluemoon.person.service.PersonNotFoundException;
 import vn.bluemoon.person.service.PersonService;
 
@@ -84,6 +87,27 @@ class PersonControllerTest {
     mockMvc.perform(post("/api/v1/people")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+  }
+
+  @Test
+  void shouldReturnValidationFailedWhenGenderIsInvalid() throws Exception {
+    PersonRequest request = new PersonRequest("Nguyen Van A", "ABC", "0912345678", "a@example.com", "001092001234");
+
+    mockMvc.perform(post("/api/v1/people")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+  }
+
+  @Test
+  void shouldReturnValidationFailedWhenSortFieldIsUnsupported() throws Exception {
+    when(personService.listPeople(any(PersonFilter.class), any(Pageable.class)))
+        .thenThrow(new PersonInvalidQueryException("Unsupported sort field: bogus"));
+
+    mockMvc.perform(get("/api/v1/people").param("sort", "bogus,asc"))
         .andExpect(status().isUnprocessableEntity())
         .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
   }
