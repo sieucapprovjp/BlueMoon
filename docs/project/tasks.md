@@ -28,6 +28,14 @@ Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication,
 
 - [ ] Review the initial repository and documentation structure.
 
+## D1 Deliverables — Ready For Review
+
+The overall D backlog item remains open for cross-lane contract review, the leader's export decision, and D2/D3 implementation. D1 deliverables below are drafts ready for review, not implemented endpoints.
+
+- [x] Draft eight temporary absence/residence operations in `contracts/openapi.yaml`, including filters, pagination, lifecycle, temporal coverage, errors, and target role protection (US-POP-002/003, FR-RES-005/006, FR-AUTH-014).
+- [x] Prepare the [FR-RES-007 decision packet](plans/temporary-records-d1.md) with export options, a conditional CSV recommendation, candidate fields, and questions for the leader. Export remains unapproved and unimplemented.
+- [x] Add OpenAPI and temporary-record payload validation to CI. Owner: Nguyễn Huy Hoàng; suggested reviewer: Hùng Lâm.
+
 ## Done
 
 - [x] [B] Draft the Wave 1 OpenAPI contract for owner transfer, ownership history, occupancy start/end, derived apartment relationships, and owner/household filters. The initial-owner change to `createApartment` follows when invariant 3 is enforceable.
