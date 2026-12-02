@@ -40,6 +40,8 @@ public class SecurityConfig {
           }
           // Auth policy deferred: apartments are open until the authentication milestone lands.
           auth.requestMatchers("/api/v1/apartments/**").permitAll();
+          // Auth policy deferred: people are open until the authentication milestone lands.
+          auth.requestMatchers("/api/v1/people/**").permitAll();
           // Authentication and feature permissions will replace this guard in their own milestone.
           auth.anyRequest().denyAll();
         })

@@ -1,6 +1,8 @@
 // Types mirror the `Apartment*` schemas in contracts/openapi.yaml.
 // Keep them in sync with the contract, not with backend internals.
 
+import type { PageMetadata } from '@/lib/api/types'
+
 export type ApartmentStatus = 'ACTIVE' | 'RETIRED'
 
 export interface Apartment {
@@ -18,13 +20,6 @@ export interface ApartmentRequest {
   code: string
   floor: number
   areaSquareMeters: number
-}
-
-export interface PageMetadata {
-  page: number
-  size: number
-  totalElements: number
-  totalPages: number
 }
 
 export interface ApartmentListResponse {

@@ -1,4 +1,4 @@
-package vn.bluemoon.apartment.dto;
+package vn.bluemoon.common.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.data.domain.Page;
