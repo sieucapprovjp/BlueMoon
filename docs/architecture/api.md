@@ -36,6 +36,8 @@ Validation errors use `VALIDATION_FAILED` with typed details as documented in [`
 
 ## Authentication
 
+Lane D update (2026-11-20): `/api/v1/temporary-absences/**` and `/api/v1/temporary-residences/**` are explicitly public during D2 under the team plan's temporary lane rule. Their contract uses `security: []` and preserves the future bearer requirement in `x-target-security`; `401`/`403` are target responses after A6. A6 must restrict access to `ACCOUNT_ADMIN`/`STAFF` and populate actor audit fields. See [D2 handoff](../project/plans/temporary-records-d2.md).
+
 Protected endpoints will use JWT bearer authentication through Spring Security. No token issuance or verification exists yet, so security remains default-deny except for `GET /health` and the `/api/v1/apartments/**` operations, which are explicitly public until the authentication policy is approved (ADR-004 through ADR-006 and ADR-009). Other requests are denied (`401` for anonymous requests, `403` for authenticated callers without access). Token issuance, claims, expiration, refresh, revocation, and frontend storage rules must be approved before authentication endpoints are added.
 
 The `local` profile additionally exposes Swagger UI and generated API docs. They are disabled by default in other environments. `/health` reports process liveness; database connectivity is verified at startup and in integration tests rather than on every health request.

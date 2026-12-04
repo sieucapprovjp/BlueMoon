@@ -2,6 +2,7 @@
 
 ## Status And Ownership
 
+- Follow-up 2026-11-20: [D2 backend and integration handoff](temporary-records-d2.md) implements this contract ahead of C3/B3 using narrow reference services. The current OpenAPI security declarations now reflect temporary public development access until A6; the D1 notes below preserve the original target design.
 - Prepared: 2026-11-19; contract draft ready for cross-lane review, not implemented.
 - Owner: Nguyễn Huy Hoàng (D + E4).
 - Suggested reviewer: Hùng Lâm (B); wave 1 coordinator: Khánh Phùng (C).

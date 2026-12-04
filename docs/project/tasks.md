@@ -26,6 +26,7 @@ Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication,
 
 ## In Progress
 
+- [ ] [D] Review the [D2 backend and B/C reference-service handoff](plans/temporary-records-d2.md). Owner: Nguyễn Huy Hoàng; suggested reviewers: Hùng Lâm and Khánh Phùng. Backend implemented against V2; full C3/B3 flow integration and A6 authorization/actor audit remain pending.
 - [ ] Review the initial repository and documentation structure.
 
 ## D1 Deliverables — Ready For Review
