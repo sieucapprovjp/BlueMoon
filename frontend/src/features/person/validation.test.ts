@@ -49,6 +49,10 @@ describe('person form validation', () => {
     expect(validatePerson({ fullName: 'Nguyen Van A', email: 'a@example.com' })).toEqual({})
   })
 
+  it('accepts an email whose domain has no dot, matching the backend @Email rule', () => {
+    expect(validatePerson({ fullName: 'Nguyen Van A', email: 'a@localhost' })).toEqual({})
+  })
+
   it('rejects a phone longer than 32 characters', () => {
     expect(validatePerson({ fullName: 'Nguyen Van A', phone: '1'.repeat(33) })).toEqual({
       phone: 'Số điện thoại tối đa 32 ký tự.',
