@@ -38,7 +38,7 @@ public class PersonController {
   }
 
   @GetMapping
-  @Operation(summary = "List people with pagination and filters")
+  @Operation(operationId = "listPeople", summary = "List people with pagination and filters")
   public ResponseEntity<PersonListResponse> listPeople(
       @ParameterObject PersonFilter filter,
       @ParameterObject @PageableDefault(size = 20) Pageable pageable
@@ -60,21 +60,21 @@ public class PersonController {
   }
 
   @PostMapping
-  @Operation(summary = "Create a new person")
+  @Operation(operationId = "createPerson", summary = "Create a new person")
   public ResponseEntity<PersonResponse> createPerson(@Valid @RequestBody PersonRequest request) {
     Person createdPerson = personService.createPerson(request);
     return ResponseEntity.status(HttpStatus.CREATED).body(PersonResponse.from(createdPerson));
   }
 
   @GetMapping("/{id}")
-  @Operation(summary = "Get person by ID")
+  @Operation(operationId = "getPerson", summary = "Get person by ID")
   public ResponseEntity<PersonResponse> getPerson(@PathVariable UUID id) {
     Person person = personService.getPersonById(id);
     return ResponseEntity.ok(PersonResponse.from(person));
   }
 
   @PatchMapping("/{id}")
-  @Operation(summary = "Update person details")
+  @Operation(operationId = "updatePerson", summary = "Update person details")
   public ResponseEntity<PersonResponse> updatePerson(
       @PathVariable UUID id,
       @Valid @RequestBody PersonRequest request
@@ -84,14 +84,14 @@ public class PersonController {
   }
 
   @PostMapping("/{id}/archive")
-  @Operation(summary = "Archive a person")
+  @Operation(operationId = "archivePerson", summary = "Archive a person")
   public ResponseEntity<PersonResponse> archivePerson(@PathVariable UUID id) {
     Person archivedPerson = personService.archivePerson(id);
     return ResponseEntity.ok(PersonResponse.from(archivedPerson));
   }
 
   @PostMapping("/{id}/restore")
-  @Operation(summary = "Restore an archived person")
+  @Operation(operationId = "restorePerson", summary = "Restore an archived person")
   public ResponseEntity<PersonResponse> restorePerson(@PathVariable UUID id) {
     Person restoredPerson = personService.restorePerson(id);
     return ResponseEntity.ok(PersonResponse.from(restoredPerson));
