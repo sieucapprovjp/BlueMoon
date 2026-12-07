@@ -1010,6 +1010,460 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/households:
+    get:
+      operationId: listHouseholds
+      summary: List households with pagination and filters
+      description: |
+        Contract for C3 implementation; not yet served by the backend. ACCOUNT_ADMIN and
+        STAFF (FR-AUTH-014). Filters are combined with AND. Current head, membership, and
+        apartment occupancy relationships are evaluated on the building business date
+        (Asia/Ho_Chi_Minh). Omitted status includes both ACTIVE and CLOSED households.
+        q matches current household head full name (accent- and case-insensitive contained
+        match) or current occupied apartment code (case-insensitive contained match).
+        Allowed sort fields: createdAt, updatedAt; default createdAt,desc; always break
+        ties by id,asc. Unknown filter UUIDs and pages beyond the last page return empty
+        items with actual totals.
+      tags:
+        - Households
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/HouseholdQuery"
+        - $ref: "#/components/parameters/HouseholdStatusFilter"
+        - $ref: "#/components/parameters/HouseholdApartmentId"
+        - $ref: "#/components/parameters/HouseholdHeadPersonId"
+        - $ref: "#/components/parameters/HouseholdMemberPersonId"
+      responses:
+        "200":
+          description: Paginated households; flat PageMetadata fields.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdListResponse"
+        "400":
+          $ref: "#/components/responses/HouseholdMalformedRequest"
+        "401":
+          $ref: "#/components/responses/HouseholdUnauthenticated"
+        "403":
+          $ref: "#/components/responses/HouseholdForbidden"
+        "422":
+          description: "VALIDATION_FAILED: invalid page/size, unsupported sort field/direction, or invalid status."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createHousehold
+      summary: Create a household with head and initial members
+      description: |
+        Contract for C3 implementation; not yet served by the backend. ACCOUNT_ADMIN and
+        STAFF (FR-AUTH-014). Atomically creates the household, one open membership
+        [startDate, infinity) for each initial member (including headPersonId), and one
+        open head term [startDate, infinity) for headPersonId in a single locked transaction
+        (cross-row invariants 1 and 2). headPersonId must exist, not be archived, and have
+        both a normalized email and a 12-digit nationalId (CCCD). Additional initial
+        members in memberPersonIds must exist and not be archived; including headPersonId
+        in memberPersonIds is permitted once without creating a duplicate membership, while
+        duplicate entries in memberPersonIds are rejected. None of the initial members may
+        have an existing membership period overlapping [startDate, infinity). A household
+        exists independently of an apartment (FR-RES-002); occupancy is assigned separately.
+      tags:
+        - Households
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HouseholdCreateRequest"
+      responses:
+        "201":
+          description: Created household with its head and initial open memberships.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdDetailResponse"
+        "400":
+          $ref: "#/components/responses/HouseholdMalformedRequest"
+        "401":
+          $ref: "#/components/responses/HouseholdUnauthenticated"
+        "403":
+          $ref: "#/components/responses/HouseholdForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: headPersonId or a person in memberPersonIds does not exist."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "HOUSEHOLD_MEMBERSHIP_OVERLAP: an initial member already has an overlapping household membership; or PERSON_ARCHIVED: a referenced person is archived."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "VALIDATION_FAILED: missing/invalid fields, duplicate memberPersonIds, or headPersonId lacks normalized email or CCCD."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/households/{id}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: getHousehold
+      summary: Get household details by ID
+      description: |
+        Contract for C3 implementation; not yet served by the backend. ACCOUNT_ADMIN and
+        STAFF (FR-AUTH-014). Returns household status, current head and occupancy on the
+        building business date (Asia/Ho_Chi_Minh), and open memberships.
+      tags:
+        - Households
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Household details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdDetailResponse"
+        "400":
+          $ref: "#/components/responses/HouseholdMalformedRequest"
+        "401":
+          $ref: "#/components/responses/HouseholdUnauthenticated"
+        "403":
+          $ref: "#/components/responses/HouseholdForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: the household does not exist."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/households/{id}/members:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listHouseholdMembers
+      summary: List household membership history with filters
+      description: |
+        Contract for C3 implementation; not yet served by the backend. ACCOUNT_ADMIN and
+        STAFF (FR-AUTH-014). Returns paginated membership records for the household.
+        Filters are combined with AND; omitted status includes both ACTIVE (open, endDate
+        absent) and ENDED memberships. Date filtering selects membership periods
+        overlapping [dateFrom, dateTo); either bound may be omitted; dateFrom must be
+        before dateTo when both are supplied. Allowed sort fields: startDate, createdAt;
+        default startDate,desc; always break ties by id,asc.
+      tags:
+        - Households
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/HouseholdMemberStatusFilter"
+        - $ref: "#/components/parameters/HouseholdMemberPersonFilter"
+        - $ref: "#/components/parameters/HouseholdMemberDateFrom"
+        - $ref: "#/components/parameters/HouseholdMemberDateTo"
+      responses:
+        "200":
+          description: Paginated household memberships; flat PageMetadata fields.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdMemberListResponse"
+        "400":
+          $ref: "#/components/responses/HouseholdMalformedRequest"
+        "401":
+          $ref: "#/components/responses/HouseholdUnauthenticated"
+        "403":
+          $ref: "#/components/responses/HouseholdForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: the household does not exist."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "VALIDATION_FAILED: invalid page/size, unsupported sort field/direction, invalid status, or dateFrom is not before dateTo."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: addHouseholdMember
+      summary: Add or transfer a member into a household
+      description: |
+        Contract for C3 implementation; not yet served by the backend. ACCOUNT_ADMIN and
+        STAFF (FR-AUTH-014). Creates an open membership [startDate, infinity) for personId
+        in the household. A person belongs to at most one household at a time (FR-RES-002).
+        When endPriorMembership is false or omitted, any existing membership period
+        overlapping [startDate, infinity) returns 409 HOUSEHOLD_MEMBERSHIP_OVERLAP. When
+        endPriorMembership is true (household transfer) and the person holds an open
+        membership in another household starting strictly before startDate, the backend
+        atomically ends that prior membership at startDate and inserts the new open
+        membership in one locked transaction, provided the person is not currently head of
+        the prior household and no temporary_absence extends beyond startDate. Remaining
+        overlaps (including already belonging to this household, startDate on or before
+        the prior startDate, or historical closed overlaps) return 409.
+      tags:
+        - Households
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HouseholdMemberAddRequest"
+      responses:
+        "201":
+          description: Created household membership.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdMemberResponse"
+        "400":
+          $ref: "#/components/responses/HouseholdMalformedRequest"
+        "401":
+          $ref: "#/components/responses/HouseholdUnauthenticated"
+        "403":
+          $ref: "#/components/responses/HouseholdForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: the household or person does not exist."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "HOUSEHOLD_CLOSED, PERSON_ARCHIVED, HOUSEHOLD_MEMBERSHIP_OVERLAP, HOUSEHOLD_HEAD_TRANSFER_REQUIRED, or TEMPORARY_RECORD_COVERAGE_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "VALIDATION_FAILED: missing/invalid fields, or prior open membership startDate is not before startDate on transfer."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/households/{id}/members/{memberId}/end:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/HouseholdMemberId"
+    post:
+      operationId: endHouseholdMember
+      summary: End a household membership period
+      description: |
+        Contract for C3 implementation; not yet served by the backend. ACCOUNT_ADMIN and
+        STAFF (FR-AUTH-014). Closes the open membership period at endDate ([startDate, endDate)),
+        where endDate is strictly after startDate and is the first day outside the household.
+        Preserves membership history. If this member currently holds an open head term:
+        when any other open membership or open apartment occupancy exists (or an occupancy
+        period extends past endDate), ending is rejected with 409 HOUSEHOLD_HEAD_TRANSFER_REQUIRED;
+        when this member is the sole remaining open member and no occupancy extends past
+        endDate, ending the membership atomically ends the open head term at endDate as
+        well (requiring endDate > headTerm.startDate). Ending a membership cannot break
+        temporal foreign-key coverage for any dependent temporary_absence (including
+        cancelled rows); conflicts return 409.
+      tags:
+        - Households
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HouseholdMemberEndRequest"
+      responses:
+        "200":
+          description: Closed household membership.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClosedHouseholdMemberResponse"
+        "400":
+          $ref: "#/components/responses/HouseholdMalformedRequest"
+        "401":
+          $ref: "#/components/responses/HouseholdUnauthenticated"
+        "403":
+          $ref: "#/components/responses/HouseholdForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: the household does not exist or the membership was not found under this household."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "HOUSEHOLD_CLOSED, HOUSEHOLD_MEMBERSHIP_ALREADY_ENDED, HOUSEHOLD_HEAD_TRANSFER_REQUIRED, or TEMPORARY_RECORD_COVERAGE_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "VALIDATION_FAILED: endDate is not after startDate (or head term startDate), or invalid request body."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/households/{id}/head-history:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listHouseholdHeadHistory
+      summary: List household head history
+      description: |
+        Contract for C3 implementation; not yet served by the backend. ACCOUNT_ADMIN and
+        STAFF (FR-AUTH-014). Returns all head terms for the household ordered by startDate
+        descending, then id ascending.
+      tags:
+        - Households
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Household head terms, most recent start date first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HouseholdHeadTermResponse"
+        "400":
+          $ref: "#/components/responses/HouseholdMalformedRequest"
+        "401":
+          $ref: "#/components/responses/HouseholdUnauthenticated"
+        "403":
+          $ref: "#/components/responses/HouseholdForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: the household does not exist."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/households/{id}/head/transfer:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    post:
+      operationId: transferHouseholdHead
+      summary: Transfer household headship
+      description: |
+        Contract for C3 implementation; not yet served by the backend. ACCOUNT_ADMIN and
+        STAFF (FR-AUTH-014). Ends the open household head term at effectiveDate and starts
+        a new open head term for newHeadPersonId on effectiveDate in one locked transaction
+        without a coverage gap (invariants 1 and 2). effectiveDate must be strictly after
+        the current head term's startDate. newHeadPersonId must not be the current head,
+        must not be archived, must have normalized email and 12-digit nationalId (CCCD),
+        and must hold a household membership in this household covering [effectiveDate,
+        infinity). The prior head's household membership remains open and unchanged.
+      tags:
+        - Households
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HouseholdHeadTransferRequest"
+      responses:
+        "201":
+          description: The new open household head term.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdHeadTermResponse"
+        "400":
+          $ref: "#/components/responses/HouseholdMalformedRequest"
+        "401":
+          $ref: "#/components/responses/HouseholdUnauthenticated"
+        "403":
+          $ref: "#/components/responses/HouseholdForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: the household or newHeadPersonId does not exist."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "HOUSEHOLD_CLOSED, PERSON_ARCHIVED, or HOUSEHOLD_HEAD_CONFLICT (no open head term, or newHeadPersonId is already the current head)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "VALIDATION_FAILED: newHeadPersonId lacks email or CCCD, lacks membership covering [effectiveDate, infinity), or effectiveDate is not after the current head term startDate."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/households/{id}/close:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    post:
+      operationId: closeHousehold
+      summary: Close a household
+      description: |
+        Contract for C3 implementation; not yet served by the backend. ACCOUNT_ADMIN and
+        STAFF (FR-AUTH-014). Logically closes an active household by recording closedAt
+        (UTC) and closeReason. Permitted only after all household memberships, head terms,
+        and apartment occupancies for this household have ended (no open period with absent
+        endDate remains). Preserves all historical records; no hard delete.
+      tags:
+        - Households
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HouseholdCloseRequest"
+      responses:
+        "200":
+          description: Closed household details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdDetailResponse"
+        "400":
+          $ref: "#/components/responses/HouseholdMalformedRequest"
+        "401":
+          $ref: "#/components/responses/HouseholdUnauthenticated"
+        "403":
+          $ref: "#/components/responses/HouseholdForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: the household does not exist."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "HOUSEHOLD_ALREADY_CLOSED, or HOUSEHOLD_ACTIVE_RELATIONSHIPS (open membership, head term, or occupancy remains)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "VALIDATION_FAILED: closeReason is missing or blank."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/people:
     get:
       operationId: listPeople
@@ -1272,6 +1726,24 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    HouseholdMalformedRequest:
+      description: "MALFORMED_REQUEST: malformed path identifier, JSON body, date syntax, or parameter type."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    HouseholdUnauthenticated:
+      description: Missing or invalid authentication.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    HouseholdForbidden:
+      description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
   parameters:
     ApartmentId:
       name: id
@@ -1280,6 +1752,74 @@ components:
       description: Apartment UUID
       schema:
         $ref: "#/components/schemas/ResourceId"
+    HouseholdId:
+      name: id
+      in: path
+      required: true
+      description: Household UUID.
+      schema:
+        $ref: "#/components/schemas/ResourceId"
+    HouseholdMemberId:
+      name: memberId
+      in: path
+      required: true
+      description: Household membership UUID.
+      schema:
+        $ref: "#/components/schemas/ResourceId"
+    HouseholdQuery:
+      name: q
+      in: query
+      description: Case- and accent-insensitive substring match on current household head name, or case-insensitive substring match on current apartment code.
+      schema:
+        type: string
+    HouseholdStatusFilter:
+      name: status
+      in: query
+      description: Exact household lifecycle status; omit to include ACTIVE and CLOSED.
+      schema:
+        $ref: "#/components/schemas/HouseholdStatus"
+    HouseholdApartmentId:
+      name: apartmentId
+      in: query
+      description: Match households occupying this apartment on the current business date.
+      schema:
+        $ref: "#/components/schemas/ResourceId"
+    HouseholdHeadPersonId:
+      name: headPersonId
+      in: query
+      description: Match households led by this person on the current business date.
+      schema:
+        $ref: "#/components/schemas/ResourceId"
+    HouseholdMemberPersonId:
+      name: memberPersonId
+      in: query
+      description: Match households where this person has a membership covering the current business date.
+      schema:
+        $ref: "#/components/schemas/ResourceId"
+    HouseholdMemberStatusFilter:
+      name: status
+      in: query
+      description: Exact membership lifecycle status; omit to include ACTIVE and ENDED.
+      schema:
+        $ref: "#/components/schemas/HouseholdMemberStatus"
+    HouseholdMemberPersonFilter:
+      name: personId
+      in: query
+      description: Exact person UUID filter.
+      schema:
+        $ref: "#/components/schemas/ResourceId"
+    HouseholdMemberDateFrom:
+      name: dateFrom
+      in: query
+      description: Inclusive lower date bound; membership endDate (when present) must be later than this date.
+      schema:
+        $ref: "#/components/schemas/HouseholdBusinessDate"
+    HouseholdMemberDateTo:
+      name: dateTo
+      in: query
+      description: Exclusive upper date bound; membership startDate must be earlier than this date.
+      schema:
+        $ref: "#/components/schemas/HouseholdBusinessDate"
     Page:
       name: page
       in: query
@@ -1880,6 +2420,390 @@ components:
             $ref: "#/components/schemas/ApartmentResponse"
         page:
           $ref: "#/components/schemas/PageMetadata"
+    HouseholdBusinessDate:
+      type: string
+      format: date
+      description: Calendar date in Asia/Ho_Chi_Minh. Periods are nonempty and half-open [start, end).
+    HouseholdNonblankText:
+      type: string
+      minLength: 1
+      pattern: '\S'
+      description: Required text containing at least one non-whitespace character.
+    HouseholdStatus:
+      type: string
+      enum:
+        - ACTIVE
+        - CLOSED
+    HouseholdMemberStatus:
+      type: string
+      enum:
+        - ACTIVE
+        - ENDED
+    HouseholdCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - headPersonId
+        - startDate
+      properties:
+        headPersonId:
+          $ref: "#/components/schemas/ResourceId"
+        startDate:
+          $ref: "#/components/schemas/HouseholdBusinessDate"
+        memberPersonIds:
+          type: array
+          uniqueItems: true
+          description: Optional additional initial member person IDs. May omit or include headPersonId once; duplicate entries are rejected.
+          items:
+            $ref: "#/components/schemas/ResourceId"
+      examples:
+        - headPersonId: "019ac400-0000-7000-8000-000000000001"
+          startDate: "2026-11-01"
+          memberPersonIds:
+            - "019ac400-0000-7000-8000-000000000002"
+            - "019ac400-0000-7000-8000-000000000003"
+    HouseholdMemberAddRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - personId
+        - startDate
+      properties:
+        personId:
+          $ref: "#/components/schemas/ResourceId"
+        startDate:
+          $ref: "#/components/schemas/HouseholdBusinessDate"
+        endPriorMembership:
+          type: boolean
+          default: false
+          description: When true, atomically ends an open non-head membership in another household at startDate before inserting this membership.
+      examples:
+        - personId: "019ac400-0000-7000-8000-000000000004"
+          startDate: "2026-11-15"
+        - personId: "019ac400-0000-7000-8000-000000000005"
+          startDate: "2026-11-20"
+          endPriorMembership: true
+    HouseholdMemberEndRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - endDate
+      properties:
+        endDate:
+          $ref: "#/components/schemas/HouseholdBusinessDate"
+      examples:
+        - endDate: "2026-12-01"
+    HouseholdHeadTransferRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - newHeadPersonId
+        - effectiveDate
+      properties:
+        newHeadPersonId:
+          $ref: "#/components/schemas/ResourceId"
+        effectiveDate:
+          $ref: "#/components/schemas/HouseholdBusinessDate"
+      examples:
+        - newHeadPersonId: "019ac400-0000-7000-8000-000000000002"
+          effectiveDate: "2026-12-01"
+    HouseholdCloseRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - closeReason
+      properties:
+        closeReason:
+          $ref: "#/components/schemas/HouseholdNonblankText"
+      examples:
+        - closeReason: "All household members moved out of the building."
+    HouseholdHeadSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - termId
+        - personId
+        - fullName
+        - startDate
+      properties:
+        termId:
+          $ref: "#/components/schemas/ResourceId"
+        personId:
+          $ref: "#/components/schemas/ResourceId"
+        fullName:
+          $ref: "#/components/schemas/HouseholdNonblankText"
+        startDate:
+          $ref: "#/components/schemas/HouseholdBusinessDate"
+    HouseholdOccupancySummary:
+      type: object
+      additionalProperties: false
+      required:
+        - occupancyId
+        - apartmentId
+        - apartmentCode
+        - occupancyType
+        - startDate
+      properties:
+        occupancyId:
+          $ref: "#/components/schemas/ResourceId"
+        apartmentId:
+          $ref: "#/components/schemas/ResourceId"
+        apartmentCode:
+          $ref: "#/components/schemas/HouseholdNonblankText"
+        occupancyType:
+          $ref: "#/components/schemas/ApartmentOccupancyType"
+        startDate:
+          $ref: "#/components/schemas/HouseholdBusinessDate"
+    HouseholdMemberResponse:
+      type: object
+      required:
+        - id
+        - householdId
+        - personId
+        - fullName
+        - isCurrentHead
+        - startDate
+        - createdAt
+      properties:
+        id:
+          $ref: "#/components/schemas/ResourceId"
+        householdId:
+          $ref: "#/components/schemas/ResourceId"
+        personId:
+          $ref: "#/components/schemas/ResourceId"
+        fullName:
+          $ref: "#/components/schemas/HouseholdNonblankText"
+        nationalId:
+          type: string
+          pattern: '^[0-9]{12}$'
+          description: 12-digit CCCD when recorded on the person; omitted when absent.
+        isCurrentHead:
+          type: boolean
+        startDate:
+          $ref: "#/components/schemas/HouseholdBusinessDate"
+          description: Inclusive start date.
+        endDate:
+          $ref: "#/components/schemas/HouseholdBusinessDate"
+          description: Exclusive end date; omitted for an open membership.
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+      examples:
+        - id: "019ac400-0000-7000-8000-000000000020"
+          householdId: "019ac400-0000-7000-8000-000000000010"
+          personId: "019ac400-0000-7000-8000-000000000001"
+          fullName: "Nguyễn Văn An"
+          nationalId: "001090000001"
+          isCurrentHead: true
+          startDate: "2026-11-01"
+          createdAt: "2026-11-01T01:00:00Z"
+        - id: "019ac400-0000-7000-8000-000000000021"
+          householdId: "019ac400-0000-7000-8000-000000000010"
+          personId: "019ac400-0000-7000-8000-000000000002"
+          fullName: "Trần Thị Bình"
+          isCurrentHead: false
+          startDate: "2026-11-01"
+          endDate: "2026-12-01"
+          createdAt: "2026-11-01T01:00:00Z"
+    ClosedHouseholdMemberResponse:
+      allOf:
+        - $ref: "#/components/schemas/HouseholdMemberResponse"
+        - type: object
+          required:
+            - endDate
+      examples:
+        - id: "019ac400-0000-7000-8000-000000000021"
+          householdId: "019ac400-0000-7000-8000-000000000010"
+          personId: "019ac400-0000-7000-8000-000000000002"
+          fullName: "Trần Thị Bình"
+          isCurrentHead: false
+          startDate: "2026-11-01"
+          endDate: "2026-12-01"
+          createdAt: "2026-11-01T01:00:00Z"
+    HouseholdHeadTermResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - householdId
+        - personId
+        - fullName
+        - startDate
+        - createdAt
+      properties:
+        id:
+          $ref: "#/components/schemas/ResourceId"
+        householdId:
+          $ref: "#/components/schemas/ResourceId"
+        personId:
+          $ref: "#/components/schemas/ResourceId"
+        fullName:
+          $ref: "#/components/schemas/HouseholdNonblankText"
+        startDate:
+          $ref: "#/components/schemas/HouseholdBusinessDate"
+          description: Inclusive start date.
+        endDate:
+          $ref: "#/components/schemas/HouseholdBusinessDate"
+          description: Exclusive end date; omitted for an open head term.
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+      examples:
+        - id: "019ac400-0000-7000-8000-000000000031"
+          householdId: "019ac400-0000-7000-8000-000000000010"
+          personId: "019ac400-0000-7000-8000-000000000002"
+          fullName: "Trần Thị Bình"
+          startDate: "2026-12-01"
+          createdAt: "2026-12-01T02:00:00Z"
+        - id: "019ac400-0000-7000-8000-000000000030"
+          householdId: "019ac400-0000-7000-8000-000000000010"
+          personId: "019ac400-0000-7000-8000-000000000001"
+          fullName: "Nguyễn Văn An"
+          startDate: "2026-11-01"
+          endDate: "2026-12-01"
+          createdAt: "2026-11-01T01:00:00Z"
+    HouseholdResponse:
+      type: object
+      required:
+        - id
+        - status
+        - activeMemberCount
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: "#/components/schemas/ResourceId"
+        status:
+          $ref: "#/components/schemas/HouseholdStatus"
+        currentHead:
+          $ref: "#/components/schemas/HouseholdHeadSummary"
+        currentOccupancy:
+          $ref: "#/components/schemas/HouseholdOccupancySummary"
+        activeMemberCount:
+          type: integer
+          minimum: 0
+          description: Number of memberships covering the current business date in Asia/Ho_Chi_Minh.
+        closedAt:
+          $ref: "#/components/schemas/Timestamp"
+        closeReason:
+          $ref: "#/components/schemas/HouseholdNonblankText"
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+        updatedAt:
+          $ref: "#/components/schemas/Timestamp"
+      description: Optional lifecycle fields (closedAt, closeReason) are omitted when ACTIVE and required when CLOSED.
+      oneOf:
+        - properties:
+            status:
+              const: ACTIVE
+          not:
+            anyOf:
+              - required:
+                  - closedAt
+              - required:
+                  - closeReason
+        - properties:
+            status:
+              const: CLOSED
+          required:
+            - closedAt
+            - closeReason
+      examples:
+        - id: "019ac400-0000-7000-8000-000000000010"
+          status: ACTIVE
+          currentHead:
+            termId: "019ac400-0000-7000-8000-000000000030"
+            personId: "019ac400-0000-7000-8000-000000000001"
+            fullName: "Nguyễn Văn An"
+            startDate: "2026-11-01"
+          currentOccupancy:
+            occupancyId: "019ac400-0000-7000-8000-000000000040"
+            apartmentId: "019ac400-0000-7000-8000-000000000050"
+            apartmentCode: "A101"
+            occupancyType: OWNER_OCCUPIED
+            startDate: "2026-11-01"
+          activeMemberCount: 2
+          createdAt: "2026-11-01T01:00:00Z"
+          updatedAt: "2026-11-01T01:00:00Z"
+        - id: "019ac400-0000-7000-8000-000000000011"
+          status: CLOSED
+          activeMemberCount: 0
+          closedAt: "2026-12-01T03:00:00Z"
+          closeReason: "All household members moved out of the building."
+          createdAt: "2026-11-01T01:00:00Z"
+          updatedAt: "2026-12-01T03:00:00Z"
+    HouseholdDetailResponse:
+      allOf:
+        - $ref: "#/components/schemas/HouseholdResponse"
+        - type: object
+          required:
+            - members
+          properties:
+            members:
+              type: array
+              description: Open memberships for this household (empty when closed).
+              items:
+                $ref: "#/components/schemas/HouseholdMemberResponse"
+      examples:
+        - id: "019ac400-0000-7000-8000-000000000010"
+          status: ACTIVE
+          currentHead:
+            termId: "019ac400-0000-7000-8000-000000000030"
+            personId: "019ac400-0000-7000-8000-000000000001"
+            fullName: "Nguyễn Văn An"
+            startDate: "2026-11-01"
+          activeMemberCount: 1
+          createdAt: "2026-11-01T01:00:00Z"
+          updatedAt: "2026-11-01T01:00:00Z"
+          members:
+            - id: "019ac400-0000-7000-8000-000000000020"
+              householdId: "019ac400-0000-7000-8000-000000000010"
+              personId: "019ac400-0000-7000-8000-000000000001"
+              fullName: "Nguyễn Văn An"
+              nationalId: "001090000001"
+              isCurrentHead: true
+              startDate: "2026-11-01"
+              createdAt: "2026-11-01T01:00:00Z"
+        - id: "019ac400-0000-7000-8000-000000000011"
+          status: CLOSED
+          activeMemberCount: 0
+          closedAt: "2026-12-01T03:00:00Z"
+          closeReason: "All household members moved out of the building."
+          createdAt: "2026-11-01T01:00:00Z"
+          updatedAt: "2026-12-01T03:00:00Z"
+          members: []
+    HouseholdListResponse:
+      allOf:
+        - $ref: "#/components/schemas/PageMetadata"
+        - type: object
+          required:
+            - items
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/HouseholdResponse"
+      examples:
+        - items: []
+          page: 0
+          size: 20
+          totalElements: 0
+          totalPages: 0
+    HouseholdMemberListResponse:
+      allOf:
+        - $ref: "#/components/schemas/PageMetadata"
+        - type: object
+          required:
+            - items
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/HouseholdMemberResponse"
+      examples:
+        - items: []
+          page: 0
+          size: 20
+          totalElements: 0
+          totalPages: 0
     PersonListResponse:
       type: object
       description: Paginated list of people.
