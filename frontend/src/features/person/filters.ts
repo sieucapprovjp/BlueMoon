@@ -27,12 +27,6 @@ export function hasActiveFilters(filters: PersonFilters): boolean {
 }
 
 /** Client-side usability check; the backend stays authoritative. */
-export function validateFilters(filters: PersonFilters): string | null {
-  void filters
-  // No cross-field validation rules for person filters.
-  return null
-}
-
 export function toListQuery(filters: PersonFilters, page: number, size: number): PersonListQuery {
   const query: PersonListQuery = { page, size }
 

@@ -21,6 +21,8 @@ import vn.bluemoon.person.repository.PersonRepository;
 public class PersonService {
 
   private static final List<String> ALLOWED_SORT_FIELDS = List.of("fullName", "createdAt", "updatedAt");
+  private static final int MIN_PAGE_SIZE = 1;
+  private static final int MAX_PAGE_SIZE = 100;
 
   private final PersonRepository personRepository;
 
@@ -101,6 +103,14 @@ public class PersonService {
   }
 
   private Pageable createSafePageable(Pageable pageable) {
+    int pageSize = pageable.getPageSize();
+    // The contract and docs/architecture/api.md allow 1..100 items per page and reject
+    // out-of-range values with 422 instead of echoing an invalid size in PageMetadata.
+    if (pageSize < MIN_PAGE_SIZE || pageSize > MAX_PAGE_SIZE) {
+      throw new PersonInvalidQueryException(
+          "Page size must be between " + MIN_PAGE_SIZE + " and " + MAX_PAGE_SIZE);
+    }
+
     List<Sort.Order> orders = new ArrayList<>();
 
     if (pageable.getSort().isSorted()) {
@@ -131,12 +141,18 @@ public class PersonService {
         // Filter by search name (contains query, case-insensitive & diacritics-insensitive)
         if (filter.q() != null && !filter.q().isBlank()) {
           String normalizedQ = SearchNameNormalizer.normalize(filter.q());
-          // Escape LIKE wildcards so user input is matched literally
-          String escapedQ = normalizedQ
-              .replace("\\", "\\\\")
-              .replace("%", "\\%")
-              .replace("_", "\\_");
-          predicates.add(criteriaBuilder.like(root.get("searchName"), "%" + escapedQ + "%", '\\'));
+          if (normalizedQ.isEmpty()) {
+            // Input that normalizes to nothing (e.g. only combining marks) cannot match a name
+            // produced by the same normalizer; match nothing instead of acting as a wildcard.
+            predicates.add(criteriaBuilder.disjunction());
+          } else {
+            // Escape LIKE wildcards so user input is matched literally
+            String escapedQ = normalizedQ
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+            predicates.add(criteriaBuilder.like(root.get("searchName"), "%" + escapedQ + "%", '\\'));
+          }
         }
 
         // Exact filters

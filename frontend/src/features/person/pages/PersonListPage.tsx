@@ -4,13 +4,7 @@ import { Link } from 'react-router'
 import { toApiError } from '@/lib/api/errors'
 import { PersonFiltersForm } from '../components/PersonFiltersForm'
 import { PersonTable } from '../components/PersonTable'
-import {
-  EMPTY_FILTERS,
-  hasActiveFilters,
-  toListQuery,
-  validateFilters,
-  type PersonFilters,
-} from '../filters'
+import { EMPTY_FILTERS, hasActiveFilters, toListQuery, type PersonFilters } from '../filters'
 import { usePersonList } from '../queries/personQueries'
 
 const PAGE_SIZE = 20
@@ -19,17 +13,12 @@ export function PersonListPage() {
   const [draft, setDraft] = useState<PersonFilters>(EMPTY_FILTERS)
   const [applied, setApplied] = useState<PersonFilters>(EMPTY_FILTERS)
   const [page, setPage] = useState(0)
-  const [filterError, setFilterError] = useState<string | null>(null)
 
   const peopleQuery = usePersonList(toListQuery(applied, page, PAGE_SIZE))
   const apiError = peopleQuery.error ? toApiError(peopleQuery.error) : null
   const result = peopleQuery.data
 
   function applyFilters() {
-    const message = validateFilters(draft)
-    setFilterError(message)
-    if (message) return
-
     setApplied(draft)
     setPage(0)
   }
@@ -37,7 +26,6 @@ export function PersonListPage() {
   function resetFilters() {
     setDraft(EMPTY_FILTERS)
     setApplied(EMPTY_FILTERS)
-    setFilterError(null)
     setPage(0)
   }
 
@@ -61,14 +49,6 @@ export function PersonListPage() {
         onApply={applyFilters}
         onReset={resetFilters}
       />
-
-      {filterError ? (
-        <Alert status="warning">
-          <Alert.Content>
-            <Alert.Description>{filterError}</Alert.Description>
-          </Alert.Content>
-        </Alert>
-      ) : null}
 
       {peopleQuery.isPending ? (
         <div className="flex flex-col gap-2" role="status" aria-label="Đang tải danh sách cư dân">
