@@ -151,9 +151,15 @@ class HouseholdsContractTest(unittest.TestCase):
             operation = self.spec["paths"][path][method]
             with self.subTest(operation=operation_id):
                 self.assertEqual(operation_id, operation["operationId"])
-                self.assertEqual([{"bearerAuth": []}], operation["security"])
+                self.assertEqual([], operation["security"])
+                self.assertEqual([{"bearerAuth": []}], operation["x-target-security"])
                 for status in ["400", "401", "403"]:
                     self.assertIn(status, operation["responses"])
+                unauthenticated = operation["responses"]["401"]["$ref"].split("/")[-1]
+                self.assertTrue(
+                    self.spec["components"]["responses"][unauthenticated]["description"]
+                    .startswith("Target after A6")
+                )
 
     def test_create_household_request_validation(self):
         valid = self.create_request()
@@ -253,6 +259,7 @@ class HouseholdsContractTest(unittest.TestCase):
         for invalid in [
             {**self.household_record("ACTIVE"), "closedAt": "2026-12-01T03:00:00Z"},
             {**self.household_record("ACTIVE"), "closeReason": "Invalid"},
+            {**self.household_record("CLOSED"), "activeMemberCount": 1},
             {
                 "id": "019ac400-0000-7000-8000-000000000010",
                 "status": "CLOSED",

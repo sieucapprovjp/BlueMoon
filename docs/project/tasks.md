@@ -39,6 +39,7 @@ The overall D backlog item remains open for cross-lane contract review, the lead
 
 ## Done
 
+- [x] [C] Draft the C2 household API contract in `contracts/openapi.yaml`: nine household operations (create/list/detail, member add/end/list, head history/transfer, close), temporal and business-date rules, public-until-A6 security with target role protection, and `contracts/tests/test_households_contract.py` (2026-12-09).
 - [x] [B] Draft the Wave 1 OpenAPI contract for owner transfer, ownership history, occupancy start/end, derived apartment relationships, and owner/household filters. The initial-owner change to `createApartment` follows when invariant 3 is enforceable.
 - [x] Map the five members to lanes A–E in `team_plan.md` (A: Việt Hưng, B: Hùng Lâm, C: Khánh Phùng, D+E4: Nguyễn Huy Hoàng, E1–E3: htran); suggested reviewer pairs A↔B, C↔E1–E3, (D+E4)↔B; wave 1 integration coordinator: Khánh Phùng (2026-11-15).
 - [x] Decide the open authentication policies (PRD open question 1) and record ADR-012: passwords of at least 8 characters with uppercase, lowercase, and digit; 30-minute access tokens with 30-day sliding refresh sessions; Gmail SMTP with app-password configuration and post-commit send-failure recovery; self-service single-use 24-hour password reset revoking all sessions; PRD sections 9.2, 13, and 14 and the lane A plan updated (2026-11-15).

@@ -1023,8 +1023,9 @@ paths:
       operationId: listHouseholds
       summary: List households with pagination and filters
       description: |
-        Contract for C3 implementation; not yet served by the backend. ACCOUNT_ADMIN and
-        STAFF (FR-AUTH-014). Filters are combined with AND. Current head, membership, and
+        Contract for C3 implementation; not yet served by the backend. Per the team-plan
+        lane rule, C3 household endpoints are public until A6 installs JWT guards. Target
+        roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). Filters are combined with AND. Current head, membership, and
         apartment occupancy relationships are evaluated on the building business date
         (Asia/Ho_Chi_Minh). Omitted status includes both ACTIVE and CLOSED households.
         q matches current household head full name (accent- and case-insensitive contained
@@ -1034,7 +1035,8 @@ paths:
         items with actual totals.
       tags:
         - Households
-      security:
+      security: []
+      x-target-security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/Page"
@@ -1068,20 +1070,24 @@ paths:
       operationId: createHousehold
       summary: Create a household with head and initial members
       description: |
-        Contract for C3 implementation; not yet served by the backend. ACCOUNT_ADMIN and
-        STAFF (FR-AUTH-014). Atomically creates the household, one open membership
+        Contract for C3 implementation; not yet served by the backend. Per the team-plan
+        lane rule, C3 household endpoints are public until A6 installs JWT guards. Target
+        roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). Atomically creates the household, one open membership
         [startDate, infinity) for each initial member (including headPersonId), and one
         open head term [startDate, infinity) for headPersonId in a single locked transaction
         (cross-row invariants 1 and 2). headPersonId must exist, not be archived, and have
         both a normalized email and a 12-digit nationalId (CCCD). Additional initial
         members in memberPersonIds must exist and not be archived; including headPersonId
         in memberPersonIds is permitted once without creating a duplicate membership, while
-        duplicate entries in memberPersonIds are rejected. None of the initial members may
+        duplicate entries in memberPersonIds are rejected. startDate must not be after the
+        current building business date (Asia/Ho_Chi_Minh) so the new ACTIVE household has a
+        current head (FR-RES-003). None of the initial members may
         have an existing membership period overlapping [startDate, infinity). A household
         exists independently of an apartment (FR-RES-002); occupancy is assigned separately.
       tags:
         - Households
-      security:
+      security: []
+      x-target-security:
         - bearerAuth: []
       requestBody:
         required: true
@@ -1091,7 +1097,7 @@ paths:
               $ref: "#/components/schemas/HouseholdCreateRequest"
       responses:
         "201":
-          description: Created household with its head and initial open memberships.
+          description: Created household with its head and initial memberships.
           content:
             application/json:
               schema:
@@ -1115,7 +1121,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: "VALIDATION_FAILED: missing/invalid fields, duplicate memberPersonIds, or headPersonId lacks normalized email or CCCD."
+          description: "VALIDATION_FAILED: missing/invalid fields, duplicate memberPersonIds, startDate after the current business date, or headPersonId lacks normalized email or CCCD."
           content:
             application/json:
               schema:
@@ -1128,12 +1134,14 @@ paths:
       operationId: getHousehold
       summary: Get household details by ID
       description: |
-        Contract for C3 implementation; not yet served by the backend. ACCOUNT_ADMIN and
-        STAFF (FR-AUTH-014). Returns household status, current head and occupancy on the
-        building business date (Asia/Ho_Chi_Minh), and open memberships.
+        Contract for C3 implementation; not yet served by the backend. Per the team-plan
+        lane rule, C3 household endpoints are public until A6 installs JWT guards. Target
+        roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). Returns household status, current head and occupancy on the
+        building business date (Asia/Ho_Chi_Minh), and current memberships.
       tags:
         - Households
-      security:
+      security: []
+      x-target-security:
         - bearerAuth: []
       responses:
         "200":
@@ -1162,8 +1170,9 @@ paths:
       operationId: listHouseholdMembers
       summary: List household membership history with filters
       description: |
-        Contract for C3 implementation; not yet served by the backend. ACCOUNT_ADMIN and
-        STAFF (FR-AUTH-014). Returns paginated membership records for the household.
+        Contract for C3 implementation; not yet served by the backend. Per the team-plan
+        lane rule, C3 household endpoints are public until A6 installs JWT guards. Target
+        roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). Returns paginated membership records for the household.
         Filters are combined with AND; omitted status includes both ACTIVE (open, endDate
         absent) and ENDED memberships. Date filtering selects membership periods
         overlapping [dateFrom, dateTo); either bound may be omitted; dateFrom must be
@@ -1171,7 +1180,8 @@ paths:
         default startDate,desc; always break ties by id,asc.
       tags:
         - Households
-      security:
+      security: []
+      x-target-security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/Page"
@@ -1210,8 +1220,9 @@ paths:
       operationId: addHouseholdMember
       summary: Add or transfer a member into a household
       description: |
-        Contract for C3 implementation; not yet served by the backend. ACCOUNT_ADMIN and
-        STAFF (FR-AUTH-014). Creates an open membership [startDate, infinity) for personId
+        Contract for C3 implementation; not yet served by the backend. Per the team-plan
+        lane rule, C3 household endpoints are public until A6 installs JWT guards. Target
+        roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). Creates an open membership [startDate, infinity) for personId
         in the household. A person belongs to at most one household at a time (FR-RES-002).
         When endPriorMembership is false or omitted, any existing membership period
         overlapping [startDate, infinity) returns 409 HOUSEHOLD_MEMBERSHIP_OVERLAP. When
@@ -1224,7 +1235,8 @@ paths:
         the prior startDate, or historical closed overlaps) return 409.
       tags:
         - Households
-      security:
+      security: []
+      x-target-security:
         - bearerAuth: []
       requestBody:
         required: true
@@ -1272,8 +1284,9 @@ paths:
       operationId: endHouseholdMember
       summary: End a household membership period
       description: |
-        Contract for C3 implementation; not yet served by the backend. ACCOUNT_ADMIN and
-        STAFF (FR-AUTH-014). Closes the open membership period at endDate ([startDate, endDate)),
+        Contract for C3 implementation; not yet served by the backend. Per the team-plan
+        lane rule, C3 household endpoints are public until A6 installs JWT guards. Target
+        roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). Closes the open membership period at endDate ([startDate, endDate)),
         where endDate is strictly after startDate and is the first day outside the household.
         Preserves membership history. If this member currently holds an open head term:
         when any other open membership or open apartment occupancy exists (or an occupancy
@@ -1285,7 +1298,8 @@ paths:
         cancelled rows); conflicts return 409.
       tags:
         - Households
-      security:
+      security: []
+      x-target-security:
         - bearerAuth: []
       requestBody:
         required: true
@@ -1332,12 +1346,14 @@ paths:
       operationId: listHouseholdHeadHistory
       summary: List household head history
       description: |
-        Contract for C3 implementation; not yet served by the backend. ACCOUNT_ADMIN and
-        STAFF (FR-AUTH-014). Returns all head terms for the household ordered by startDate
+        Contract for C3 implementation; not yet served by the backend. Per the team-plan
+        lane rule, C3 household endpoints are public until A6 installs JWT guards. Target
+        roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). Returns all head terms for the household ordered by startDate
         descending, then id ascending.
       tags:
         - Households
-      security:
+      security: []
+      x-target-security:
         - bearerAuth: []
       responses:
         "200":
@@ -1368,8 +1384,9 @@ paths:
       operationId: transferHouseholdHead
       summary: Transfer household headship
       description: |
-        Contract for C3 implementation; not yet served by the backend. ACCOUNT_ADMIN and
-        STAFF (FR-AUTH-014). Ends the open household head term at effectiveDate and starts
+        Contract for C3 implementation; not yet served by the backend. Per the team-plan
+        lane rule, C3 household endpoints are public until A6 installs JWT guards. Target
+        roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). Ends the open household head term at effectiveDate and starts
         a new open head term for newHeadPersonId on effectiveDate in one locked transaction
         without a coverage gap (invariants 1 and 2). effectiveDate must be strictly after
         the current head term's startDate. newHeadPersonId must not be the current head,
@@ -1378,7 +1395,8 @@ paths:
         infinity). The prior head's household membership remains open and unchanged.
       tags:
         - Households
-      security:
+      security: []
+      x-target-security:
         - bearerAuth: []
       requestBody:
         required: true
@@ -1425,14 +1443,18 @@ paths:
       operationId: closeHousehold
       summary: Close a household
       description: |
-        Contract for C3 implementation; not yet served by the backend. ACCOUNT_ADMIN and
-        STAFF (FR-AUTH-014). Logically closes an active household by recording closedAt
-        (UTC) and closeReason. Permitted only after all household memberships, head terms,
-        and apartment occupancies for this household have ended (no open period with absent
-        endDate remains). Preserves all historical records; no hard delete.
+        Contract for C3 implementation; not yet served by the backend. Per the team-plan
+        lane rule, C3 household endpoints are public until A6 installs JWT guards. Target
+        roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). Logically closes an active household by recording closedAt
+        (UTC) and closeReason. Permitted only when every household membership, head term,
+        and apartment occupancy for this household has ended on or before the current
+        building business date (Asia/Ho_Chi_Minh): no open period with an absent endDate
+        remains and no endDate is later than that date. Preserves all historical records;
+        no hard delete.
       tags:
         - Households
-      security:
+      security: []
+      x-target-security:
         - bearerAuth: []
       requestBody:
         required: true
@@ -1460,7 +1482,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: "HOUSEHOLD_ALREADY_CLOSED, or HOUSEHOLD_ACTIVE_RELATIONSHIPS (open membership, head term, or occupancy remains)."
+          description: "HOUSEHOLD_ALREADY_CLOSED, or HOUSEHOLD_ACTIVE_RELATIONSHIPS (a membership, head term, or occupancy is still open or ends after the current business date)."
           content:
             application/json:
               schema:
@@ -1753,13 +1775,13 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
     HouseholdUnauthenticated:
-      description: Missing or invalid authentication.
+      description: Target after A6 - missing or invalid authentication.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
     HouseholdForbidden:
-      description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+      description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
       content:
         application/json:
           schema:
@@ -2723,6 +2745,8 @@ components:
         - properties:
             status:
               const: CLOSED
+            activeMemberCount:
+              const: 0
           required:
             - closedAt
             - closeReason
@@ -2759,7 +2783,9 @@ components:
           properties:
             members:
               type: array
-              description: Open memberships for this household (empty when closed).
+              description: >-
+                Memberships covering the current business date (Asia/Ho_Chi_Minh), ordered by
+                startDate ascending, then id ascending; empty when closed.
               items:
                 $ref: "#/components/schemas/HouseholdMemberResponse"
       examples:
