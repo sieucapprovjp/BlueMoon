@@ -15,6 +15,7 @@ Tests should protect important product behavior, contracts, data integrity, and 
 
 ## Backend
 
+- D2 temporary-record tests and cross-lane integration limits are documented in [the D2 handoff](../project/plans/temporary-records-d2.md#verification-and-remaining-work). `TemporaryRecordIT` runs with the existing Maven Failsafe/PostgreSQL 18 CI job; no new test service is needed.
 - JUnit 5 is the test framework.
 - Mockito provides test doubles for isolated unit tests.
 - Spring Boot Test covers framework wiring, security, persistence, and HTTP integration.
