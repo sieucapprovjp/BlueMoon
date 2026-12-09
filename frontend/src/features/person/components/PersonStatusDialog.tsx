@@ -56,6 +56,8 @@ export function PersonStatusDialog({ person, action }: PersonStatusDialogProps) 
   const mutation = action === 'archive' ? archive : restore
 
   function handleConfirm() {
+    if (mutation.isPending) return
+
     mutation.mutate(person.id, {
       onSuccess: () => {
         Toast.toast.success(copy.success(person.fullName))
@@ -83,10 +85,15 @@ export function PersonStatusDialog({ person, action }: PersonStatusDialogProps) 
             </AlertDialog.Header>
             <AlertDialog.Body>{copy.body}</AlertDialog.Body>
             <AlertDialog.Footer>
-              <Button slot="close" variant="secondary">
+              <Button slot="close" variant="secondary" isDisabled={mutation.isPending}>
                 Hủy
               </Button>
-              <Button slot="close" variant={copy.confirmVariant} onPress={handleConfirm}>
+              <Button
+                slot="close"
+                variant={copy.confirmVariant}
+                isDisabled={mutation.isPending}
+                onPress={handleConfirm}
+              >
                 {copy.confirm}
               </Button>
             </AlertDialog.Footer>

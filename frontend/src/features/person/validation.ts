@@ -47,7 +47,8 @@ export function validatePerson(values: PersonFormValues): PersonFormErrors {
   }
 
   if (values.email !== undefined && values.email !== null && values.email.trim() !== '') {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
+    // Mirrors the backend `@Email` constraint, which does not require a dot in the domain.
+    if (!/^[^\s@]+@[^\s@]+$/.test(values.email.trim())) {
       errors.email = 'Email không hợp lệ.'
     }
   }

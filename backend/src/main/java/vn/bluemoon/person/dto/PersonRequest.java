@@ -26,6 +26,9 @@ public record PersonRequest(
   // Normalize before bean validation so values like " a@x.com " pass @Email
   // and the entity-level normalization stays the single source of truth.
   public PersonRequest {
+    if (fullName != null) {
+      fullName = fullName.trim();
+    }
     if (phone != null) {
       phone = phone.trim();
     }
