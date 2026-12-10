@@ -58,4 +58,18 @@ git diff --check
 
 Verification on 2026-12-04 on the rebased branch (base `22e600f`): 56 backend unit/web tests pass locally on Java 17 (including the main-branch apartment/person tests and 18 D2 cases), all nine OpenAPI/payload contract tests pass, and `git diff --check` is clean. `TemporaryRecordIT` requires PostgreSQL 18, which is unavailable locally (no Docker daemon); it is verified only by the repository's CI service on the pushed branch. The earlier branch's CI runs do not count for this branch. The tests do not use or seed production data.
 
-Still pending: B/C interface review; end-to-end integration through actual C3/B3 creation/transfer/closure APIs; A6 JWT guards and actor audit; D3 frontend; leader decision and separate export contract. D2 backend tests alone do not complete these milestones.
+Still pending: B/C interface review; end-to-end integration through actual C3/B3 creation/transfer/closure APIs; A6 JWT guards and actor audit; leader decision and separate export contract. D2 backend tests alone do not complete these milestones.
+
+## D3 Frontend
+
+Implemented in `frontend/src/features/temporary-record` (API boundary, TanStack Query hooks, filter/validation helpers, HeroUI components, Vietnamese copy) with routes `/temporary-absences`, `/temporary-absences/new`, `/temporary-residences`, `/temporary-residences/new` and shell navigation links "Tạm vắng" and "Tạm trú". It calls only the eight D1/D2 operations.
+
+- **List:** one page component per kind with status, person, household and date-range filters, flat pagination (`page`, `size`, `totalElements`, `totalPages`), and loading, empty, filtered-empty and error-with-retry states. Person names and apartment codes are resolved through the person and apartment modules' `getPerson`/`getApartment`; unresolved ids fall back to the raw id.
+- **Register:** cư dân is picked through the people list API (active people, name search) and the apartment through the apartment list API (active apartments, code search). Client validation mirrors the request schemas (required fields, UUID, non-blank text, `expectedEndDate` after `startDate`); backend `422`/`409`/`404` responses map to field errors or a form alert, including the overlap and state-conflict codes.
+- **Detail:** a dialog over the list item. The contract defines no detail operation, so no extra request is made.
+- **End / cancel:** only for `REGISTERED` rows. End asks for `actualEndDate` (after `startDate`); cancel uses a confirmation dialog. Both invalidate the kind's list queries.
+- **No edit:** the contract has no update operation (a record is registered, then ended or cancelled), so none was invented.
+- **Household input:** there is no household list/detail API until C3, so the household is entered as a UUID and validated as such. Replace it with a household picker (and show household names) once C3 exposes one.
+- **Security:** like the backend, these screens assume the development `permitAll` access until A6; the frontend has no authentication state yet (`docs/architecture/frontend.md`). Role-based visibility must follow A6.
+
+Frontend verification (Node 24): `npm run lint`, `format:check`, `typecheck`, `build` and `test` pass; 36 new Vitest cases cover the API boundary, filters, validation, list page, register form, detail, end and cancel dialogs, and routing. The flows have not been exercised against a running backend and PostgreSQL in this environment.

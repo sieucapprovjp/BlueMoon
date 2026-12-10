@@ -36,6 +36,9 @@ const CODE_MESSAGES: Record<string, string> = {
   INVALID_VALUE: 'Giá trị không hợp lệ.',
   MALFORMED_REQUEST: 'Yêu cầu không hợp lệ.',
   RESOURCE_NOT_FOUND: 'Không tìm thấy dữ liệu yêu cầu.',
+  TEMPORARY_RECORD_OVERLAP:
+    'Cư dân đã có khai báo cùng loại chồng lấn thời gian này (khai báo liền kề được phép).',
+  TEMPORARY_RECORD_STATE_CONFLICT: 'Khai báo không còn ở trạng thái đang hiệu lực.',
   DATA_CONFLICT: 'Dữ liệu bị trùng hoặc xung đột với dữ liệu hiện có.',
   INTERNAL_ERROR: 'Máy chủ gặp lỗi. Vui lòng thử lại sau.',
   NETWORK_ERROR: 'Không kết nối được tới máy chủ. Vui lòng thử lại.',

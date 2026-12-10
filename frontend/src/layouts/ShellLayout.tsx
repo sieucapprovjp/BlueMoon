@@ -24,6 +24,22 @@ export function ShellLayout() {
           >
             Cư dân
           </NavLink>
+          <NavLink
+            to="/temporary-absences"
+            className={({ isActive }) =>
+              isActive ? 'text-primary text-sm font-medium' : 'text-default-500 text-sm'
+            }
+          >
+            Tạm vắng
+          </NavLink>
+          <NavLink
+            to="/temporary-residences"
+            className={({ isActive }) =>
+              isActive ? 'text-primary text-sm font-medium' : 'text-default-500 text-sm'
+            }
+          >
+            Tạm trú
+          </NavLink>
         </nav>
       </header>
       <Outlet />
