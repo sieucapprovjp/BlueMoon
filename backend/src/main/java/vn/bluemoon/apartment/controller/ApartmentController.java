@@ -5,6 +5,12 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.math.BigDecimal;
+import java.util.List;
+import vn.bluemoon.apartment.dto.ApartmentOwnerTransferRequest;
+import vn.bluemoon.apartment.dto.ApartmentOwnershipResponse;
+import vn.bluemoon.apartment.dto.ApartmentOccupancyRequest;
+import vn.bluemoon.apartment.dto.ApartmentOccupancyResponse;
+import vn.bluemoon.apartment.dto.ApartmentOccupancyEndRequest;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -43,8 +49,10 @@ public class ApartmentController {
       @RequestParam(required = false) Short floor,
       @RequestParam(required = false) String status,
       @RequestParam(required = false) BigDecimal minArea,
-      @RequestParam(required = false) BigDecimal maxArea) {
-    ApartmentFilter filter = new ApartmentFilter(code, floor, status, minArea, maxArea);
+      @RequestParam(required = false) BigDecimal maxArea,
+      @RequestParam(required = false) UUID ownerId,
+      @RequestParam(required = false) UUID householdId) {
+    ApartmentFilter filter = new ApartmentFilter(code, floor, status, minArea, maxArea, ownerId, householdId);
     return ResponseEntity.ok(service.list(filter, pageable));
   }
 
@@ -66,6 +74,33 @@ public class ApartmentController {
       @PathVariable UUID id,
       @Valid @RequestBody ApartmentRequest request) {
     return ResponseEntity.ok(service.update(id, request));
+  }
+
+  @PostMapping("/{id}/owner-transfer")
+  @Operation(operationId = "transferApartmentOwner", summary = "Transfer apartment ownership")
+  public ResponseEntity<ApartmentOwnershipResponse> transferOwner(@PathVariable UUID id,
+      @Valid @RequestBody ApartmentOwnerTransferRequest request) {
+    return ResponseEntity.status(HttpStatus.CREATED).body(service.transferOwner(id, request));
+  }
+
+  @GetMapping("/{id}/ownership-history")
+  @Operation(operationId = "listApartmentOwnershipHistory", summary = "List apartment ownership history")
+  public ResponseEntity<List<ApartmentOwnershipResponse>> ownershipHistory(@PathVariable UUID id) {
+    return ResponseEntity.ok(service.ownershipHistory(id));
+  }
+
+  @PostMapping("/{id}/occupancy")
+  @Operation(operationId = "startApartmentOccupancy", summary = "Start occupancy for a household")
+  public ResponseEntity<ApartmentOccupancyResponse> startOccupancy(@PathVariable UUID id,
+      @Valid @RequestBody ApartmentOccupancyRequest request) {
+    return ResponseEntity.status(HttpStatus.CREATED).body(service.startOccupancy(id, request));
+  }
+
+  @PostMapping("/{id}/occupancy/{occupancyId}/end")
+  @Operation(operationId = "endApartmentOccupancy", summary = "End an apartment occupancy period")
+  public ResponseEntity<ApartmentOccupancyResponse> endOccupancy(@PathVariable UUID id,
+      @PathVariable UUID occupancyId, @Valid @RequestBody ApartmentOccupancyEndRequest request) {
+    return ResponseEntity.ok(service.endOccupancy(id, occupancyId, request));
   }
 
   @PostMapping("/{id}/retire")

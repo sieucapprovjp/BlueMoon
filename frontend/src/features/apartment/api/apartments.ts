@@ -4,6 +4,10 @@ import type {
   ApartmentListQuery,
   ApartmentListResponse,
   ApartmentRequest,
+  ApartmentOwnership,
+  ApartmentOccupancy,
+  OwnerTransferRequest,
+  OccupancyRequest,
 } from '../types/apartment'
 
 const BASE_PATH = '/api/v1/apartments'
@@ -21,6 +25,9 @@ function toQueryParams(query: ApartmentListQuery): Record<string, string | numbe
   if (query.status !== undefined) params.status = query.status
   if (query.minArea !== undefined) params.minArea = query.minArea
   if (query.maxArea !== undefined) params.maxArea = query.maxArea
+
+  if (query.ownerId?.trim()) params.ownerId = query.ownerId.trim()
+  if (query.householdId?.trim()) params.householdId = query.householdId.trim()
 
   return params
 }
@@ -57,4 +64,54 @@ export async function retireApartment(id: string): Promise<Apartment> {
 export async function restoreApartment(id: string): Promise<Apartment> {
   const response = await apiClient.post<Apartment>(`${BASE_PATH}/${id}/restore`)
   return response.data
+}
+
+export async function listOwnershipHistory(id: string): Promise<ApartmentOwnership[]> {
+  const response = await apiClient.get<ApartmentOwnership[]>(`${BASE_PATH}/${id}/ownership-history`)
+  return response.data
+}
+
+export async function transferOwner(
+  id: string,
+  body: OwnerTransferRequest,
+): Promise<ApartmentOwnership> {
+  const response = await apiClient.post<ApartmentOwnership>(
+    `${BASE_PATH}/${id}/owner-transfer`,
+    body,
+  )
+  return response.data
+}
+
+export async function startOccupancy(
+  id: string,
+  body: OccupancyRequest,
+): Promise<ApartmentOccupancy> {
+  const response = await apiClient.post<ApartmentOccupancy>(`${BASE_PATH}/${id}/occupancy`, body)
+  return response.data
+}
+
+export async function endOccupancy(
+  id: string,
+  occupancyId: string,
+  endDate: string,
+): Promise<ApartmentOccupancy> {
+  const response = await apiClient.post<ApartmentOccupancy>(
+    `${BASE_PATH}/${id}/occupancy/${occupancyId}/end`,
+    { endDate },
+  )
+  return response.data
+}
+
+export interface OwnerCandidate {
+  id: string
+  fullName: string
+  email?: string | null
+  nationalId?: string | null
+}
+
+export async function findOwnerCandidates(q: string): Promise<OwnerCandidate[]> {
+  const response = await apiClient.get<{ items: OwnerCandidate[] }>('/api/v1/people', {
+    params: { page: 0, size: 20, status: 'ACTIVE', ...(q.trim() ? { q: q.trim() } : {}) },
+  })
+  return response.data.items
 }

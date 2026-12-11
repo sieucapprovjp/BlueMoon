@@ -86,6 +86,7 @@ class ApartmentIT {
     assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     Map<String, Object> b = body(resp);
     assertThat(b.get("id")).isNotNull();
+    assertThat(UUID.fromString(b.get("id").toString()).version()).isEqualTo(7);
     assertThat(b.get("code")).isEqualTo(code("C101"));   // trimmed + uppercased
     assertThat(((Number) b.get("floor")).shortValue()).isEqualTo((short) 5);
     assertThat(new BigDecimal(b.get("areaSquareMeters").toString()))

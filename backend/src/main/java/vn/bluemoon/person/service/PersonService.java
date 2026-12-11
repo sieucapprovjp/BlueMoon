@@ -1,6 +1,8 @@
 package vn.bluemoon.person.service;
 
 import jakarta.persistence.criteria.Predicate;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -62,7 +64,12 @@ public class PersonService {
   }
 
   public Person updatePerson(UUID id, PersonRequest request) {
-    Person person = getPersonById(id);
+    Person person = lockPerson(id);
+    if (personRepository.hasUnfinishedOwnership(id, businessDate())
+        && (Person.normalizeEmail(request.email()) == null
+            || Person.normalizeNationalId(request.nationalId()) == null)) {
+      throw new PersonInvalidQueryException("An apartment owner must retain email and CCCD.");
+    }
     String newNationalId = Person.normalizeNationalId(request.nationalId());
 
     // Check uniqueness if national ID is changing
@@ -77,7 +84,10 @@ public class PersonService {
   }
 
   public Person archivePerson(UUID id) {
-    Person person = getPersonById(id);
+    Person person = lockPerson(id);
+    if (personRepository.hasUnfinishedOwnership(id, businessDate())) {
+      throw new PersonConflictException("An apartment owner with an unfinished ownership cannot be archived.");
+    }
     if (person.getArchivedAt() != null) {
       throw new PersonConflictException("Person is already archived");
     }
@@ -86,12 +96,32 @@ public class PersonService {
   }
 
   public Person restorePerson(UUID id) {
-    Person person = getPersonById(id);
+    Person person = lockPerson(id);
     if (person.getArchivedAt() == null) {
       throw new PersonConflictException("Person is already active");
     }
     person.restore();
     return personRepository.save(person);
+  }
+
+  /** Called inside the apartment transaction. The person lock prevents racing profile changes. */
+  public void lockEligibleApartmentOwner(UUID id) {
+    Person person = lockPerson(id);
+    if (person.getArchivedAt() != null) {
+      throw new PersonConflictException("An archived person cannot become an apartment owner.");
+    }
+    if (person.getEmail() == null || person.getNationalId() == null) {
+      throw new PersonInvalidQueryException("An apartment owner must have email and CCCD.");
+    }
+  }
+
+  private Person lockPerson(UUID id) {
+    return personRepository.findLockedById(id)
+        .orElseThrow(() -> new PersonNotFoundException(id));
+  }
+
+  private LocalDate businessDate() {
+    return LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
   }
 
   private void mapRequestToPerson(PersonRequest request, Person person) {

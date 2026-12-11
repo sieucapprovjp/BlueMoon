@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 import vn.bluemoon.apartment.entity.Apartment;
 
@@ -30,8 +31,26 @@ public record ApartmentResponse(
     Instant updatedAt,
 
     @Schema(description = "Timestamp when the apartment was retired. Null if active.")
-    Instant retiredAt
+    Instant retiredAt,
+    String occupancyStatus,
+    OwnerSummary currentOwner,
+    HouseholdSummary currentHousehold
 ) {
+
+  public record OwnerSummary(UUID id) {}
+  public record HouseholdSummary(UUID id, UUID occupancyId, LocalDate occupancyStartDate) {}
+
+  public ApartmentResponse(UUID id, String code, short floor, BigDecimal areaSquareMeters,
+      Instant createdAt, Instant updatedAt, Instant retiredAt) {
+    this(id, code, floor, areaSquareMeters, createdAt, updatedAt, retiredAt, "VACANT", null, null);
+  }
+
+  public ApartmentResponse withRelationships(OwnerSummary owner, ApartmentOccupancyResponse occupancy) {
+    HouseholdSummary household = occupancy == null ? null
+        : new HouseholdSummary(occupancy.householdId(), occupancy.id(), occupancy.startDate());
+    return new ApartmentResponse(id, code, floor, areaSquareMeters, createdAt, updatedAt, retiredAt,
+        occupancy == null ? "VACANT" : occupancy.occupancyType(), owner, household);
+  }
 
   public static ApartmentResponse from(Apartment apartment) {
     return new ApartmentResponse(

@@ -1,4 +1,5 @@
 import type { ApartmentListQuery, ApartmentStatus } from './types/apartment'
+import { isUuid } from './relationships'
 
 /** `ALL` is a UI-only value; the API has no wildcard status. */
 export type ApartmentStatusFilter = ApartmentStatus | 'ALL'
@@ -9,6 +10,8 @@ export interface ApartmentFilters {
   floor?: number
   minArea?: number
   maxArea?: number
+  ownerId?: string
+  householdId?: string
 }
 
 export const EMPTY_FILTERS: ApartmentFilters = {
@@ -22,7 +25,9 @@ export function hasActiveFilters(filters: ApartmentFilters): boolean {
     filters.floor !== undefined ||
     filters.status !== 'ALL' ||
     filters.minArea !== undefined ||
-    filters.maxArea !== undefined
+    filters.maxArea !== undefined ||
+    Boolean(filters.ownerId?.trim()) ||
+    Boolean(filters.householdId?.trim())
   )
 }
 
@@ -34,6 +39,12 @@ export function validateFilters(filters: ApartmentFilters): string | null {
     filters.minArea > filters.maxArea
   ) {
     return 'Diện tích tối thiểu không được lớn hơn diện tích tối đa.'
+  }
+  if (filters.ownerId?.trim() && !isUuid(filters.ownerId)) {
+    return 'Mã chủ sở hữu phải là UUID hợp lệ.'
+  }
+  if (filters.householdId?.trim() && !isUuid(filters.householdId)) {
+    return 'Mã hộ gia đình phải là UUID hợp lệ.'
   }
   return null
 }
@@ -51,6 +62,9 @@ export function toListQuery(
   if (filters.status !== 'ALL') query.status = filters.status
   if (filters.minArea !== undefined) query.minArea = filters.minArea
   if (filters.maxArea !== undefined) query.maxArea = filters.maxArea
+
+  if (filters.ownerId?.trim()) query.ownerId = filters.ownerId.trim()
+  if (filters.householdId?.trim()) query.householdId = filters.householdId.trim()
 
   return query
 }

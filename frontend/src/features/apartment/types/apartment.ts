@@ -4,6 +4,8 @@
 import type { PageMetadata } from '@/lib/api/types'
 
 export type ApartmentStatus = 'ACTIVE' | 'RETIRED'
+export type OccupancyType = 'OWNER_OCCUPIED' | 'TENANT'
+export type OccupancyStatus = 'VACANT' | OccupancyType
 
 export interface Apartment {
   id: string
@@ -14,6 +16,9 @@ export interface Apartment {
   updatedAt: string
   /** Omitted by the API while the apartment is active (`nullable` in the contract). */
   retiredAt?: string | null
+  occupancyStatus?: OccupancyStatus
+  currentOwner?: { id: string }
+  currentHousehold?: { id: string; occupancyId: string; occupancyStartDate: string }
 }
 
 export interface ApartmentRequest {
@@ -36,4 +41,35 @@ export interface ApartmentListQuery {
   status?: ApartmentStatus
   minArea?: number
   maxArea?: number
+  ownerId?: string
+  householdId?: string
+}
+
+export interface ApartmentOwnership {
+  id: string
+  apartmentId: string
+  ownerId: string
+  startDate: string
+  endDate?: string
+}
+
+export interface ApartmentOccupancy {
+  id: string
+  apartmentId: string
+  householdId: string
+  occupancyType: OccupancyType
+  startDate: string
+  endDate?: string
+}
+
+export interface OwnerTransferRequest {
+  newOwnerId: string
+  effectiveDate: string
+  changeNote?: string
+}
+
+export interface OccupancyRequest {
+  householdId: string
+  occupancyType: OccupancyType
+  startDate: string
 }

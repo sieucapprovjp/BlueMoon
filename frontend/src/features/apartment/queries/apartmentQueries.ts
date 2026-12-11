@@ -6,8 +6,17 @@ import {
   restoreApartment,
   retireApartment,
   updateApartment,
+  listOwnershipHistory,
+  transferOwner,
+  startOccupancy,
+  endOccupancy,
 } from '../api/apartments'
-import type { ApartmentListQuery, ApartmentRequest } from '../types/apartment'
+import type {
+  ApartmentListQuery,
+  ApartmentRequest,
+  OwnerTransferRequest,
+  OccupancyRequest,
+} from '../types/apartment'
 
 // Feature-prefixed keys per docs/development/conventions.md.
 export const apartmentKeys = {
@@ -15,6 +24,7 @@ export const apartmentKeys = {
   lists: () => [...apartmentKeys.all, 'list'] as const,
   list: (query: ApartmentListQuery) => [...apartmentKeys.lists(), query] as const,
   detail: (id: string) => [...apartmentKeys.all, 'detail', id] as const,
+  ownershipHistory: (id: string) => [...apartmentKeys.all, 'ownership-history', id] as const,
 }
 
 export function useApartmentList(query: ApartmentListQuery) {
@@ -65,6 +75,39 @@ export function useRestoreApartment() {
   const invalidate = useInvalidateApartments()
   return useMutation({
     mutationFn: (id: string) => restoreApartment(id),
+    onSuccess: () => invalidate(),
+  })
+}
+
+export function useOwnershipHistory(id: string | undefined) {
+  return useQuery({
+    queryKey: apartmentKeys.ownershipHistory(id ?? 'missing'),
+    queryFn: () => listOwnershipHistory(id as string),
+    enabled: Boolean(id),
+  })
+}
+
+export function useTransferOwner(id: string) {
+  const invalidate = useInvalidateApartments()
+  return useMutation({
+    mutationFn: (body: OwnerTransferRequest) => transferOwner(id, body),
+    onSuccess: () => invalidate(),
+  })
+}
+
+export function useStartOccupancy(id: string) {
+  const invalidate = useInvalidateApartments()
+  return useMutation({
+    mutationFn: (body: OccupancyRequest) => startOccupancy(id, body),
+    onSuccess: () => invalidate(),
+  })
+}
+
+export function useEndOccupancy(id: string) {
+  const invalidate = useInvalidateApartments()
+  return useMutation({
+    mutationFn: ({ occupancyId, endDate }: { occupancyId: string; endDate: string }) =>
+      endOccupancy(id, occupancyId, endDate),
     onSuccess: () => invalidate(),
   })
 }
