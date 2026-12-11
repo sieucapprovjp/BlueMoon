@@ -8,7 +8,7 @@ paths:
     get:
       operationId: listAccounts
       summary: List all accounts
-      description: Returns a paginated list of accounts. Only ACCOUNT_ADMIN and STAFF can access.
+      description: Returns a paginated list of accounts. Restricted to ACCOUNT_ADMIN (FR-AUTH-010, FR-AUTH-014); enforcement lands with A6.
       security:
         - bearerAuth: []
       tags:
@@ -74,9 +74,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/accounts/{id}/send-replacement-link:
+  /api/v1/accounts/{id}/send-replacement-activation-link:
     post:
-      operationId: sendReplacementLink
+      operationId: sendReplacementActivationLink
       summary: Send replacement activation link
       description: Sends a replacement activation link for an unactivated account. Invalidates all previous links.
       security:
@@ -114,12 +114,18 @@ paths:
     post:
       operationId: activateAccount
       summary: Activate staff account
-      description: Activates a staff account using a valid activation link.
+      description: Activates a staff account using a valid activation link. The activation token is supplied in the request body (single-use, 24-hour validity per ADR-005).
       security: []
       tags:
         - Accounts
       parameters:
         - $ref: '#/components/parameters/RecordId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivateAccountRequest'
       responses:
         '200':
           description: Account activated successfully
@@ -128,13 +134,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AccountResponse'
         '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '403':
-          description: Forbidden - not authorized to activate account
+          description: '401 UNAUTHENTICATED: invalid or expired activation token.'
           content:
             application/json:
               schema:
@@ -146,7 +146,115 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '422':
-          description: Invalid activation link or account state
+          description: '422 VALIDATION_FAILED: password-policy violation or account already in an activated state.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/accounts/{id}/disable:
+    post:
+      operationId: disableStaffAccount
+      summary: Disable a staff account
+      description: Disables a staff account, revokes all refresh sessions, and records the actor, time, and reason (FR-AUTH-012, ADR-009). Only ACCOUNT_ADMIN may perform this operation.
+      security:
+        - bearerAuth: []
+      tags:
+        - Accounts
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisableAccountRequest'
+      responses:
+        '200':
+          description: Account disabled successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '401':
+          description: Unauthorized - missing or invalid authentication
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden - only ACCOUNT_ADMIN can disable accounts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: '409 DATA_CONFLICT: account is not ACTIVE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed (missing or blank reason).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/accounts/{id}/restore:
+    post:
+      operationId: restoreStaffAccount
+      summary: Restore a disabled staff account
+      description: Restores a DISABLED staff account and records the actor, time, and reason (FR-AUTH-012, ADR-009). Only ACCOUNT_ADMIN may perform this operation.
+      security:
+        - bearerAuth: []
+      tags:
+        - Accounts
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestoreAccountRequest'
+      responses:
+        '200':
+          description: Account restored successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '401':
+          description: Unauthorized - missing or invalid authentication
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden - only ACCOUNT_ADMIN can restore accounts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: '409 DATA_CONFLICT: account is not DISABLED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed (missing or blank reason).
           content:
             application/json:
               schema:
@@ -234,12 +342,8 @@ paths:
         - Auth
       responses:
         '204':
-          description: Successfully logged out
-          content:
-            application/json:
-              schema:
-                type: 'null'
-  /api/v1/auth/me:
+          description: Successfully logged out (no content).
+  /api/v1/me:
     get:
       operationId: getCurrentAccount
       summary: Get current account information
@@ -267,9 +371,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+    put:
+      operationId: updateMyProfile
+      summary: Update personal profile
+      description: Updates the caller's own full name and phone number. Email, role, and status are read-only (FR-AUTH-003, FR-AUTH-011, ADR-009).
+      security:
+        - bearerAuth: []
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMyProfileRequest'
+      responses:
+        '200':
+          description: Profile updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '401':
+          description: Unauthorized - missing or invalid authentication
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/auth/change-password:
     put:
-      operationId: changePassword
+      operationId: changeMyPassword
       summary: Change user password
       description: Changes the user's password and revokes all other active sessions except the current one.
       security:
@@ -305,7 +442,7 @@ paths:
     post:
       operationId: requestPasswordReset
       summary: Request password reset
-      description: Sends a password reset link to the user's email. Only ACTIVE accounts receive the link.
+      description: Always responds identically (200) whether or not the submitted email belongs to an account (anti-enumeration). Only ACTIVE accounts receive a single-use 24-hour reset link (FR-AUTH-015, ADR-012).
       security: []
       tags:
         - Auth
@@ -317,7 +454,8 @@ paths:
               $ref: '#/components/schemas/ResetRequest'
       responses:
         '200':
-          description: Reset link sent successfully
+          description: |-
+            Password reset instructions will be sent if an ACTIVE account exists for this email. The response never reveals whether the email belongs to an account.
           content:
             application/json:
               schema:
@@ -329,7 +467,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '422':
-          description: Email not found or account not active
+          description: Email format is invalid.
           content:
             application/json:
               schema:
@@ -2481,19 +2619,58 @@ components:
           description: New password satisfying ADR-012 password policy.
       additionalProperties: false
       description: Password reset confirmation request.
-    RecordId:
-      name: id
-      in: path
-      required: true
-      description: Account UUID.
-      schema:
-        $ref: '#/components/schemas/ResourceId'
-    StatusFilter:
-      name: status
-      in: query
-      description: Account lifecycle status filter; omit to include all statuses.
-      schema:
-        $ref: '#/components/schemas/AccountStatus'
+    ActivateAccountRequest:
+      type: object
+      required:
+        - token
+        - newPassword
+      properties:
+        token:
+          type: string
+          description: Single-use activation token sent by email (24-hour validity, ADR-005).
+        newPassword:
+          type: string
+          description: Password chosen by the staff member, satisfying the ADR-012 password policy.
+      additionalProperties: false
+      description: Activation request for a pending staff account.
+    DisableAccountRequest:
+      type: object
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          description: Required reason; retained with the actor and timestamp in the audit event (FR-AUTH-012).
+      additionalProperties: false
+      description: Disable-account request.
+    RestoreAccountRequest:
+      type: object
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          description: Required reason; retained with the actor and timestamp in the audit event (FR-AUTH-012).
+      additionalProperties: false
+      description: Restore-account request.
+    UpdateMyProfileRequest:
+      type: object
+      required:
+        - fullName
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: User's own display name. Email, role, and status cannot be changed here (FR-AUTH-011).
+        phone:
+          type: string
+          maxLength: 32
+          description: Optional phone number.
+      additionalProperties: false
+      description: Self-service profile update request.
     AccountStatus:
       type: string
       enum:
