@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import vn.bluemoon.temporaryrecord.dto.TemporaryResidenceRegistrationRequest;
+import vn.bluemoon.temporaryrecord.dto.TemporaryResidenceUpdateRequest;
 import vn.bluemoon.temporaryrecord.dto.TemporaryRecordEndRequest;
 import vn.bluemoon.temporaryrecord.dto.TemporaryRecordFilter;
 import vn.bluemoon.temporaryrecord.dto.TemporaryRecordListResponse;
@@ -51,6 +53,12 @@ public class TemporaryResidenceController {
   @Operation(operationId = "registerTemporaryResidence", summary = "Register temporary residence")
   public TemporaryRecordResponse register(@Valid @RequestBody TemporaryResidenceRegistrationRequest request) {
     return service.registerResidence(request);
+  }
+
+  @PatchMapping("/{id}")
+  @Operation(operationId = "updateTemporaryResidence", summary = "Edit a registered temporary residence")
+  public TemporaryRecordResponse update(@PathVariable UUID id, @Valid @RequestBody TemporaryResidenceUpdateRequest request) {
+    return service.update(TemporaryRecordType.RESIDENCE, id, request);
   }
 
   @PostMapping("/{id}/end")
