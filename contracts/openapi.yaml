@@ -2771,6 +2771,360 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/billing-cycles/preview:
+    get:
+      operationId: previewBillingCycle
+      summary: Preview a monthly billing cycle
+      description: >
+        Draft E2 contract; not yet served by the backend. Computes every service
+        and management charge for one billing month without persisting anything.
+        The owner on the first calendar day of the month is the debtor, and each
+        amount is the apartment-area snapshot multiplied by the effective rate
+        snapshot and rounded HALF_UP to whole VND. Only non-retired apartments
+        are included; an apartment without an owner on that day receives no
+        charge and is reported in warnings. Preview returns 409 FEE_RATE_MISSING
+        when either fixed fee type has no effective rate for the month. Per the
+        team-plan lane rule, E2 endpoints are public until A6 installs JWT
+        guards; target roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014).
+      tags:
+        - Billing Cycles
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BillingMonth"
+      responses:
+        "200":
+          description: Computed billing-cycle preview; nothing is persisted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingCyclePreviewResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "409":
+          description: "FEE_RATE_MISSING: no effective rate exists for SERVICE_FEE or MANAGEMENT_FEE in this month."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "VALIDATION_FAILED: month is missing or is not the first day of a month."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/billing-cycles:
+    get:
+      operationId: listBillingCycles
+      summary: List confirmed billing cycles
+      description: >
+        Returns confirmed billing cycles without charges. Allowed sort fields
+        are billingMonth, dueDate, and confirmedAt; the default is billingMonth
+        descending with id ascending as the tie-breaker. monthFrom and monthTo
+        bound billingMonth inclusively.
+      tags:
+        - Billing Cycles
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/BillingMonthFrom"
+        - $ref: "#/components/parameters/BillingMonthTo"
+      responses:
+        "200":
+          description: Paginated list of billing cycles.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingCycleListResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "422":
+          description: "VALIDATION_FAILED: unsupported sort field, page size outside 1-100, a month that is not the first day of a month, or monthFrom after monthTo."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: confirmBillingCycle
+      summary: Confirm a monthly billing cycle
+      description: >
+        Transactionally creates the billing cycle and both charges for every
+        non-retired apartment, including vacant apartments. Requires an
+        effective rate for both fixed fee types and an owner on the first
+        calendar day of the month for every non-retired apartment. Repeating
+        confirmation for the same month is idempotent: the existing cycle is
+        returned with 200 and no additional charge is created, even when the
+        supplied dueDate differs. Charge snapshots preserve apartment area,
+        owner, rate, fee type, and rounded amount; later changes never rewrite
+        them.
+      tags:
+        - Billing Cycles
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BillingCycleConfirmRequest"
+      responses:
+        "200":
+          description: The month was already confirmed; the existing cycle is returned unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingCycleResponse"
+        "201":
+          description: Billing cycle confirmed and charges created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingCycleResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "409":
+          description: "FEE_RATE_MISSING or APARTMENT_WITHOUT_OWNER: a required rate is missing, or a non-retired apartment has no owner on the first calendar day; error.details lists the affected fee codes or apartment codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "VALIDATION_FAILED: missing month or dueDate, month is not the first day of a month, or dueDate is before the billing month."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/billing-cycles/{id}:
+    get:
+      operationId: getBillingCycle
+      summary: Get one billing cycle
+      description: Returns one confirmed billing cycle with its charge count and total amount due.
+      tags:
+        - Billing Cycles
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BillingCycleId"
+      responses:
+        "200":
+          description: Billing cycle found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingCycleResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: no billing cycle exists for this id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/mandatory-charges:
+    get:
+      operationId: listMandatoryCharges
+      summary: List mandatory charges
+      description: >
+        Returns mandatory service and management charges with their snapshot
+        values and derived payment state. Payment state is derived from
+        allocations of non-reversed receipts: PAID when nothing is outstanding,
+        OVERDUE when something is outstanding and the current building date is
+        after the cycle due date, PARTIALLY_PAID when some amount was collected,
+        and UNPAID otherwise. Allowed sort fields are billingMonth,
+        apartmentCode, feeCode, and amountDue; the default is billingMonth
+        descending, then apartmentCode ascending, feeCode ascending, and id
+        ascending as the tie-breaker.
+      tags:
+        - Mandatory Charges
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/ChargeBillingMonth"
+        - $ref: "#/components/parameters/FeeCodeFilter"
+        - $ref: "#/components/parameters/ChargeStatusFilter"
+        - $ref: "#/components/parameters/ChargePaymentStatusFilter"
+      responses:
+        "200":
+          description: Paginated list of mandatory charges.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MandatoryChargeListResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "422":
+          description: "VALIDATION_FAILED: unsupported status, payment status, or sort field; page size outside 1-100; or a billingMonth that is not the first day of a month."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/mandatory-charges/{id}:
+    get:
+      operationId: getMandatoryCharge
+      summary: Get one mandatory charge
+      description: Returns one mandatory charge, including snapshot values and derived payment state.
+      tags:
+        - Mandatory Charges
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/MandatoryChargeId"
+      responses:
+        "200":
+          description: Mandatory charge found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MandatoryChargeResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: no mandatory charge exists for this id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/mandatory-charges/{id}/void:
+    post:
+      operationId: voidMandatoryCharge
+      summary: Void an active mandatory charge
+      description: >
+        Marks one active charge VOID without deleting it. A charge may be voided
+        only after every receipt allocation against it has been reversed;
+        otherwise it returns 409 CHARGE_HAS_EFFECTIVE_ALLOCATION. The snapshot
+        values are retained, and a later replacement may link to the voided
+        charge.
+      tags:
+        - Mandatory Charges
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/MandatoryChargeId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChargeVoidRequest"
+      responses:
+        "200":
+          description: Charge voided.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MandatoryChargeResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: no mandatory charge exists for this id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "CHARGE_ALREADY_VOID or CHARGE_HAS_EFFECTIVE_ALLOCATION: the charge is already void, or at least one allocation from a non-reversed receipt remains."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "VALIDATION_FAILED: the reason is missing or blank."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/mandatory-charges/{id}/replacement:
+    post:
+      operationId: createReplacementCharge
+      summary: Recreate a voided mandatory charge
+      description: >
+        Creates one active replacement charge for a voided charge and links it
+        through replacesChargeId. The replacement recomputes its snapshot from
+        current data: the apartment area, the effective rate for the billing
+        month, and the owner on the first calendar day. The original voided
+        charge is retained. A voided charge may be replaced once; the operation
+        returns 409 when the charge is not VOID, already has a replacement, a
+        required rate is missing, or the apartment has no owner for the month.
+      tags:
+        - Mandatory Charges
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/MandatoryChargeId"
+      responses:
+        "201":
+          description: Replacement charge created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MandatoryChargeResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: no mandatory charge exists for this id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "CHARGE_NOT_VOID, CHARGE_ALREADY_REPLACED, FEE_RATE_MISSING, or APARTMENT_WITHOUT_OWNER: the charge cannot be replaced in its current state or the recomputed snapshot cannot be produced."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
 components:
   responses:
     ApartmentMalformedRequest:
@@ -3015,6 +3369,57 @@ components:
       description: Exclusive upper bound on campaign startDate for an overlap match.
       schema:
         $ref: "#/components/schemas/CampaignDate"
+    BillingMonth:
+      name: month
+      in: query
+      required: true
+      description: First day of the billed month in Asia/Ho_Chi_Minh.
+      schema:
+        $ref: "#/components/schemas/FeeMonth"
+    BillingCycleId:
+      name: id
+      in: path
+      required: true
+      description: Billing-cycle UUID.
+      schema:
+        $ref: "#/components/schemas/ResourceId"
+    BillingMonthFrom:
+      name: monthFrom
+      in: query
+      description: Inclusive lower bound on billingMonth; omit for no lower bound.
+      schema:
+        $ref: "#/components/schemas/FeeMonth"
+    BillingMonthTo:
+      name: monthTo
+      in: query
+      description: Inclusive upper bound on billingMonth; omit for no upper bound.
+      schema:
+        $ref: "#/components/schemas/FeeMonth"
+    MandatoryChargeId:
+      name: id
+      in: path
+      required: true
+      description: Mandatory-charge UUID.
+      schema:
+        $ref: "#/components/schemas/ResourceId"
+    ChargeBillingMonth:
+      name: billingMonth
+      in: query
+      description: Exact billing month; omit to include all months.
+      schema:
+        $ref: "#/components/schemas/FeeMonth"
+    ChargeStatusFilter:
+      name: status
+      in: query
+      description: Exact charge lifecycle status; omit to include both statuses.
+      schema:
+        $ref: "#/components/schemas/MandatoryChargeLifecycleStatus"
+    ChargePaymentStatusFilter:
+      name: paymentStatus
+      in: query
+      description: Derived payment state from non-reversed allocations and the cycle due date; omit to include all states.
+      schema:
+        $ref: "#/components/schemas/MandatoryChargePaymentStatus"
   securitySchemes:
     bearerAuth:
       type: http
@@ -4464,3 +4869,322 @@ components:
               items:
                 $ref: "#/components/schemas/ContributionCampaignResponse"
       description: Paginated list of contribution campaigns.
+    BillingDueDate:
+      type: string
+      format: date
+      description: Calendar due date in Asia/Ho_Chi_Minh; on or after the first day of the billing month.
+    BillingRateSnapshot:
+      type: object
+      additionalProperties: false
+      required:
+        - feeCode
+        - feeRateId
+        - rateVndPerSquareMeter
+        - effectiveFrom
+      properties:
+        feeCode:
+          $ref: "#/components/schemas/FeeCode"
+        feeRateId:
+          $ref: "#/components/schemas/ResourceId"
+        rateVndPerSquareMeter:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Effective whole VND per square metre per month.
+        effectiveFrom:
+          $ref: "#/components/schemas/FeeMonth"
+      description: Effective rate selected for one billing month.
+    BillingFeeTotal:
+      type: object
+      additionalProperties: false
+      required:
+        - feeCode
+        - chargeCount
+        - totalAmountDue
+      properties:
+        feeCode:
+          $ref: "#/components/schemas/FeeCode"
+        chargeCount:
+          type: integer
+          minimum: 0
+        totalAmountDue:
+          type: integer
+          format: int64
+          minimum: 0
+      description: Sum of preview or confirmed charge amounts for one fee type, in whole VND.
+    BillingPreviewChargeLine:
+      type: object
+      additionalProperties: false
+      required:
+        - feeCode
+        - feeRateId
+        - rateVndPerSquareMeter
+        - amountDue
+      properties:
+        feeCode:
+          $ref: "#/components/schemas/FeeCode"
+        feeRateId:
+          $ref: "#/components/schemas/ResourceId"
+        rateVndPerSquareMeter:
+          type: integer
+          format: int64
+          minimum: 1
+        amountDue:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Area times rate rounded HALF_UP to whole VND.
+      description: Computed charge for one apartment and fee type; nothing is persisted.
+    BillingPreviewApartment:
+      type: object
+      additionalProperties: false
+      required:
+        - apartmentId
+        - apartmentCode
+        - areaSquareMeters
+        - charges
+        - totalAmountDue
+      properties:
+        apartmentId:
+          $ref: "#/components/schemas/ResourceId"
+        apartmentCode:
+          type: string
+          minLength: 1
+        ownerPersonId:
+          $ref: "#/components/schemas/ResourceId"
+        areaSquareMeters:
+          type: number
+          exclusiveMinimum: 0
+          description: Current apartment area in square metres with two decimal places.
+        charges:
+          type: array
+          items:
+            $ref: "#/components/schemas/BillingPreviewChargeLine"
+        totalAmountDue:
+          type: integer
+          format: int64
+          minimum: 0
+      description: One non-retired apartment in a preview; ownerPersonId is omitted when the apartment has no owner on the first calendar day.
+    BillingPreviewWarningCode:
+      type: string
+      enum:
+        - APARTMENT_WITHOUT_OWNER
+      description: Why a non-retired apartment cannot be billed in this preview.
+    BillingPreviewWarning:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - apartmentId
+        - apartmentCode
+      properties:
+        code:
+          $ref: "#/components/schemas/BillingPreviewWarningCode"
+        apartmentId:
+          $ref: "#/components/schemas/ResourceId"
+        apartmentCode:
+          type: string
+          minLength: 1
+      description: A blocking condition reported by preview; confirmation rejects the cycle while any blocker remains.
+    BillingCyclePreviewResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - month
+        - dueDate
+        - rates
+        - totals
+        - apartments
+        - warnings
+      properties:
+        month:
+          $ref: "#/components/schemas/FeeMonth"
+        dueDate:
+          $ref: "#/components/schemas/BillingDueDate"
+        rates:
+          type: array
+          items:
+            $ref: "#/components/schemas/BillingRateSnapshot"
+        totals:
+          type: array
+          items:
+            $ref: "#/components/schemas/BillingFeeTotal"
+        apartments:
+          type: array
+          items:
+            $ref: "#/components/schemas/BillingPreviewApartment"
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/BillingPreviewWarning"
+      description: Computed preview for one month; nothing is persisted.
+    BillingCycleConfirmRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - month
+        - dueDate
+      properties:
+        month:
+          $ref: "#/components/schemas/FeeMonth"
+        dueDate:
+          $ref: "#/components/schemas/BillingDueDate"
+      description: Confirms one billing month and supplies its due date.
+    BillingCycleResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - billingMonth
+        - dueDate
+        - confirmedAt
+        - chargeCount
+        - totalAmountDue
+      properties:
+        id:
+          $ref: "#/components/schemas/ResourceId"
+        billingMonth:
+          $ref: "#/components/schemas/FeeMonth"
+        dueDate:
+          $ref: "#/components/schemas/BillingDueDate"
+        confirmedAt:
+          $ref: "#/components/schemas/Timestamp"
+        chargeCount:
+          type: integer
+          minimum: 0
+          description: Number of active charges in this cycle; voided charges are excluded.
+        totalAmountDue:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Sum of active charge amounts in whole VND.
+      description: One confirmed monthly billing cycle.
+    BillingCycleListResponse:
+      allOf:
+        - $ref: "#/components/schemas/PageMetadata"
+        - type: object
+          required:
+            - items
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/BillingCycleResponse"
+      description: Paginated list of billing cycles.
+    MandatoryChargeLifecycleStatus:
+      type: string
+      enum:
+        - ACTIVE
+        - VOID
+      description: Charge lifecycle status. A voided charge is retained and never hard-deleted.
+    MandatoryChargePaymentStatus:
+      type: string
+      enum:
+        - UNPAID
+        - PARTIALLY_PAID
+        - PAID
+        - OVERDUE
+      description: Derived from non-reversed receipt allocations and the cycle due date.
+    MandatoryChargeResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - billingCycleId
+        - billingMonth
+        - dueDate
+        - apartmentId
+        - apartmentCode
+        - ownerPersonId
+        - feeRateId
+        - feeCode
+        - areaSquareMeters
+        - rateVndPerSquareMeter
+        - amountDue
+        - lifecycleStatus
+        - paymentStatus
+        - paidAmount
+        - outstandingAmount
+        - createdAt
+      properties:
+        id:
+          $ref: "#/components/schemas/ResourceId"
+        billingCycleId:
+          $ref: "#/components/schemas/ResourceId"
+        billingMonth:
+          $ref: "#/components/schemas/FeeMonth"
+        dueDate:
+          $ref: "#/components/schemas/BillingDueDate"
+        apartmentId:
+          $ref: "#/components/schemas/ResourceId"
+        apartmentCode:
+          type: string
+          minLength: 1
+        ownerPersonId:
+          $ref: "#/components/schemas/ResourceId"
+        feeRateId:
+          $ref: "#/components/schemas/ResourceId"
+        feeCode:
+          $ref: "#/components/schemas/FeeCode"
+        areaSquareMeters:
+          type: number
+          exclusiveMinimum: 0
+          description: Snapshot of the apartment area in square metres with two decimal places.
+        rateVndPerSquareMeter:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Snapshot of the effective rate in whole VND per square metre per month.
+        amountDue:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Snapshot amount; area times rate rounded HALF_UP to whole VND.
+        lifecycleStatus:
+          $ref: "#/components/schemas/MandatoryChargeLifecycleStatus"
+        paymentStatus:
+          $ref: "#/components/schemas/MandatoryChargePaymentStatus"
+        paidAmount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Sum of non-reversed receipt allocations against this charge.
+        outstandingAmount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: amountDue minus paidAmount.
+        replacesChargeId:
+          $ref: "#/components/schemas/ResourceId"
+        voidedAt:
+          $ref: "#/components/schemas/Timestamp"
+        voidReason:
+          type: string
+          description: Present only for a voided charge.
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+      description: One mandatory service or management charge with snapshot values and derived payment state.
+    ChargeVoidRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          pattern: '\S'
+          description: Nonblank correction reason retained with the voided charge.
+      description: Voids one active charge without deleting it.
+    MandatoryChargeListResponse:
+      allOf:
+        - $ref: "#/components/schemas/PageMetadata"
+        - type: object
+          required:
+            - items
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/MandatoryChargeResponse"
+      description: Paginated list of mandatory charges.
