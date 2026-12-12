@@ -187,5 +187,34 @@ class AuthContractTest(unittest.TestCase):
                 )
 
 
+    def test_issue_and_replacement_report_the_email_send_outcome(self):
+        account = {
+            "id": "019ac400-0000-7000-8000-0000000000a1",
+            "email": "staff@example.com",
+            "fullName": "Staff One",
+            "role": "STAFF",
+            "status": "PENDING_ACTIVATION",
+            "createdAt": "2026-12-13T00:00:00Z",
+            "updatedAt": "2026-12-13T00:00:00Z",
+        }
+        for sent in (True, False):
+            with self.subTest(sent=sent):
+                self.assertEqual(
+                    [], self.errors("StaffAccountResponse", {**account, "activationEmailSent": sent})
+                )
+        self.assertTrue(self.errors("StaffAccountResponse", account))
+        self.assertTrue(
+            self.errors("StaffAccountResponse", {**account, "activationEmailSent": True, "x": 1})
+        )
+        for path, status in [
+            ("/api/v1/accounts", "201"),
+            ("/api/v1/accounts/{id}/send-replacement-activation-link", "200"),
+        ]:
+            operation = self.operation(path, "post")
+            with self.subTest(path=path):
+                ref = operation["responses"][status]["content"]["application/json"]["schema"]["$ref"]
+                self.assertTrue(ref.endswith("/StaffAccountResponse"))
+
+
 if __name__ == "__main__":
     unittest.main()
