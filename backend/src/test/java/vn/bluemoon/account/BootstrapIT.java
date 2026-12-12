@@ -1,7 +1,7 @@
 package vn.bluemoon.account;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -57,10 +57,9 @@ class BootstrapIT {
   void bootstrapsPendingAdminAndRotatesTokenAgainstPostgres18() {
     assertThat(passwordEncoder).isNotNull();
 
-    // Only run full empty-store bootstrap flow when the test database has no accounts.
-    if (accountRepository.count() > 0) {
-      return;
-    }
+    // The full empty-store bootstrap flow requires a test database without accounts.
+    assumeTrue(accountRepository.count() == 0,
+        "Bootstrap integration test requires an empty account store");
 
     ReflectionTestUtils.setField(bootstrapService, "bootstrapEnabled", true);
     ReflectionTestUtils.setField(bootstrapService, "initialAdminEmail", "  Admin.Bootstrap@BlueMoon.VN ");
@@ -99,11 +98,14 @@ class BootstrapIT {
     assertThat(ActivationTokenService.hashToken(events.get(1).activationToken()))
         .isEqualTo(replacementToken.getTokenHash());
 
-    // Once activated, recovery must be refused
+    // Once activated, recovery must be a no-op instead of failing startup
     jdbc.update(
         "UPDATE account SET status = 'ACTIVE', password_hash = 'encoded-hash', activated_at = CURRENT_TIMESTAMP WHERE id = ?",
         admin.getId());
-    assertThatThrownBy(() -> bootstrapService.recoverInitialAdmin())
-        .isInstanceOf(IllegalStateException.class);
+    assertThat(bootstrapService.recoverInitialAdmin()).isFalse();
+    ActivationToken stillUnresolved =
+        activationTokenRepository.findUnresolvedByAccountId(admin.getId()).orElseThrow();
+    assertThat(stillUnresolved.getId()).isEqualTo(replacementToken.getId());
+    assertThat(applicationEvents.stream(AccountCreatedEvent.class).count()).isEqualTo(2);
   }
 }

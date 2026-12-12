@@ -2,7 +2,7 @@
 
 ## Status
 
-The backend foundation is initialized. It provides a health endpoint, shared HTTP errors, request IDs, a default-deny security guard, local CORS, and PostgreSQL/Flyway configuration. No product entities or authentication flows are implemented.
+The backend foundation is initialized. It provides a health endpoint, shared HTTP errors, request IDs, a default-deny security guard, local CORS, and PostgreSQL/Flyway configuration. The `account` entities and the ADR-006 initial-administrator bootstrap, activation-token lifecycle, and post-commit email-adapter event are implemented. Staff accounts, password setup, login, and activation email delivery are not implemented yet.
 
 ## Stack
 
@@ -27,7 +27,7 @@ The backend foundation is initialized. It provides a health endpoint, shared HTT
 
 ## Structure And Layers
 
-The base Java package is `vn.bluemoon`. The shared packages, `system/controller/HealthController`, and the `apartment` feature slice exist; `<feature>` illustrates the structure for future approved work:
+The base Java package is `vn.bluemoon`. The shared packages, `system/controller/HealthController`, the `apartment`, `person`, `temporaryrecord`, `account`, and `activation` slices, and the shared `event` package exist; `<feature>` illustrates the structure for future approved work:
 
 ```text
 backend/
@@ -66,6 +66,7 @@ All code must compile for Java 17 and must not use newer Java language features.
 - Read runtime configuration from environment variables.
 - Fail clearly when required values are missing.
 - Never commit production credentials.
+- The initial-administrator bootstrap reads `APP_INITIAL_ADMIN_ENABLED`, `APP_INITIAL_ADMIN_EMAIL`, and `APP_INITIAL_ADMIN_FULL_NAME` (ADR-006). It is disabled by default and runs only against an empty account store. Operator recovery is the explicit `--recover-initial-admin` startup option, never a stored setting; it rotates the pending token only while no activated administrator exists and skips with a warning otherwise.
 - Maven Wrapper 3.3.4 downloads Maven 3.9.11 with a SHA-256 check. The build targets Java 17.
 - Root launch scripts load the permitted backend settings from `.env` as literal strings. Existing process variables take precedence.
 - Hibernate validates the schema; only Flyway changes it. Migrations `V1` through `V3` establish the approved account, population, and fee-collection schema. Future changes require new immutable migrations.

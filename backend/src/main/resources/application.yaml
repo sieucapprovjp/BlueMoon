@@ -33,4 +33,3 @@ app:
     enabled: ${APP_INITIAL_ADMIN_ENABLED:false}
     email: ${APP_INITIAL_ADMIN_EMAIL:}
     full-name: ${APP_INITIAL_ADMIN_FULL_NAME:System Administrator}
-    recover: ${APP_INITIAL_ADMIN_RECOVER:false}

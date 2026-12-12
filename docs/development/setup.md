@@ -41,6 +41,9 @@ The root `.env.example` defines the local environment. Copy it to an untracked r
 | `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/bluemoon` | Backend running on host |
 | `SPRING_DATASOURCE_USERNAME` | Match `POSTGRES_USER` locally | Backend |
 | `SPRING_DATASOURCE_PASSWORD` | Match `POSTGRES_PASSWORD` locally | Backend |
+| `APP_INITIAL_ADMIN_ENABLED` | `false`; set `true` only for the first deployment | Backend initial-administrator bootstrap (ADR-006) |
+| `APP_INITIAL_ADMIN_EMAIL` | Empty by default; required when bootstrap is enabled; normalized to lowercase | Backend initial-administrator bootstrap |
+| `APP_INITIAL_ADMIN_FULL_NAME` | `System Administrator` | Backend initial-administrator bootstrap |
 
 ### Loading And Port Rules
 
@@ -63,6 +66,23 @@ Compose and backend launchers exist. The frontend Vite configuration reads `FRON
 6. With `SPRING_PROFILES_ACTIVE=local`, open `http://localhost:8080/swagger-ui/index.html`. Generated docs are at `/v3/api-docs`; the reviewed source of truth remains `contracts/openapi.yaml`.
 
 Stop the backend with Ctrl+C. `docker compose down` stops local PostgreSQL and preserves its named volume. Do not remove that volume unless intentionally discarding local data.
+
+### Initial Administrator Bootstrap
+
+Per ADR-006, the initial administrator is created by the backend only when bootstrap is explicitly enabled and the account store is empty. Set `APP_INITIAL_ADMIN_ENABLED=true` and `APP_INITIAL_ADMIN_EMAIL` in `.env` for that first run; the root launchers load both values. The backend then creates exactly one pending `ACCOUNT_ADMIN` and publishes the post-commit activation event. Leave bootstrap disabled afterwards; an existing account is never created, reset, or rotated by bootstrap.
+
+Email delivery is not wired yet (FR-AUTH-007), so the placeholder adapter logs that the activation email was not sent and the account stays pending. Operator recovery rotates the pending activation token on demand and never runs automatically:
+
+```text
+# From backend/ via the Maven Wrapper (env variables already supplied)
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--recover-initial-admin"   # Windows
+bash mvnw spring-boot:run -Dspring-boot.run.arguments=--recover-initial-admin     # macOS/Linux
+
+# Or against the packaged JAR with the documented environment variables set
+java -jar target/bluemoon-backend-0.1.0-SNAPSHOT.jar --recover-initial-admin
+```
+
+Recovery is a one-off startup option, not a persistent setting: start the backend once with the option, confirm the recovery log, and stop it. Recovery is skipped with a warning when the administrator is already activated. The recovery invocation may change when email delivery and deployment configuration are finalized.
 
 The first Maven run downloads Maven and dependencies and requires network access. The `local` profile exposes API documentation; omit it in deployed environments.
 

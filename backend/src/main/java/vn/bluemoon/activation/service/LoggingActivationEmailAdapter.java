@@ -21,14 +21,11 @@ public class LoggingActivationEmailAdapter implements ActivationEmailAdapter {
   }
 
   @Override
-  public void sendActivationEmail(UUID accountId, String email, String activationToken) {
-    // Build frontend activation URL without logging the raw token or secret credentials (ADR-006).
-    String activationUrl = buildActivationUrl(activationToken);
-    if (activationUrl.isEmpty()) {
-      log.warn("Skipped activation email for accountId={}: empty activation URL", accountId);
-      return;
-    }
-    log.info("Activation email dispatched to email={} for accountId={}", email, accountId);
+  public boolean sendActivationEmail(UUID accountId, String email, String activationToken) {
+    // Email delivery is not wired yet (FR-AUTH-007). Never log the raw token or activation URL (ADR-006).
+    log.warn("Activation email not sent to email={} for accountId={}: email delivery is not configured",
+        email, accountId);
+    return false;
   }
 
   String buildActivationUrl(String activationToken) {

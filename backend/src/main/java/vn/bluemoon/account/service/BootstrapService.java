@@ -41,9 +41,6 @@ public class BootstrapService {
   @Value("${app.initial-admin.full-name:System Administrator}")
   private String initialAdminFullName;
 
-  @Value("${app.initial-admin.recover:false}")
-  private boolean recoverEnabled;
-
   public BootstrapService(
       AccountRepository accountRepository,
       AccountStatusEventRepository accountStatusEventRepository,
@@ -59,12 +56,6 @@ public class BootstrapService {
 
   @EventListener(ApplicationReadyEvent.class)
   public void onApplicationReady() {
-    if (recoverEnabled) {
-      log.info("Operator recovery enabled: rotating initial administrator activation token");
-      recoverInitialAdmin();
-      return;
-    }
-
     if (bootstrapEnabled) {
       bootstrapIfNeeded();
     }
@@ -144,7 +135,7 @@ public class BootstrapService {
     return false;
   }
 
-  public void recoverInitialAdmin() {
+  public boolean recoverInitialAdmin() {
     record RecoveryResult(UUID adminId, String email, String rawToken) {}
 
     RecoveryResult result = transactionTemplate.execute(status -> {
@@ -152,8 +143,8 @@ public class BootstrapService {
           .orElseThrow(() -> new AccountNotFoundException("No initial administrator account exists to recover"));
 
       if (!Account.STATUS_PENDING_ACTIVATION.equals(admin.getStatus()) || admin.getActivatedAt() != null) {
-        log.warn("Operator recovery refused: administrator email={} is already activated or not pending", admin.getEmail());
-        throw new IllegalStateException("Recovery is permitted only while no activated account administrator exists");
+        log.warn("Operator recovery skipped: administrator email={} is already activated or not pending", admin.getEmail());
+        return null;
       }
 
       String rawToken = activationTokenService.createReplacementToken(admin.getId(), null);
@@ -164,6 +155,9 @@ public class BootstrapService {
     if (result != null) {
       eventPublisher.publishEvent(
           new AccountCreatedEvent(result.adminId(), result.email(), result.rawToken()));
+      return true;
     }
+
+    return false;
   }
 }

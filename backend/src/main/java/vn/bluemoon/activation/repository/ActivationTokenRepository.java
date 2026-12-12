@@ -13,8 +13,6 @@ public interface ActivationTokenRepository extends JpaRepository<ActivationToken
 
   Optional<ActivationToken> findByTokenHashAndAccountId(byte[] tokenHash, UUID accountId);
 
-  Optional<ActivationToken> findByTokenHash(byte[] tokenHash);
-
   @Query("SELECT t FROM ActivationToken t WHERE t.accountId = :accountId AND t.usedAt IS NULL AND t.invalidatedAt IS NULL")
   Optional<ActivationToken> findUnresolvedByAccountId(@Param("accountId") UUID accountId);
 }

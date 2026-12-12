@@ -4,5 +4,5 @@ import java.util.UUID;
 
 public interface ActivationEmailAdapter {
 
-  void sendActivationEmail(UUID accountId, String email, String activationToken);
+  boolean sendActivationEmail(UUID accountId, String email, String activationToken);
 }

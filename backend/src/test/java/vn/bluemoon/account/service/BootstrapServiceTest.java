@@ -175,8 +175,9 @@ class BootstrapServiceTest {
     when(accountRepository.findByRole(Account.ROLE_ADMIN)).thenReturn(Optional.of(pendingAdmin));
     when(activationTokenService.createReplacementToken(adminId, null)).thenReturn("replacement-token");
 
-    bootstrapService.recoverInitialAdmin();
+    boolean rotated = bootstrapService.recoverInitialAdmin();
 
+    assertThat(rotated).isTrue();
     verify(activationTokenService).createReplacementToken(eq(adminId), eq(null));
     ArgumentCaptor<AccountCreatedEvent> eventCaptor = ArgumentCaptor.forClass(AccountCreatedEvent.class);
     verify(eventPublisher).publishEvent(eventCaptor.capture());
@@ -186,7 +187,7 @@ class BootstrapServiceTest {
   }
 
   @Test
-  void refusesRecoveryWhenAdminIsAlreadyActive() {
+  void skipsRecoveryWhenAdminIsAlreadyActive() {
     Account activeAdmin = new Account();
     activeAdmin.setId(UUID.randomUUID());
     activeAdmin.setEmail("admin@bluemoon.vn");
@@ -196,8 +197,7 @@ class BootstrapServiceTest {
 
     when(accountRepository.findByRole(Account.ROLE_ADMIN)).thenReturn(Optional.of(activeAdmin));
 
-    assertThatThrownBy(() -> bootstrapService.recoverInitialAdmin())
-        .isInstanceOf(IllegalStateException.class);
+    assertThat(bootstrapService.recoverInitialAdmin()).isFalse();
     verify(activationTokenService, never()).createReplacementToken(any(), any());
     verify(eventPublisher, never()).publishEvent(any());
   }
