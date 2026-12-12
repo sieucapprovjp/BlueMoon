@@ -40,6 +40,22 @@ export function ShellLayout() {
           >
             Tạm trú
           </NavLink>
+          <NavLink
+            to="/fee-rates"
+            className={({ isActive }) =>
+              isActive ? 'text-primary text-sm font-medium' : 'text-default-500 text-sm'
+            }
+          >
+            Mức phí
+          </NavLink>
+          <NavLink
+            to="/contribution-campaigns"
+            className={({ isActive }) =>
+              isActive ? 'text-primary text-sm font-medium' : 'text-default-500 text-sm'
+            }
+          >
+            Ủng hộ
+          </NavLink>
         </nav>
       </header>
       <Outlet />

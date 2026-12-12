@@ -84,12 +84,28 @@ class DatabaseSchemaIT {
     try {
       assertThat(versionOne.migrate().migrationsExecuted).isEqualTo(1);
       assertThat(isolatedFlyway(schema, "2", false).migrate().migrationsExecuted).isEqualTo(1);
+      assertThat(isolatedFlyway(schema, "3", false).migrate().migrationsExecuted).isEqualTo(1);
       Flyway latest = isolatedFlyway(schema, null, false);
       assertThat(latest.migrate().migrationsExecuted).isEqualTo(1);
       assertThat(latest.validateWithResult().validationSuccessful).isTrue();
     } finally {
       isolatedFlyway(schema, null, true).clean();
     }
+  }
+
+  @Test
+  void relaxesFeeConfigurationActorColumnsUntilAuthentication() {
+    var nullableColumns = jdbc.queryForList(
+        """
+        SELECT table_name || '.' || column_name || '=' || is_nullable
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name IN ('fee_rate', 'contribution_campaign')
+          AND column_name IN ('created_by', 'updated_by')
+        """,
+        String.class);
+
+    assertThat(nullableColumns).hasSize(4).allMatch(entry -> entry.endsWith("=YES"));
   }
 
   @Test
