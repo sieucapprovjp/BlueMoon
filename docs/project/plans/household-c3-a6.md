@@ -18,7 +18,7 @@ This work was done on behalf of other lanes so D2 could be completed end to end.
 
 ### Not Implemented (Still Lane A)
 
-Staff issuing, disable/restore, replacement activation link, profile, password change, password reset, and SMTP delivery. `LoggingActivationEmailAdapter` returns `false` and its activation URL omits the account id, so **no activation token can be obtained yet**. The frontend expects the link format `/activate?accountId=<uuid>&token=<token>`; the SMTP work must build exactly that.
+Staff issuing, disable/restore, replacement activation link, profile, password change and password reset. SMTP delivery, which was missing here (the old logging stub sent nothing and its link omitted the account id), is handled in the follow-up SMTP branch; the link format the frontend reads is `/activate?accountId=<uuid>&token=<token>`.
 
 ## C3/C4: What Was Implemented
 
