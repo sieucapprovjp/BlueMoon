@@ -59,6 +59,21 @@ export interface TemporaryResidenceRequest {
   reason: string
 }
 
+/** Partial update of a registered record; at least one field is required. */
+export interface TemporaryRecordUpdateFields {
+  startDate?: IsoDate
+  expectedEndDate?: IsoDate
+  reason?: string
+}
+
+export interface TemporaryAbsenceUpdate extends TemporaryRecordUpdateFields {
+  destination?: string
+}
+
+export interface TemporaryResidenceUpdate extends TemporaryRecordUpdateFields {
+  previousLocation?: string
+}
+
 export interface TemporaryRecordEndRequest {
   actualEndDate: IsoDate
 }
@@ -82,6 +97,14 @@ export interface TemporaryRecordListQuery {
 }
 
 export interface KindMap {
-  absence: { record: TemporaryAbsence; request: TemporaryAbsenceRequest }
-  residence: { record: TemporaryResidence; request: TemporaryResidenceRequest }
+  absence: {
+    record: TemporaryAbsence
+    request: TemporaryAbsenceRequest
+    update: TemporaryAbsenceUpdate
+  }
+  residence: {
+    record: TemporaryResidence
+    request: TemporaryResidenceRequest
+    update: TemporaryResidenceUpdate
+  }
 }

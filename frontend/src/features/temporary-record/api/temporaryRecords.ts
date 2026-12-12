@@ -30,7 +30,7 @@ function toQueryParams(query: TemporaryRecordListQuery): Record<string, string |
 
 // Thin functions over the shared Axios instance. Presentation components call
 // these through the feature query hooks, never Axios directly. The contract has
-// no detail or update operation: a record is registered, then ended or cancelled.
+// no detail operation: edits start from the list item, and only REGISTERED records can be edited.
 export async function listTemporaryRecords<K extends TemporaryRecordKind>(
   kind: K,
   query: TemporaryRecordListQuery,
@@ -47,6 +47,15 @@ export async function registerTemporaryRecord<K extends TemporaryRecordKind>(
   body: KindMap[K]['request'],
 ): Promise<KindMap[K]['record']> {
   const response = await apiClient.post<KindMap[K]['record']>(BASE_PATHS[kind], body)
+  return response.data
+}
+
+export async function updateTemporaryRecord<K extends TemporaryRecordKind>(
+  kind: K,
+  id: string,
+  body: KindMap[K]['update'],
+): Promise<KindMap[K]['record']> {
+  const response = await apiClient.patch<KindMap[K]['record']>(`${BASE_PATHS[kind]}/${id}`, body)
   return response.data
 }
 
