@@ -30,6 +30,12 @@ export const EMPTY_FORM_VALUES: TemporaryRecordFormValues = {
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
+function isCalendarDate(value: string): boolean {
+  if (!ISO_DATE.test(value)) return false
+  const parsed = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
+
 // Client-side usability validation. The backend remains authoritative (membership
 // and occupancy coverage, overlaps); these rules mirror the request-schema constraints.
 export function validateTemporaryRecord(
@@ -51,8 +57,8 @@ export function validateTemporaryRecord(
     errors.apartmentId = 'Vui lòng chọn căn hộ.'
   }
 
-  if (!ISO_DATE.test(values.startDate)) errors.startDate = 'Vui lòng chọn ngày bắt đầu.'
-  if (!ISO_DATE.test(values.expectedEndDate)) {
+  if (!isCalendarDate(values.startDate)) errors.startDate = 'Vui lòng chọn ngày bắt đầu.'
+  if (!isCalendarDate(values.expectedEndDate)) {
     errors.expectedEndDate = 'Vui lòng chọn ngày kết thúc dự kiến.'
   } else if (!errors.startDate && values.expectedEndDate <= values.startDate) {
     errors.expectedEndDate = 'Ngày kết thúc dự kiến phải sau ngày bắt đầu.'
@@ -91,7 +97,7 @@ export function toResidenceRequest(values: TemporaryRecordFormValues): Temporary
 }
 
 export function validateEndDate(actualEndDate: string, startDate: string): string | undefined {
-  if (!ISO_DATE.test(actualEndDate)) return 'Vui lòng chọn ngày kết thúc thực tế.'
+  if (!isCalendarDate(actualEndDate)) return 'Vui lòng chọn ngày kết thúc thực tế.'
   if (actualEndDate <= startDate) return 'Ngày kết thúc thực tế phải sau ngày bắt đầu.'
   return undefined
 }

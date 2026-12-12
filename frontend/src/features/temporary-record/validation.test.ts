@@ -78,6 +78,25 @@ describe('temporary record validation', () => {
     })
   })
 
+  it('rejects dates that match the shape but do not exist', () => {
+    expect(validateTemporaryRecord('absence', { ...VALID, startDate: '2026-02-30' }).startDate)
+      .toBe('Vui lòng chọn ngày bắt đầu.')
+    expect(
+      validateTemporaryRecord('absence', { ...VALID, expectedEndDate: '2026-13-01' })
+        .expectedEndDate,
+    ).toBe('Vui lòng chọn ngày kết thúc dự kiến.')
+    expect(validateEndDate('2026-02-30', '2026-01-01')).toBe(
+      'Vui lòng chọn ngày kết thúc thực tế.',
+    )
+    expect(
+      validateTemporaryRecord('absence', {
+        ...VALID,
+        startDate: '2028-02-29',
+        expectedEndDate: '2028-03-01',
+      }),
+    ).toEqual({})
+  })
+
   it('requires the actual end date to be after the start date', () => {
     expect(validateEndDate('', '2026-11-10')).toBeDefined()
     expect(validateEndDate('2026-11-10', '2026-11-10')).toBeDefined()
