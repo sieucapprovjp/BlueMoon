@@ -1,7 +1,6 @@
 import {
   Alert,
   Button,
-  Description,
   FieldError,
   Form,
   Input,
@@ -28,6 +27,7 @@ import {
   type TemporaryRecordFormValues,
 } from '../validation'
 import { ApartmentPicker } from './ApartmentPicker'
+import { HouseholdPicker } from './HouseholdPicker'
 import { PersonPicker } from './PersonPicker'
 
 interface TemporaryRecordFormProps {
@@ -92,20 +92,17 @@ export function TemporaryRecordForm({
         error={errors.personId}
       />
 
-      <TextField
+      <HouseholdPicker
         value={values.householdId}
         onChange={(householdId) => patch({ householdId })}
-        isInvalid={Boolean(errors.householdId)}
-      >
-        <Label>Mã hộ</Label>
-        <Input placeholder="UUID của hộ" autoComplete="off" />
-        <Description>
-          {kind === 'absence'
-            ? 'Cư dân phải đang là thành viên của hộ này trong toàn bộ thời gian vắng mặt.'
-            : 'Hộ mà cư dân tạm trú cùng. Cư dân cần được hộ này nhận trong toàn bộ thời gian tạm trú.'}
-        </Description>
-        <FieldError>{errors.householdId}</FieldError>
-      </TextField>
+        activeOnly
+        error={errors.householdId}
+      />
+      <p className="text-default-500 -mt-3 text-sm">
+        {kind === 'absence'
+          ? 'Cư dân phải đang là thành viên của hộ này trong toàn bộ thời gian vắng mặt.'
+          : 'Hộ mà cư dân tạm trú cùng. Cư dân cần được hộ này nhận trong toàn bộ thời gian tạm trú.'}
+      </p>
 
       {kind === 'residence' ? (
         <ApartmentPicker
