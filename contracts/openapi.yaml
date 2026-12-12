@@ -1638,7 +1638,9 @@ paths:
       description: >-
         Replaces the mutable person details. This behaves as a full replacement rather
         than a merge patch: `fullName` is required and omitted optional fields are
-        cleared. Validates a unique national ID if it changed.
+        cleared. Validates a unique national ID if it changed. While the person has an
+        unfinished apartment ownership period, `email` and `nationalId` remain required
+        and cannot be cleared.
       security: []
       tags:
         - People
@@ -1670,7 +1672,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: Validation error
+          description: >-
+            Validation error, including an apartment owner with unfinished ownership
+            missing email or national ID.
           content:
             application/json:
               schema:
@@ -1692,7 +1696,9 @@ paths:
     post:
       operationId: archivePerson
       summary: Archive a person
-      description: Marks a person as archived.
+      description: >-
+        Marks a person as archived. A person with an unfinished apartment ownership
+        period cannot be archived until that ownership ends.
       security: []
       tags:
         - People
@@ -1718,7 +1724,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: Person is already archived
+          description: Person is already archived or has an unfinished apartment ownership period.
           content:
             application/json:
               schema:
