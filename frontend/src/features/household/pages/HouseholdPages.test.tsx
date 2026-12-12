@@ -123,6 +123,22 @@ describe('household pages', () => {
     expect(createHousehold).not.toHaveBeenCalled()
   })
 
+  it('lets the user fix the missing fields and submit again', async () => {
+    vi.mocked(createHousehold).mockResolvedValue(detail)
+    renderRoute(householdRoutes, '/households/new')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Tạo hộ gia đình' }))
+    expect(await screen.findByText('Vui lòng chọn ngày bắt đầu.')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /Chủ hộ/ }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Tran Thi B' }))
+    await userEvent.click(screen.getByLabelText('Ngày bắt đầu'))
+    await userEvent.paste('2026-10-01')
+    await userEvent.click(screen.getByRole('button', { name: 'Tạo hộ gia đình' }))
+
+    await waitFor(() => expect(createHousehold).toHaveBeenCalledTimes(1))
+  })
+
   it('creates a household and opens its detail page', async () => {
     vi.mocked(createHousehold).mockResolvedValue(detail)
     renderRoute(householdRoutes, '/households/new')

@@ -40,7 +40,7 @@ export function LoginPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 p-6">
       <h1 className="text-2xl font-semibold">Đăng nhập BlueMoon</h1>
-      <Form className="flex flex-col gap-5" onSubmit={handleSubmit}>
+      <Form className="flex flex-col gap-5" validationBehavior="aria" onSubmit={handleSubmit}>
         <TextField value={email} onChange={setEmail} isInvalid={Boolean(errors.email)} type="email">
           <Label>Email</Label>
           <Input autoComplete="username" />
