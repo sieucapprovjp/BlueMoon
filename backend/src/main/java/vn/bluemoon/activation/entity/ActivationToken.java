@@ -23,7 +23,7 @@ public class ActivationToken {
   private UUID accountId;
 
   @NotNull
-  @Column(name = "token_hash", nullable = false)
+  @Column(name = "token_hash", nullable = false, columnDefinition = "bytea")
   private byte[] tokenHash;
 
   @NotNull

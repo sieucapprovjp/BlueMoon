@@ -1,151 +1,169 @@
 package vn.bluemoon.account.service;
 
-import jakarta.annotation.PostConstruct;
-import jakarta.mail.MessagingException;
-import jakarta.transaction.Transactional;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.context.event.EventListener;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
-import vn.bluemoon.account.dto.BootstrapResponse;
+import org.springframework.transaction.support.TransactionTemplate;
 import vn.bluemoon.account.entity.Account;
-import vn.bluemoon.account.exception.AccountAlreadyInitializedException;
+import vn.bluemoon.account.entity.AccountStatusEvent;
+import vn.bluemoon.account.exception.AccountNotFoundException;
+import vn.bluemoon.account.exception.BootstrapException;
 import vn.bluemoon.account.repository.AccountRepository;
+import vn.bluemoon.account.repository.AccountStatusEventRepository;
 import vn.bluemoon.activation.service.ActivationTokenService;
-import vn.bluemoon.common.exception.ApiError;
-import vn.bluemoon.common.exception.ApiExceptionHandler;
-import vn.bluemoon.config.MailConfig;
-import vn.bluemoon.config.TemplateEngine;
 import vn.bluemoon.event.AccountCreatedEvent;
 
 @Service
 public class BootstrapService {
 
-  private final AccountRepository accountRepository;
-  private final ActivationTokenService activationTokenService;
-  private final PasswordEncoder passwordEncoder;
-  private final ApplicationEventPublisher eventPublisher;
+  private static final Logger log = LoggerFactory.getLogger(BootstrapService.class);
 
-  @Value("${app.initial-admin.email}")
+  private final AccountRepository accountRepository;
+  private final AccountStatusEventRepository accountStatusEventRepository;
+  private final ActivationTokenService activationTokenService;
+  private final ApplicationEventPublisher eventPublisher;
+  private final TransactionTemplate transactionTemplate;
+
+  @Value("${app.initial-admin.enabled:false}")
+  private boolean bootstrapEnabled;
+
+  @Value("${app.initial-admin.email:}")
   private String initialAdminEmail;
 
-  @Value("${app.initial-admin.full-name}")
+  @Value("${app.initial-admin.full-name:System Administrator}")
   private String initialAdminFullName;
 
-  @Value("${app.initial-admin.plain-text-password:defaultPass123}")
-  private String initialAdminPlainTextPassword;
+  @Value("${app.initial-admin.recover:false}")
+  private boolean recoverEnabled;
 
   public BootstrapService(
       AccountRepository accountRepository,
+      AccountStatusEventRepository accountStatusEventRepository,
       ActivationTokenService activationTokenService,
-      PasswordEncoder passwordEncoder,
-      ApplicationEventPublisher eventPublisher) {
+      ApplicationEventPublisher eventPublisher,
+      TransactionTemplate transactionTemplate) {
     this.accountRepository = accountRepository;
+    this.accountStatusEventRepository = accountStatusEventRepository;
     this.activationTokenService = activationTokenService;
-    this.passwordEncoder = passwordEncoder;
     this.eventPublisher = eventPublisher;
+    this.transactionTemplate = transactionTemplate;
   }
 
-  /** Called after Spring context is fully initialized. */
-  @PostConstruct
-  @Transactional
-  public void bootstrapIfNeeded() {
-    // Empty-store guard: only bootstrap when no ACCOUNT_ADMIN exists
-    if (accountRepository.countByRole("ACCOUNT_ADMIN") > 0) {
-      throw new AccountAlreadyInitializedException();
+  @EventListener(ApplicationReadyEvent.class)
+  public void onApplicationReady() {
+    if (recoverEnabled) {
+      log.info("Operator recovery enabled: rotating initial administrator activation token");
+      recoverInitialAdmin();
+      return;
     }
 
-    String password = initialAdminPlainTextPassword;
-    if (password == null || password.isBlank()) {
-      password = generateTemporaryPassword();
+    if (bootstrapEnabled) {
+      bootstrapIfNeeded();
     }
-
-    String encodedPassword = passwordEncoder.encode(password);
-
-    Account admin = new Account();
-    admin.setEmail(initialAdminEmail);
-    admin.setFullName(initialAdminFullName);
-    admin.setPasswordHash(encodedPassword);
-    admin.setRole("ACCOUNT_ADMIN");
-    admin.setStatus("PENDING_ACTIVATION");
-    admin.setActivatedAt(null);
-    admin.setCreatedAt(Instant.now());
-    admin.setUpdatedAt(Instant.now());
-
-    accountRepository.save(admin);
-
-    // Generate 24-hour activation token
-    String token = activationTokenService.createToken(admin.getId(), ChronoUnit.HOURS.toMinutes(24));
-
-    // Schedule email sending after transaction commit
-    // This ensures the account is persisted before the email is sent
-    TransactionSynchronizationManager.registerSynchronization(
-        new TransactionSynchronization() {
-          @Override
-          public void afterCommit() {
-            sendActivationEmail(admin, token);
-          }
-        });
-
-    return new BootstrapResponse("Initial administrator created. Activation link sent to " + initialAdminEmail);
   }
 
-  /** Operator recovery command: resend activation link for the initial administrator. */
-  @Transactional
-  public BootstrapResponse resendActivationLink() {
-    if (accountRepository.countByRole("ACCOUNT_ADMIN") != 1) {
-      throw new BootstrapService.BootstrapException(
-          "Expected exactly one ACCOUNT_ADMIN, found "
-              + accountRepository.countByRole("ACCOUNT_ADMIN"));
+  public boolean bootstrapIfNeeded() {
+    if (!bootstrapEnabled) {
+      log.debug("Initial admin bootstrap skipped: disabled by configuration");
+      return false;
     }
 
-    Account admin = accountRepository.findByRole("ACCOUNT_ADMIN")
-        .orElseThrow(() -> new AccountAlreadyInitializedException("ACCOUNT_ADMIN"));
-
-    if (admin.getStatus() != "PENDING_ACTIVATION") {
-      throw new BootstrapService.BootstrapException("Account is not in PENDING_ACTIVATION state");
+    String normalizedEmail = Account.normalizeEmail(initialAdminEmail);
+    if (normalizedEmail == null) {
+      log.error("Initial admin bootstrap failed: app.initial-admin.email is missing or blank");
+      throw new BootstrapException("app.initial-admin.email must be configured when bootstrap is enabled");
     }
 
-    String token = activationTokenService.createToken(admin.getId(), ChronoUnit.HOURS.toMinutes(24));
+    record BootstrapResult(UUID adminId, String email, String rawToken) {}
 
-    // Publish event to send activation email
-    eventPublisher.publishEvent(
-        new AccountCreatedEvent(admin.getId(), admin.getEmail(), token));
-
-    return new BootstrapResponse("Activation link resent to " + admin.getEmail());
-  }
-
-  /** Generate a random temporary password if not configured. */
-  private String generateTemporaryPassword() {
-    String chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-    StringBuilder sb = new StringBuilder();
-    for (int i = 0; i < 16; i++) {
-      sb.append(chars.charAt((int) (Math.random() * chars.length())));
-    }
-    return sb.toString();
-  }
-
-  private void sendActivationEmail(Account admin, String token) {
+    BootstrapResult result;
     try {
-      // Use MailService or template engine to send activation email
-      // The actual email sending logic follows ADR-012: Gmail SMTP with app password
-      // For now, publish event; MailService configuration handles actual delivery
-      eventPublisher.publishEvent(
-          new AccountCreatedEvent(admin.getId(), admin.getEmail(), token));
-    } catch (Exception e) {
-      // Log failure without exposing credentials
-      // Account stays PENDING_ACTIVATION; operator can use resendActivationLink
+      result = transactionTemplate.execute(status -> {
+        if (accountRepository.count() > 0 || accountRepository.existsByRole(Account.ROLE_ADMIN)) {
+          log.info("Initial admin bootstrap skipped: account store is not empty");
+          return null;
+        }
+
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        String resolvedFullName = (initialAdminFullName == null || initialAdminFullName.isBlank())
+            ? "System Administrator"
+            : initialAdminFullName.trim();
+
+        Account admin = new Account();
+        admin.setEmail(normalizedEmail);
+        admin.setFullName(resolvedFullName);
+        admin.setPhone(null);
+        admin.setPasswordHash(null);
+        admin.setRole(Account.ROLE_ADMIN);
+        admin.setStatus(Account.STATUS_PENDING_ACTIVATION);
+        admin.setActivatedAt(null);
+        admin.setCreatedAt(now);
+        admin.setUpdatedAt(now);
+        admin.setCreatedBy(null);
+        admin.setUpdatedBy(null);
+
+        Account savedAdmin = accountRepository.saveAndFlush(admin);
+
+        AccountStatusEvent statusEvent = new AccountStatusEvent();
+        statusEvent.setAccountId(savedAdmin.getId());
+        statusEvent.setFromStatus(null);
+        statusEvent.setToStatus(Account.STATUS_PENDING_ACTIVATION);
+        statusEvent.setReason("Initial administrator bootstrap");
+        statusEvent.setChangedAt(now);
+        statusEvent.setChangedByAccountId(null);
+        accountStatusEventRepository.save(statusEvent);
+
+        String rawToken = activationTokenService.createToken(savedAdmin.getId(), null);
+
+        log.info("Initial admin bootstrap created pending administrator for email={}", savedAdmin.getEmail());
+        return new BootstrapResult(savedAdmin.getId(), savedAdmin.getEmail(), rawToken);
+      });
+    } catch (DataIntegrityViolationException ex) {
+      if (accountRepository.existsByRole(Account.ROLE_ADMIN)) {
+        log.info("Initial admin bootstrap skipped: concurrent startup already initialized administrator");
+        return false;
+      }
+      log.error("Initial admin bootstrap failed due to database constraint violation for email={}", normalizedEmail);
+      throw new BootstrapException("Failed to bootstrap initial administrator", ex);
     }
+
+    if (result != null) {
+      eventPublisher.publishEvent(
+          new AccountCreatedEvent(result.adminId(), result.email(), result.rawToken()));
+      return true;
+    }
+
+    return false;
   }
 
-  /** Bootstrap exception inner class for operator recovery. */
-  public static class BootstrapException extends RuntimeException {
-    public BootstrapException(String message) {
-      super(message);
+  public void recoverInitialAdmin() {
+    record RecoveryResult(UUID adminId, String email, String rawToken) {}
+
+    RecoveryResult result = transactionTemplate.execute(status -> {
+      Account admin = accountRepository.findByRole(Account.ROLE_ADMIN)
+          .orElseThrow(() -> new AccountNotFoundException("No initial administrator account exists to recover"));
+
+      if (!Account.STATUS_PENDING_ACTIVATION.equals(admin.getStatus()) || admin.getActivatedAt() != null) {
+        log.warn("Operator recovery refused: administrator email={} is already activated or not pending", admin.getEmail());
+        throw new IllegalStateException("Recovery is permitted only while no activated account administrator exists");
+      }
+
+      String rawToken = activationTokenService.createReplacementToken(admin.getId(), null);
+      log.info("Operator recovery rotated pending activation token for email={}", admin.getEmail());
+      return new RecoveryResult(admin.getId(), admin.getEmail(), rawToken);
+    });
+
+    if (result != null) {
+      eventPublisher.publishEvent(
+          new AccountCreatedEvent(result.adminId(), result.email(), result.rawToken()));
     }
   }
 }

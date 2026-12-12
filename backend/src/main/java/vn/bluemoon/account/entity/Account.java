@@ -9,12 +9,20 @@ import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 import vn.bluemoon.common.id.UuidV7Generated;
 
 @Entity
 @Table(name = "account")
 public class Account {
+
+  public static final String ROLE_ADMIN = "ACCOUNT_ADMIN";
+  public static final String ROLE_STAFF = "STAFF";
+
+  public static final String STATUS_PENDING_ACTIVATION = "PENDING_ACTIVATION";
+  public static final String STATUS_ACTIVE = "ACTIVE";
+  public static final String STATUS_DISABLED = "DISABLED";
 
   @Id
   @UuidV7Generated
@@ -37,11 +45,11 @@ public class Account {
 
   @NotBlank
   @Column(name = "role", nullable = false, length = 32)
-  private String role; // 'ACCOUNT_ADMIN' or 'STAFF'
+  private String role;
 
   @NotBlank
   @Column(name = "status", nullable = false, length = 32)
-  private String status; // 'PENDING_ACTIVATION', 'ACTIVE', 'DISABLED'
+  private String status;
 
   @Column(name = "activated_at")
   private Instant activatedAt;
@@ -76,15 +84,21 @@ public class Account {
     updatedAt = Instant.now();
   }
 
-  // Constructors, getters, setters
+  public static String normalizeEmail(String email) {
+    if (email == null || email.isBlank()) {
+      return null;
+    }
+    return email.trim().toLowerCase(Locale.ROOT);
+  }
+
   public Account() {}
 
   public UUID getId() { return id; }
   public void setId(UUID id) { this.id = id; }
   public String getEmail() { return email; }
-  public void setEmail(String email) { this.email = email; }
+  public void setEmail(String email) { this.email = normalizeEmail(email); }
   public String getFullName() { return fullName; }
-  public void setFullName(String fullName) { this.fullName = fullName; }
+  public void setFullName(String fullName) { this.fullName = fullName == null ? null : fullName.trim(); }
   public String getPhone() { return phone; }
   public void setPhone(String phone) { this.phone = phone; }
   public String getPasswordHash() { return passwordHash; }
@@ -97,6 +111,10 @@ public class Account {
   public void setActivatedAt(Instant activatedAt) { this.activatedAt = activatedAt; }
   public Instant getCreatedAt() { return createdAt; }
   public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+  public UUID getCreatedBy() { return createdBy; }
+  public void setCreatedBy(UUID createdBy) { this.createdBy = createdBy; }
   public Instant getUpdatedAt() { return updatedAt; }
   public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+  public UUID getUpdatedBy() { return updatedBy; }
+  public void setUpdatedBy(UUID updatedBy) { this.updatedBy = updatedBy; }
 }
