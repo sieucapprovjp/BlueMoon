@@ -2,6 +2,7 @@ import { Button, FieldError, Form, Input, Label, ListBox, Select, TextField } fr
 import { STATUS_FILTER_OPTIONS } from '../format'
 import { validateFilters, type TemporaryRecordFilters } from '../filters'
 import type { TemporaryRecordStatusFilter } from '../types/temporaryRecord'
+import { HouseholdPicker } from './HouseholdPicker'
 import { PersonPicker } from './PersonPicker'
 
 interface TemporaryRecordFiltersFormProps {
@@ -39,15 +40,12 @@ export function TemporaryRecordFiltersForm({
           emptyLabel="Tất cả cư dân"
         />
 
-        <TextField
+        <HouseholdPicker
           value={value.householdId}
           onChange={(householdId) => patch({ householdId })}
-          isInvalid={Boolean(errors.householdId)}
-        >
-          <Label>Mã hộ</Label>
-          <Input placeholder="UUID của hộ" autoComplete="off" />
-          <FieldError>{errors.householdId}</FieldError>
-        </TextField>
+          emptyLabel="Tất cả hộ"
+          error={errors.householdId}
+        />
 
         <Select
           selectedKey={value.status}
