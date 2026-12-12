@@ -19,15 +19,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import vn.bluemoon.testsupport.StaffBearerTestConfig;
 
 /** Real HTTP/PostgreSQL tests. Household fixtures bridge the pending C3 workflow. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
+@Import(StaffBearerTestConfig.class)
 class ApartmentRelationshipsIT {
   @Autowired JdbcTemplate jdbc;
   @Autowired TestRestTemplate http;

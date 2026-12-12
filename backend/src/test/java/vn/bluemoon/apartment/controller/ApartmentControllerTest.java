@@ -24,6 +24,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import vn.bluemoon.apartment.dto.ApartmentFilter;
@@ -38,6 +39,7 @@ import vn.bluemoon.common.exception.ApiExceptionHandler;
 import vn.bluemoon.config.SecurityConfig;
 import vn.bluemoon.config.RequestIdFilter;
 
+@WithMockUser(roles = "STAFF")
 @WebMvcTest(
     controllers = ApartmentController.class,
     excludeAutoConfiguration = UserDetailsServiceAutoConfiguration.class,
