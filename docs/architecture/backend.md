@@ -68,7 +68,7 @@ All code must compile for Java 17 and must not use newer Java language features.
 - Never commit production credentials.
 - Maven Wrapper 3.3.4 downloads Maven 3.9.11 with a SHA-256 check. The build targets Java 17.
 - Root launch scripts load the permitted backend settings from `.env` as literal strings. Existing process variables take precedence.
-- Hibernate validates the schema; only Flyway changes it. Migrations `V1` through `V3` establish the approved account, population, and fee-collection schema. Future changes require new immutable migrations.
+- Hibernate validates the schema; only Flyway changes it. Migrations `V1` through `V4` establish the approved account, population, and fee-collection schema; `V4` keeps the E1 fee-configuration actor columns nullable until A6. Future changes require new immutable migrations.
 
 ## Security
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-The v1.0 logical schema approved under ADR-007 through ADR-009 is implemented by Flyway migrations `V1` through `V3`. The migrations create all 22 approved tables, required extensions, temporal constraints, indexes, and receipt-number sequences. `DatabaseSchemaIT` verifies sequential upgrade and core integrity behavior against PostgreSQL 18 when the integration-test environment is available.
+The v1.0 logical schema approved under ADR-007 through ADR-009 is implemented by Flyway migrations `V1` through `V4`. The migrations create all 22 approved tables, required extensions, temporal constraints, indexes, and receipt-number sequences. `V4` relaxes the actor columns of the two E1 fee-configuration tables to nullable until A6 supplies authenticated accounts, matching the existing V2 pattern. `DatabaseSchemaIT` verifies sequential upgrade and core integrity behavior against PostgreSQL 18 when the integration-test environment is available.
 
 No JPA entity, repository, product API, default administrator, fee rate, or other seed data is included in this database milestone.
 
@@ -456,7 +456,7 @@ Constraints: temporal FK to receiving `(household_id, apartment_id, PERIOD effec
 | `rate_vnd_per_square_meter` | `bigint` | No | Whole VND/m²/month; service 2,500–16,500, management at least 7,000 |
 | `valid_months` | `daterange` | No | Nonempty effective month range; finite lower/upper bounds are first days of months |
 | `created_at`, `updated_at` | `timestamptz` | No | Audit instants |
-| `created_by`, `updated_by` | `uuid` | No | FKs to authorized `account` |
+| `created_by`, `updated_by` | `uuid` | Yes | FKs to authorized `account`; nullable until A6 records the actor (V4) |
 
 Temporal constraint: `UNIQUE (fee_code, valid_months WITHOUT OVERLAPS)`. Rates are not deleted or silently rewritten after a referenced charge exists. No rows are seeded by the first migration.
 
@@ -550,7 +550,7 @@ This table is append-only. A reversed receipt contributes zero to net collection
 | `suggested_amount` | `bigint` | Yes | Optional positive household suggestion; never a debt |
 | `status` | `varchar(16)` | No | `DRAFT`, `ACTIVE`, `CLOSED`, or `CANCELLED` |
 | `created_at`, `updated_at` | `timestamptz` | No | Audit instants |
-| `created_by`, `updated_by` | `uuid` | No | FKs to `account` |
+| `created_by`, `updated_by` | `uuid` | Yes | FKs to `account`; nullable until A6 records the actor (V4) |
 
 Checks/indexes: date and positive-amount checks; indexes on status and date range. Receipts may be recorded only while active and within the campaign dates. Cancellation is allowed only before any non-reversed receipt; otherwise the campaign is closed.
 
@@ -650,3 +650,4 @@ Flyway migrations are immutable after they have been shared. New changes require
 | `V1` | Account and security schema; required extensions | Database integration | merged |
 | `V2` | Apartment and population schema | Database integration | merged |
 | `V3` | Fee collection schema and receipt sequences | Database integration | merged |
+| `V4` | Relax E1 fee-configuration actor columns until A6 | Lane E | merged |

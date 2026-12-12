@@ -39,6 +39,11 @@ const CODE_MESSAGES: Record<string, string> = {
   TEMPORARY_RECORD_OVERLAP:
     'Cư dân đã có khai báo cùng loại chồng lấn thời gian này (khai báo liền kề được phép).',
   TEMPORARY_RECORD_STATE_CONFLICT: 'Khai báo không còn ở trạng thái đang hiệu lực.',
+  FEE_RATE_OVERLAP: 'Khoảng thời gian bị trùng với mức phí đã cấu hình cho cùng loại phí.',
+  FEE_RATE_ALREADY_CLOSED: 'Mức phí này đã được đóng.',
+  CAMPAIGN_STATE_CONFLICT: 'Đợt ủng hộ không ở trạng thái cho phép thao tác này.',
+  CAMPAIGN_HAS_CONTRIBUTIONS:
+    'Đợt ủng hộ đã có phiếu đóng góp chưa hủy nên không thể hủy; hãy đóng đợt thay vì hủy.',
   DATA_CONFLICT: 'Dữ liệu bị trùng hoặc xung đột với dữ liệu hiện có.',
   INTERNAL_ERROR: 'Máy chủ gặp lỗi. Vui lòng thử lại sau.',
   NETWORK_ERROR: 'Không kết nối được tới máy chủ. Vui lòng thử lại.',
