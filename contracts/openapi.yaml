@@ -2776,8 +2776,8 @@ paths:
       operationId: previewBillingCycle
       summary: Preview a monthly billing cycle
       description: >
-        Draft E2 contract; not yet served by the backend. Computes every service
-        and management charge for one billing month without persisting anything.
+        Computes every service and management charge for one billing month
+        without persisting anything.
         The owner on the first calendar day of the month is the debtor, and each
         amount is the apartment-area snapshot multiplied by the effective rate
         snapshot and rounded HALF_UP to whole VND. Only non-retired apartments
@@ -4991,7 +4991,6 @@ components:
       additionalProperties: false
       required:
         - month
-        - dueDate
         - rates
         - totals
         - apartments
@@ -4999,8 +4998,6 @@ components:
       properties:
         month:
           $ref: "#/components/schemas/FeeMonth"
-        dueDate:
-          $ref: "#/components/schemas/BillingDueDate"
         rates:
           type: array
           items:

@@ -45,7 +45,8 @@ public class SecurityConfig {
           // Lane D development access per team plan; A6 must replace with ACCOUNT_ADMIN/STAFF guards.
           auth.requestMatchers("/api/v1/temporary-absences/**", "/api/v1/temporary-residences/**").permitAll();
           // Lane E development access per team plan; A6 must replace with ACCOUNT_ADMIN/STAFF guards.
-          auth.requestMatchers("/api/v1/fee-rates/**", "/api/v1/contribution-campaigns/**").permitAll();
+          auth.requestMatchers("/api/v1/fee-rates/**", "/api/v1/contribution-campaigns/**",
+              "/api/v1/billing-cycles/**", "/api/v1/mandatory-charges/**").permitAll();
           // Authentication and feature permissions will replace this guard in their own milestone.
           auth.anyRequest().denyAll();
         })

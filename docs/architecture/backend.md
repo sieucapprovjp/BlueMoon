@@ -51,6 +51,8 @@ backend/
 
 Tests mirror the package under test. Create feature folders only when approved work needs them. Shared code must be technical and reusable; feature rules stay inside the owning feature.
 
+The lane E fee slices live in `fee/rate`, `fee/campaign`, and `fee/billing`. `fee/billing/reference` is a documented read-only bridge over the approved V2 apartment tables; it imports no apartment entity or repository and is replaced when lane B publishes a reference service.
+
 Use only the layers justified by the application. The initial request flow is:
 
 ```text

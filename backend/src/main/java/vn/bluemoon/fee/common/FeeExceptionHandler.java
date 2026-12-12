@@ -25,8 +25,14 @@ public class FeeExceptionHandler {
 
   @ExceptionHandler(FeeException.class)
   public ResponseEntity<ApiError> handle(FeeException ex) {
-    List<ApiError.Detail> details = ex.field() == null ? List.of()
-        : List.of(new ApiError.Detail(ex.field(), "INVALID_VALUE", ex.getMessage()));
+    List<ApiError.Detail> details;
+    if (!ex.details().isEmpty()) {
+      details = ex.details();
+    } else if (ex.field() == null) {
+      details = List.of();
+    } else {
+      details = List.of(new ApiError.Detail(ex.field(), "INVALID_VALUE", ex.getMessage()));
+    }
     return ResponseEntity.status(ex.status()).body(ApiError.of(ex.code(), ex.getMessage(), details));
   }
 }

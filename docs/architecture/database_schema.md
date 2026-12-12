@@ -2,7 +2,7 @@
 
 ## Status
 
-The v1.0 logical schema approved under ADR-007 through ADR-009 is implemented by Flyway migrations `V1` through `V4`. The migrations create all 22 approved tables, required extensions, temporal constraints, indexes, and receipt-number sequences. `V4` relaxes the actor columns of the two E1 fee-configuration tables to nullable until A6 supplies authenticated accounts, matching the existing V2 pattern. `DatabaseSchemaIT` verifies sequential upgrade and core integrity behavior against PostgreSQL 18 when the integration-test environment is available.
+The v1.0 logical schema approved under ADR-007 through ADR-009 is implemented by Flyway migrations `V1` through `V5`. The migrations create all 22 approved tables, required extensions, temporal constraints, indexes, and receipt-number sequences. `V4` relaxes the actor columns of the two E1 fee-configuration tables, and `V5` relaxes the billing-cycle and mandatory-charge actor columns plus the void-actor check, until A6 supplies authenticated accounts. `DatabaseSchemaIT` verifies sequential upgrade and core integrity behavior against PostgreSQL 18 when the integration-test environment is available.
 
 No JPA entity, repository, product API, default administrator, fee rate, or other seed data is included in this database milestone.
 
@@ -468,7 +468,7 @@ Temporal constraint: `UNIQUE (fee_code, valid_months WITHOUT OVERLAPS)`. Rates a
 | `billing_month` | `date` | No | Unique first day of the billed month |
 | `due_date` | `date` | No | On/after billing month; supplied during confirmation |
 | `confirmed_at` | `timestamptz` | No | Atomic confirmation instant |
-| `confirmed_by` | `uuid` | No | FK to confirming `account` |
+| `confirmed_by` | `uuid` | Yes | FK to confirming `account`; nullable until A6 records the actor (V5) |
 
 Indexes: unique `billing_month`, btree `due_date`. Preview is computed and not persisted; only a successfully confirmed cycle is stored.
 
@@ -488,10 +488,10 @@ Indexes: unique `billing_month`, btree `due_date`. Preview is computed and not p
 | `lifecycle_status` | `varchar(16)` | No | `ACTIVE` or `VOID` |
 | `replaces_charge_id` | `uuid` | Yes | Unique self-FK to one voided charge |
 | `voided_at` | `timestamptz` | Yes | Required when void |
-| `voided_by` | `uuid` | Yes | FK to actor; required when void |
+| `voided_by` | `uuid` | Yes | FK to actor; nullable until A6 records the voiding actor (V5) |
 | `void_reason` | `text` | Yes | Nonblank and required when void |
 | `created_at` | `timestamptz` | No | Creation instant |
-| `created_by` | `uuid` | No | FK to confirming/correcting account |
+| `created_by` | `uuid` | Yes | FK to confirming/correcting account; nullable until A6 records the actor (V5) |
 
 Constraints/indexes: partial unique active charge on `(billing_cycle_id, apartment_id, fee_code)`; lifecycle/void-field consistency; one replacement per old charge; indexes on owner, apartment, fee code, lifecycle, and cycle. Fee/rate/snapshot equivalence and the owner-at-month-start rule are checked in the generation transaction. A charge cannot be voided while any non-reversed allocation remains.
 
@@ -651,3 +651,4 @@ Flyway migrations are immutable after they have been shared. New changes require
 | `V2` | Apartment and population schema | Database integration | merged |
 | `V3` | Fee collection schema and receipt sequences | Database integration | merged |
 | `V4` | Relax E1 fee-configuration actor columns until A6 | Lane E | merged |
+| `V5` | Relax E2 billing actor columns and void-actor check until A6 | Lane E | merged |
