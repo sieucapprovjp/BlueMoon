@@ -539,8 +539,7 @@ paths:
     get:
       operationId: listTemporaryAbsences
       summary: List temporary absences
-      description: 'D2 development endpoint, public until A6 installs JWT guards. Target roles are ACCOUNT_ADMIN and
-        STAFF (FR-AUTH-014). Calendar dates use Asia/Ho_Chi_Minh. Filters are combined with AND; omitted
+      description: 'Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Calendar dates use Asia/Ho_Chi_Minh. Filters are combined with AND; omitted
         status includes REGISTERED, ENDED, and CANCELLED. Date filtering selects effective periods
         overlapping [dateFrom, dateTo), using actualEndDate when present, otherwise expectedEndDate.
         Either bound may be omitted (unbounded); dateFrom must be before dateTo when both are supplied.
@@ -550,8 +549,7 @@ paths:
         not automatically changed when expectedEndDate passes.'
       tags:
         - Temporary Absences
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/Page'
@@ -576,13 +574,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: Target after A6 - missing or invalid authentication.
+          description: Missing or invalid authentication.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+          description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
           content:
             application/json:
               schema:
@@ -597,8 +595,7 @@ paths:
     post:
       operationId: registerTemporaryAbsence
       summary: Register temporary absence
-      description: D2 development endpoint, public until A6 installs JWT guards. Target roles are ACCOUNT_ADMIN and
-        STAFF (FR-AUTH-014). Calendar dates use Asia/Ho_Chi_Minh. The person must be a current member
+      description: Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Calendar dates use Asia/Ho_Chi_Minh. The person must be a current member
         of the specified household on the building business date at registration. The entire effective
         period must also be covered by membership for that household and person. expectedEndDate must
         be after startDate. The backend sets status REGISTERED and audit timestamps. actualEndDate
@@ -607,8 +604,7 @@ paths:
         occupancy histories.
       tags:
         - Temporary Absences
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       requestBody:
         required: true
@@ -630,13 +626,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: Target after A6 - missing or invalid authentication.
+          description: Missing or invalid authentication.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+          description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
           content:
             application/json:
               schema:
@@ -668,16 +664,14 @@ paths:
     post:
       operationId: endTemporaryAbsence
       summary: End temporary absence
-      description: D2 development endpoint, public until A6 installs JWT guards. Target roles are ACCOUNT_ADMIN and
-        STAFF (FR-AUTH-014). Calendar dates use Asia/Ho_Chi_Minh. Only REGISTERED may transition to
+      description: Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Calendar dates use Asia/Ho_Chi_Minh. Only REGISTERED may transition to
         ENDED. actualEndDate is required and must be after startDate; it is the first day outside the
         period. It may be earlier or later than expectedEndDate. Revalidate full membership/occupancy
         coverage and non-overlap using [startDate, actualEndDate). Preserve expectedEndDate; cancelledAt
         stays absent. Repeating this action or acting on ENDED/CANCELLED returns 409. No hard delete.
       tags:
         - Temporary Absences
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       responses:
         '200':
@@ -693,13 +687,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: Target after A6 - missing or invalid authentication.
+          description: Missing or invalid authentication.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+          description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
           content:
             application/json:
               schema:
@@ -737,16 +731,14 @@ paths:
     post:
       operationId: cancelTemporaryAbsence
       summary: Cancel temporary absence
-      description: D2 development endpoint, public until A6 installs JWT guards. Target roles are ACCOUNT_ADMIN and
-        STAFF (FR-AUTH-014). Calendar dates use Asia/Ho_Chi_Minh. Only REGISTERED may transition to
+      description: Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Calendar dates use Asia/Ho_Chi_Minh. Only REGISTERED may transition to
         CANCELLED. No request body is required. The backend sets cancelledAt to the current UTC instant;
         actualEndDate stays absent. Preserve the registered dates and history. Cancellation removes
         the record from the same-type overlap check, but does not release the temporal membership/occupancy
         foreign key. Repeating this action or acting on ENDED/CANCELLED returns 409. No hard delete.
       tags:
         - Temporary Absences
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       responses:
         '200':
@@ -762,13 +754,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: Target after A6 - missing or invalid authentication.
+          description: Missing or invalid authentication.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+          description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
           content:
             application/json:
               schema:
@@ -790,8 +782,7 @@ paths:
     get:
       operationId: listTemporaryResidences
       summary: List temporary residences
-      description: 'D2 development endpoint, public until A6 installs JWT guards. Target roles are ACCOUNT_ADMIN and
-        STAFF (FR-AUTH-014). Calendar dates use Asia/Ho_Chi_Minh. Filters are combined with AND; omitted
+      description: 'Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Calendar dates use Asia/Ho_Chi_Minh. Filters are combined with AND; omitted
         status includes REGISTERED, ENDED, and CANCELLED. Date filtering selects effective periods
         overlapping [dateFrom, dateTo), using actualEndDate when present, otherwise expectedEndDate.
         Either bound may be omitted (unbounded); dateFrom must be before dateTo when both are supplied.
@@ -801,8 +792,7 @@ paths:
         not automatically changed when expectedEndDate passes.'
       tags:
         - Temporary Residences
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/Page'
@@ -827,13 +817,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: Target after A6 - missing or invalid authentication.
+          description: Missing or invalid authentication.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+          description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
           content:
             application/json:
               schema:
@@ -848,8 +838,7 @@ paths:
     post:
       operationId: registerTemporaryResidence
       summary: Register temporary residence
-      description: D2 development endpoint, public until A6 installs JWT guards. Target roles are ACCOUNT_ADMIN and
-        STAFF (FR-AUTH-014). Calendar dates use Asia/Ho_Chi_Minh. The entire effective period must
+      description: Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Calendar dates use Asia/Ho_Chi_Minh. The entire effective period must
         be covered by occupancy for the receiving household and apartment. This operation never creates
         household membership. expectedEndDate must be after startDate. The backend sets status REGISTERED
         and audit timestamps. actualEndDate and cancelledAt are absent. Non-cancelled periods of this
@@ -857,8 +846,7 @@ paths:
         preserves existing membership and occupancy histories.
       tags:
         - Temporary Residences
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       requestBody:
         required: true
@@ -880,13 +868,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: Target after A6 - missing or invalid authentication.
+          description: Missing or invalid authentication.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+          description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
           content:
             application/json:
               schema:
@@ -918,16 +906,14 @@ paths:
     post:
       operationId: endTemporaryResidence
       summary: End temporary residence
-      description: D2 development endpoint, public until A6 installs JWT guards. Target roles are ACCOUNT_ADMIN and
-        STAFF (FR-AUTH-014). Calendar dates use Asia/Ho_Chi_Minh. Only REGISTERED may transition to
+      description: Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Calendar dates use Asia/Ho_Chi_Minh. Only REGISTERED may transition to
         ENDED. actualEndDate is required and must be after startDate; it is the first day outside the
         period. It may be earlier or later than expectedEndDate. Revalidate full membership/occupancy
         coverage and non-overlap using [startDate, actualEndDate). Preserve expectedEndDate; cancelledAt
         stays absent. Repeating this action or acting on ENDED/CANCELLED returns 409. No hard delete.
       tags:
         - Temporary Residences
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       responses:
         '200':
@@ -943,13 +929,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: Target after A6 - missing or invalid authentication.
+          description: Missing or invalid authentication.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+          description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
           content:
             application/json:
               schema:
@@ -987,16 +973,14 @@ paths:
     post:
       operationId: cancelTemporaryResidence
       summary: Cancel temporary residence
-      description: D2 development endpoint, public until A6 installs JWT guards. Target roles are ACCOUNT_ADMIN and
-        STAFF (FR-AUTH-014). Calendar dates use Asia/Ho_Chi_Minh. Only REGISTERED may transition to
+      description: Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Calendar dates use Asia/Ho_Chi_Minh. Only REGISTERED may transition to
         CANCELLED. No request body is required. The backend sets cancelledAt to the current UTC instant;
         actualEndDate stays absent. Preserve the registered dates and history. Cancellation removes
         the record from the same-type overlap check, but does not release the temporal membership/occupancy
         foreign key. Repeating this action or acting on ENDED/CANCELLED returns 409. No hard delete.
       tags:
         - Temporary Residences
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       responses:
         '200':
@@ -1012,13 +996,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: Target after A6 - missing or invalid authentication.
+          description: Missing or invalid authentication.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+          description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
           content:
             application/json:
               schema:
@@ -1554,9 +1538,7 @@ paths:
       operationId: listHouseholds
       summary: List households with pagination and filters
       description: |
-        Contract for C3 implementation; not yet served by the backend. Per the team-plan
-        lane rule, C3 household endpoints are public until A6 installs JWT guards. Target
-        roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). Filters are combined with AND. Current head, membership, and
+        Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Filters are combined with AND. Current head, membership, and
         apartment occupancy relationships are evaluated on the building business date
         (Asia/Ho_Chi_Minh). Omitted status includes both ACTIVE and CLOSED households.
         q matches current household head full name (accent- and case-insensitive contained
@@ -1566,8 +1548,7 @@ paths:
         items with actual totals.
       tags:
         - Households
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/Page"
@@ -1601,9 +1582,7 @@ paths:
       operationId: createHousehold
       summary: Create a household with head and initial members
       description: |
-        Contract for C3 implementation; not yet served by the backend. Per the team-plan
-        lane rule, C3 household endpoints are public until A6 installs JWT guards. Target
-        roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). Atomically creates the household, one open membership
+        Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Atomically creates the household, one open membership
         [startDate, infinity) for each initial member (including headPersonId), and one
         open head term [startDate, infinity) for headPersonId in a single locked transaction
         (cross-row invariants 1 and 2). headPersonId must exist, not be archived, and have
@@ -1617,8 +1596,7 @@ paths:
         exists independently of an apartment (FR-RES-002); occupancy is assigned separately.
       tags:
         - Households
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       requestBody:
         required: true
@@ -1665,14 +1643,11 @@ paths:
       operationId: getHousehold
       summary: Get household details by ID
       description: |
-        Contract for C3 implementation; not yet served by the backend. Per the team-plan
-        lane rule, C3 household endpoints are public until A6 installs JWT guards. Target
-        roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). Returns household status, current head and occupancy on the
+        Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Returns household status, current head and occupancy on the
         building business date (Asia/Ho_Chi_Minh), and current memberships.
       tags:
         - Households
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       responses:
         "200":
@@ -1701,9 +1676,7 @@ paths:
       operationId: listHouseholdMembers
       summary: List household membership history with filters
       description: |
-        Contract for C3 implementation; not yet served by the backend. Per the team-plan
-        lane rule, C3 household endpoints are public until A6 installs JWT guards. Target
-        roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). Returns paginated membership records for the household.
+        Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Returns paginated membership records for the household.
         Filters are combined with AND; omitted status includes both ACTIVE (open, endDate
         absent) and ENDED memberships. Date filtering selects membership periods
         overlapping [dateFrom, dateTo); either bound may be omitted; dateFrom must be
@@ -1711,8 +1684,7 @@ paths:
         default startDate,desc; always break ties by id,asc.
       tags:
         - Households
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/Page"
@@ -1751,9 +1723,7 @@ paths:
       operationId: addHouseholdMember
       summary: Add or transfer a member into a household
       description: |
-        Contract for C3 implementation; not yet served by the backend. Per the team-plan
-        lane rule, C3 household endpoints are public until A6 installs JWT guards. Target
-        roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). Creates an open membership [startDate, infinity) for personId
+        Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Creates an open membership [startDate, infinity) for personId
         in the household. A person belongs to at most one household at a time (FR-RES-002).
         When endPriorMembership is false or omitted, any existing membership period
         overlapping [startDate, infinity) returns 409 HOUSEHOLD_MEMBERSHIP_OVERLAP. When
@@ -1766,8 +1736,7 @@ paths:
         the prior startDate, or historical closed overlaps) return 409.
       tags:
         - Households
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       requestBody:
         required: true
@@ -1815,9 +1784,7 @@ paths:
       operationId: endHouseholdMember
       summary: End a household membership period
       description: |
-        Contract for C3 implementation; not yet served by the backend. Per the team-plan
-        lane rule, C3 household endpoints are public until A6 installs JWT guards. Target
-        roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). Closes the open membership period at endDate ([startDate, endDate)),
+        Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Closes the open membership period at endDate ([startDate, endDate)),
         where endDate is strictly after startDate and is the first day outside the household.
         Preserves membership history. If this member currently holds an open head term:
         when any other open membership or open apartment occupancy exists (or an occupancy
@@ -1829,8 +1796,7 @@ paths:
         cancelled rows); conflicts return 409.
       tags:
         - Households
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       requestBody:
         required: true
@@ -1877,14 +1843,11 @@ paths:
       operationId: listHouseholdHeadHistory
       summary: List household head history
       description: |
-        Contract for C3 implementation; not yet served by the backend. Per the team-plan
-        lane rule, C3 household endpoints are public until A6 installs JWT guards. Target
-        roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). Returns all head terms for the household ordered by startDate
+        Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Returns all head terms for the household ordered by startDate
         descending, then id ascending.
       tags:
         - Households
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       responses:
         "200":
@@ -1915,9 +1878,7 @@ paths:
       operationId: transferHouseholdHead
       summary: Transfer household headship
       description: |
-        Contract for C3 implementation; not yet served by the backend. Per the team-plan
-        lane rule, C3 household endpoints are public until A6 installs JWT guards. Target
-        roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). Ends the open household head term at effectiveDate and starts
+        Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Ends the open household head term at effectiveDate and starts
         a new open head term for newHeadPersonId on effectiveDate in one locked transaction
         without a coverage gap (invariants 1 and 2). effectiveDate must be strictly after
         the current head term's startDate. newHeadPersonId must not be the current head,
@@ -1926,8 +1887,7 @@ paths:
         infinity). The prior head's household membership remains open and unchanged.
       tags:
         - Households
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       requestBody:
         required: true
@@ -1974,9 +1934,7 @@ paths:
       operationId: closeHousehold
       summary: Close a household
       description: |
-        Contract for C3 implementation; not yet served by the backend. Per the team-plan
-        lane rule, C3 household endpoints are public until A6 installs JWT guards. Target
-        roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). Logically closes an active household by recording closedAt
+        Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Logically closes an active household by recording closedAt
         (UTC) and closeReason. Permitted only when every household membership, head term,
         and apartment occupancy for this household has ended on or before the current
         building business date (Asia/Ho_Chi_Minh): no open period with an absent endDate
@@ -1984,8 +1942,7 @@ paths:
         no hard delete.
       tags:
         - Households
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       requestBody:
         required: true
@@ -2303,16 +2260,13 @@ paths:
       summary: List effective-dated fee rates
       description: >
         Draft E1 contract; not yet served by the backend. Returns configured
-        service and management rates. Per the team-plan lane rule, E1 endpoints
-        are public until A6 installs JWT guards; target roles are ACCOUNT_ADMIN
-        and STAFF (FR-AUTH-014). No rate is seeded, so an empty list means no
+        service and management rates. Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). No rate is seeded, so an empty list means no
         approved rate exists yet. Allowed sort fields are feeCode,
         effectiveFrom, rateVndPerSquareMeter, and createdAt; the default is
         effectiveFrom ascending, with id ascending as the tie-breaker.
       tags:
         - Fee Rates
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/Page"
@@ -2352,8 +2306,7 @@ paths:
         rate and are not changed by later rate edits.
       tags:
         - Fee Rates
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       requestBody:
         required: true
@@ -2394,8 +2347,7 @@ paths:
       description: Returns one configured fee-rate period, including an open-ended period.
       tags:
         - Fee Rates
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/FeeRateId"
@@ -2430,8 +2382,7 @@ paths:
         keep their snapshot and are unaffected.
       tags:
         - Fee Rates
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/FeeRateId"
@@ -2479,17 +2430,14 @@ paths:
       summary: List contribution campaigns
       description: >
         Draft E1 contract; not yet served by the backend. Returns voluntary
-        campaigns; campaigns never create household debt. Per the team-plan lane
-        rule, E1 endpoints are public until A6 installs JWT guards; target roles
-        are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). dateFrom/dateTo select
+        campaigns; campaigns never create household debt. Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). dateFrom/dateTo select
         campaigns overlapping the supplied interval: endDate is on or after
         dateFrom and startDate is before dateTo. Allowed sort fields are name,
         startDate, endDate, status, and createdAt; the default is startDate
         descending, with id ascending as the tie-breaker.
       tags:
         - Contribution Campaigns
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/Page"
@@ -2529,8 +2477,7 @@ paths:
         contribution receipt exists; otherwise close the campaign.
       tags:
         - Contribution Campaigns
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       requestBody:
         required: true
@@ -2565,8 +2512,7 @@ paths:
       description: Returns one campaign with its current lifecycle status.
       tags:
         - Contribution Campaigns
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/CampaignId"
@@ -2600,8 +2546,7 @@ paths:
         operation.
       tags:
         - Contribution Campaigns
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/CampaignId"
@@ -2654,8 +2599,7 @@ paths:
         409.
       tags:
         - Contribution Campaigns
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/CampaignId"
@@ -2696,8 +2640,7 @@ paths:
         409.
       tags:
         - Contribution Campaigns
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/CampaignId"
@@ -2740,8 +2683,7 @@ paths:
         historical receipts; nothing is hard-deleted.
       tags:
         - Contribution Campaigns
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/CampaignId"
@@ -2783,13 +2725,10 @@ paths:
         snapshot and rounded HALF_UP to whole VND. Only non-retired apartments
         are included; an apartment without an owner on that day receives no
         charge and is reported in warnings. Preview returns 409 FEE_RATE_MISSING
-        when either fixed fee type has no effective rate for the month. Per the
-        team-plan lane rule, E2 endpoints are public until A6 installs JWT
-        guards; target roles are ACCOUNT_ADMIN and STAFF (FR-AUTH-014).
+        when either fixed fee type has no effective rate for the month. Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6).
       tags:
         - Billing Cycles
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/BillingMonth"
@@ -2830,8 +2769,7 @@ paths:
         bound billingMonth inclusively.
       tags:
         - Billing Cycles
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/Page"
@@ -2873,8 +2811,7 @@ paths:
         them.
       tags:
         - Billing Cycles
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       requestBody:
         required: true
@@ -2921,8 +2858,7 @@ paths:
       description: Returns one confirmed billing cycle with its charge count and total amount due.
       tags:
         - Billing Cycles
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/BillingCycleId"
@@ -2962,8 +2898,7 @@ paths:
         ascending as the tie-breaker.
       tags:
         - Mandatory Charges
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/Page"
@@ -3000,8 +2935,7 @@ paths:
       description: Returns one mandatory charge, including snapshot values and derived payment state.
       tags:
         - Mandatory Charges
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/MandatoryChargeId"
@@ -3037,8 +2971,7 @@ paths:
         charge.
       tags:
         - Mandatory Charges
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/MandatoryChargeId"
@@ -3094,8 +3027,7 @@ paths:
         required rate is missing, or the apartment has no owner for the month.
       tags:
         - Mandatory Charges
-      security: []
-      x-target-security:
+      security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/MandatoryChargeId"
@@ -3140,13 +3072,13 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
     HouseholdUnauthenticated:
-      description: Target after A6 - missing or invalid authentication.
+      description: Missing or invalid authentication.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
     HouseholdForbidden:
-      description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+      description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
       content:
         application/json:
           schema:
@@ -3158,13 +3090,13 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
     FeeUnauthenticated:
-      description: Target after A6 - missing or invalid authentication.
+      description: Missing or invalid authentication.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
     FeeForbidden:
-      description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+      description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
       content:
         application/json:
           schema:
