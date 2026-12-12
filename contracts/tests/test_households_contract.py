@@ -151,14 +151,14 @@ class HouseholdsContractTest(unittest.TestCase):
             operation = self.spec["paths"][path][method]
             with self.subTest(operation=operation_id):
                 self.assertEqual(operation_id, operation["operationId"])
-                self.assertEqual([], operation["security"])
-                self.assertEqual([{"bearerAuth": []}], operation["x-target-security"])
+                self.assertEqual([{"bearerAuth": []}], operation["security"])
+                self.assertNotIn("x-target-security", operation)
                 for status in ["400", "401", "403"]:
                     self.assertIn(status, operation["responses"])
                 unauthenticated = operation["responses"]["401"]["$ref"].split("/")[-1]
-                self.assertTrue(
-                    self.spec["components"]["responses"][unauthenticated]["description"]
-                    .startswith("Target after A6")
+                self.assertNotIn(
+                    "Target after A6",
+                    self.spec["components"]["responses"][unauthenticated]["description"],
                 )
 
     def test_create_household_request_validation(self):
