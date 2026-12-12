@@ -27,12 +27,12 @@ public class AuthController {
 
   @PostMapping("/auth")
   public TokenPair login(@Valid @RequestBody LoginRequest request) {
-    return auth.login(request.email(), request.password());
+    return auth.login(request.email, request.password);
   }
 
   @PostMapping("/auth/refresh")
   public TokenPair refresh(@Valid @RequestBody RefreshRequest request) {
-    return auth.refresh(request.refreshToken()).orElseThrow(() -> new AuthException(HttpStatus.UNAUTHORIZED,
+    return auth.refresh(request.refreshToken).orElseThrow(() -> new AuthException(HttpStatus.UNAUTHORIZED,
         "UNAUTHENTICATED", "The refresh token is invalid or expired."));
   }
 

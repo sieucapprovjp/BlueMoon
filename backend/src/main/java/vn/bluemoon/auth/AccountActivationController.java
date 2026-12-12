@@ -19,6 +19,6 @@ public class AccountActivationController {
 
   @PostMapping("/{id}/activate")
   public AccountResponse activate(@PathVariable UUID id, @Valid @RequestBody ActivateAccountRequest request) {
-    return AccountResponse.from(activation.activate(id, request.token(), request.newPassword()));
+    return AccountResponse.from(activation.activate(id, request.token, request.newPassword));
   }
 }
