@@ -67,6 +67,8 @@ jobs:
       SPRING_DATASOURCE_USERNAME: bluemoon_test
       SPRING_DATASOURCE_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}
       FRONTEND_ORIGIN: http://localhost:5173
+      # Throwaway signing key for CI only (>= 32 bytes); real secrets never belong in the repository.
+      APP_AUTH_JWT_SECRET: ci-only-${{ github.run_id }}-${{ github.run_attempt }}-signing-key-0123456789
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
