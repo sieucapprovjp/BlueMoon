@@ -49,6 +49,18 @@ public class TemporaryRecordRepository {
     return records.get(0);
   }
 
+  /** Writes the merged values; V2's range, temporal FK and exclusion constraint revalidate the new period. */
+  public TemporaryRecordResponse update(TemporaryRecordType type, UUID id, LocalDate startDate,
+      LocalDate expectedEndDate, String location, String reason) {
+    return write(() -> jdbc.queryForObject("UPDATE " + type.table()
+        + " SET start_date = :start, expected_end_date = :end, " + type.locationColumn() + " = :location,"
+        + " reason = :reason, updated_at = statement_timestamp(), updated_by = :actor"
+        + " WHERE id = :id RETURNING *", new MapSqlParameterSource("id", id).addValue("start", startDate)
+        .addValue("end", expectedEndDate).addValue("location", location).addValue("reason", reason)
+        .addValue("actor", CurrentActor.accountIdOrNull()),
+        (rs, row) -> map(rs, type)));
+  }
+
   public TemporaryRecordResponse end(TemporaryRecordType type, UUID id, LocalDate actualEndDate) {
     return write(() -> jdbc.queryForObject("UPDATE " + type.table()
         + " SET status = 'ENDED', actual_end_date = :end, updated_at = statement_timestamp(), updated_by = :actor"
