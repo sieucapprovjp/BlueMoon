@@ -74,7 +74,7 @@ Frontend verification (Node 24): `npm run lint`, `format:check`, `typecheck`, `b
 
 ## Edit (`PATCH /api/v1/temporary-absences/{id}`, `/temporary-residences/{id}`)
 
-Added after the first review asked for a way to correct a registration (2026-12-13).
+Added on request so a registration can be corrected without cancelling it (2026-12-13).
 
 - **Contract:** `updateTemporaryAbsence` and `updateTemporaryResidence` take `TemporaryAbsenceUpdateRequest` / `TemporaryResidenceUpdateRequest` (partial, `minProperties: 1`, `additionalProperties: false`). Editable: `startDate`, `expectedEndDate`, `destination` or `previousLocation`, `reason`. The person, household, apartment and lifecycle fields are rejected with `422`; to change them, cancel and register again. This keeps the registered-person and coverage rules in one place.
 - **Rules:** only `REGISTERED` records (otherwise `409 TEMPORARY_RECORD_STATE_CONFLICT`); an empty body is `422`; an explicit `null` or a non-string is `400`; the merged `expectedEndDate` must be after `startDate`. Coverage and overlap are not re-implemented: the write goes through the same `V2` range, temporal foreign key and exclusion constraint as registration and `end`, so failures surface as `422` (gap) or `409 TEMPORARY_RECORD_OVERLAP`, and the row is unchanged. The record is locked `FOR UPDATE` first, so it serialises with `end`/`cancel`.
