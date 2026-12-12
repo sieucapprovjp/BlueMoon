@@ -44,6 +44,7 @@ The root `.env.example` defines the local environment. Copy it to an untracked r
 | `APP_INITIAL_ADMIN_ENABLED` | `false`; set `true` only for the first deployment | Backend initial-administrator bootstrap (ADR-006) |
 | `APP_INITIAL_ADMIN_EMAIL` | Empty by default; required when bootstrap is enabled; normalized to lowercase | Backend initial-administrator bootstrap |
 | `APP_INITIAL_ADMIN_FULL_NAME` | `System Administrator` | Backend initial-administrator bootstrap |
+| `APP_AUTH_JWT_SECRET` | empty | Backend JWT signing secret (>= 32 characters); blank uses an ephemeral key |
 
 ### Loading And Port Rules
 
