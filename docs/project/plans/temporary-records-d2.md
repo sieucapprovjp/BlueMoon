@@ -35,11 +35,9 @@ With referenced parent keys locked, D2 writes map SQLSTATE `23503` to coverage `
 
 B3/C3 must preserve dependent temporary-record coverage when closing occupancy/membership, including cancelled records. The database already enforces this; their HTTP services must translate the failure according to their own contracts. Recheck lock order and full upstream/downstream flows after their real services arrive. SQL fixtures in D2 tests are not a replacement for those workflows.
 
-## Security And Audit Handoff To A6
+## Security And Audit (A6, implemented 2026-12-12)
 
-Per the team plan's temporary lane access rule, D2 routes have a commented `permitAll` entry until A6. OpenAPI explicitly declares `security: []` for current runtime behavior and records the future bearer requirement in `x-target-security`. The documented `401`/`403` responses are marked as target behavior after A6. JWT issuance/verification and real role enforcement are not implemented by D2; do not describe these development endpoints as protected.
-
-Existing nullable `created_by`/`updated_by` columns remain null while no authenticated actor exists. Database timestamps and cancellation time are recorded. A6 must wire the authenticated account identity to audit writes and restrict both routes to `ACCOUNT_ADMIN`/`STAFF`, with allowed/denied role tests. No fake account or default administrator is seeded.
+Both routes now require a bearer token for `ACCOUNT_ADMIN` or `STAFF`, the OpenAPI operations declare `bearerAuth`, and register, end and cancel write the authenticated account to `created_by`/`updated_by` through `CurrentActor`. Integration tests authenticate with `StaffBearerTestConfig`. No fake account or default administrator is seeded. Handled in the [household and A6 handoff](household-c3-a6.md).
 
 ## Verification And Remaining Work
 
@@ -69,7 +67,7 @@ Implemented in `frontend/src/features/temporary-record` (API boundary, TanStack 
 - **Detail:** a dialog over the list item. The contract defines no detail operation, so no extra request is made.
 - **End / cancel:** only for `REGISTERED` rows. End asks for `actualEndDate` (after `startDate`); cancel uses a confirmation dialog. Both invalidate the kind's list queries.
 - **No edit:** the contract has no update operation (a record is registered, then ended or cancelled), so none was invented.
-- **Household input:** there is no household list/detail API until C3, so the household is entered as a UUID and validated as such. Replace it with a household picker (and show household names) once C3 exposes one.
-- **Security:** like the backend, these screens assume the development `permitAll` access until A6; the frontend has no authentication state yet (`docs/architecture/frontend.md`). Role-based visibility must follow A6.
+- **Household input:** the household is chosen with `HouseholdPicker`, backed by the C3 household list API (active households when registering, all when filtering). The detail dialog still shows the household id.
+- **Security:** the screens sit behind `RequireAuth` (A6); see `docs/architecture/frontend.md`. Both backend roles may use them, so no role-based hiding is needed.
 
 Frontend verification (Node 24): `npm run lint`, `format:check`, `typecheck`, `build` and `test` pass; 36 new Vitest cases cover the API boundary, filters, validation, list page, register form, detail, end and cancel dialogs, and routing. On 2026-12-10, with a throwaway PostgreSQL 18.7, `bash scripts/backend.sh verify` passed (59 unit/web and 61 integration tests, including 27 `TemporaryRecordIT` cases), and curl against the running backend confirmed the flat list payload, CORS for the frontend origin, and the `422`/`400`/`404` error envelopes. The browser UI has not been driven against a running backend; component behavior is covered by the Vitest suite only.
