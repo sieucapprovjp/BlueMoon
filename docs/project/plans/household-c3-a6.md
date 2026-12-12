@@ -29,6 +29,6 @@ Frontend `features/household`: list with search and status filter, create (head 
 ## Open Points
 
 1. **Contract inconsistency:** for `addHouseholdMember` with `endPriorMembership`, the description says `409` when the prior membership starts on or after the new start date, but the response catalog says `422`. The implementation returns `422`. The contract owner should pick one.
-2. **Integration tests unverified locally:** no PostgreSQL 18 was available, so `HouseholdIT` and every other `*IT` compiled but did not run here. Run `bash scripts/backend.sh verify` or rely on CI before merging. Unit and web tests (163) pass.
+2. **Integration tests:** on 2026-12-13 `bash scripts/backend.sh verify` ran against a throwaway PostgreSQL 18.7 and passed: 163 unit/web tests and 102 integration tests (1 skipped, `BootstrapIT`), including `HouseholdIT`. CI should repeat this.
 3. **Not exercised in a browser:** frontend behavior is covered by Vitest only.
 4. **Export (FR-RES-007)** and **editing temporary records** were deliberately not built: export awaits the leader's decision and the contract has no update operation.
