@@ -7,12 +7,12 @@ This file tracks repository-level work until the team adopts an issue tracker. K
 Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication, B = apartment ownership/occupancy, C = person/household core, D = temporary absence/residence, E = fees/collection/statistics.
 
 - [ ] [All] Agree on the first-release scope and acceptance criteria.
-- [ ] Continue the contract-first workflow: each lane defines its API resources in `contracts/openapi.yaml` before implementation (next: fee rates and campaigns [E], plus cross-lane review of the drafted contracts).
+- [ ] Continue the contract-first workflow: each lane defines its API resources in `contracts/openapi.yaml` before implementation (next: cross-lane review of the drafted contracts).
 - [ ] [C] Build the household core slice (household, membership, head terms; cross-row invariants 1–2) after the person slice.
 - [ ] [B] Review the B1 ownership and occupancy contract in [`contracts/openapi.yaml`](../../contracts/openapi.yaml).
 - [ ] [B/C] Verify ownership and occupancy through the real C3 household creation, membership, and closure APIs when C3 is implemented. The B3 backend currently uses the documented V2 reference-service boundary and isolated test fixtures.
 - [ ] [D] Define the temporary absence/residence API and decide the FR-RES-007 authority export format with the project leader; implement after membership and occupancy exist.
-- [ ] [E] Build the `fee_rate` and `contribution_campaign` slices (no cross-lane dependencies).
+- [ ] [E] Implement the `fee_rate` and `contribution_campaign` slices after contract review (no cross-lane dependencies).
 - [ ] [E] Implement billing cycle preview/confirmation and mandatory charges after apartment ownership exists (ADR-008).
 - [ ] [E] Implement payment receipts, allocations, reversals, contribution receipts, and statistics after charges exist (ADR-008).
 - [ ] [A] Define the authentication API contract (issue, activate, login, refresh, logout, profile, password change, password reset) in `contracts/openapi.yaml` before implementing authentication (ADR-004 through ADR-006, ADR-009, ADR-012).
@@ -27,6 +27,7 @@ Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication,
 
 - [ ] [D] Review the [D2 backend and B/C reference-service handoff](plans/temporary-records-d2.md). Owner: Nguyễn Huy Hoàng; suggested reviewers: Hùng Lâm and Khánh Phùng. Backend implemented against V2; full C3/B3 flow integration and A6 authorization/actor audit remain pending.
 - [ ] [D] Review the D3 frontend (`frontend/src/features/temporary-record`; see the D3 section of the [D2 plan](plans/temporary-records-d2.md)). Owner: Nguyễn Huy Hoàng. Lists, filters, registration, detail, end and cancel work against the D2 endpoints; household selection by id and the A6 role guards remain pending on C3/A6.
+- [ ] [E] Review the [E1 fee-rate and contribution-campaign contract](plans/fee-rates-campaigns.md). Owner: htran; suggested reviewer: Khánh Phùng (C). Eleven operations are drafted in `contracts/openapi.yaml`; implementation has not started.
 - [ ] Review the initial repository and documentation structure.
 
 ## D1 Deliverables — Ready For Review
@@ -39,6 +40,7 @@ The overall D backlog item remains open for cross-lane contract review, the lead
 
 ## Done
 
+- [x] [E] Draft the E1 fee-rate and contribution-campaign API contract in `contracts/openapi.yaml`: eleven operations, month-boundary rate periods with overlap rejection, `DRAFT`/`ACTIVE`/`CLOSED`/`CANCELLED` campaigns, draft-only replacement, cancellation guarded by non-reversed receipts, and `contracts/tests/test_fee_rates_campaigns_contract.py` (2026-12-12). See the [handoff and open questions](plans/fee-rates-campaigns.md).
 - [x] [B] Align apartment ids with the shared `@UuidV7Generated` generator while implementing ownership and occupancy.
 - [x] [B] Implement B2/B3 ownership and occupancy APIs plus the B4 apartment detail/history, transfer and occupancy dialogs, occupancy-state chips, and owner/household filters (2026-12-11). See [implementation and integration handoff](plans/apartment-ownership-occupancy.md). Initial-owner entry remains deferred by the project owner's choice, and real C3 flow integration remains pending.
 - [x] [C] Draft the C2 household API contract in `contracts/openapi.yaml`: nine household operations (create/list/detail, member add/end/list, head history/transfer, close), temporal and business-date rules, public-until-A6 security with target role protection, and `contracts/tests/test_households_contract.py` (2026-12-09).
