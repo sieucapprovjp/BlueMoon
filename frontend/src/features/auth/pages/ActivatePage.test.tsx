@@ -41,6 +41,19 @@ describe('ActivatePage', () => {
     expect(activateAccount).not.toHaveBeenCalled()
   })
 
+  it('lets the user fix a weak password and submit again', async () => {
+    vi.mocked(activateAccount).mockResolvedValue({} as never)
+    renderActivate('/activate?accountId=a1&token=t1')
+    await fillPasswords('weak')
+    expect(await screen.findAllByText(/Tối thiểu 8 ký tự/)).not.toHaveLength(0)
+
+    await userEvent.clear(screen.getByLabelText('Mật khẩu mới'))
+    await userEvent.clear(screen.getByLabelText('Nhập lại mật khẩu'))
+    await fillPasswords('Passw0rdOK')
+
+    await waitFor(() => expect(activateAccount).toHaveBeenCalledTimes(1))
+  })
+
   it('activates and returns to the login page', async () => {
     vi.mocked(activateAccount).mockResolvedValue({} as never)
     renderActivate('/activate?accountId=a1&token=t1')

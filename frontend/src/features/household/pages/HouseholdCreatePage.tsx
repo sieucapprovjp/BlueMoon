@@ -48,7 +48,11 @@ export function HouseholdCreatePage() {
           Chọn chủ hộ và các thành viên ban đầu. Mỗi cư dân chỉ thuộc một hộ tại một thời điểm.
         </p>
       </header>
-      <Form className="flex max-w-xl flex-col gap-5" onSubmit={handleSubmit}>
+      <Form
+        className="flex max-w-xl flex-col gap-5"
+        validationBehavior="aria"
+        onSubmit={handleSubmit}
+      >
         <PersonPicker
           label="Chủ hộ"
           value={values.headPersonId}
