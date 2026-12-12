@@ -25,7 +25,7 @@ public class TemporaryRecordException extends RuntimeException {
 
   public static TemporaryRecordException stateConflict() {
     return new TemporaryRecordException(HttpStatus.CONFLICT, "TEMPORARY_RECORD_STATE_CONFLICT",
-        "Only a registered record can be ended or cancelled.", null);
+        "Only a registered record can be edited, ended or cancelled.", null);
   }
 
   public HttpStatus status() { return status; }

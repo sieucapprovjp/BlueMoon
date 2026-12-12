@@ -16,6 +16,7 @@ import vn.bluemoon.temporaryrecord.dto.TemporaryResidenceRegistrationRequest;
 import vn.bluemoon.temporaryrecord.dto.TemporaryRecordFilter;
 import vn.bluemoon.temporaryrecord.dto.TemporaryRecordListResponse;
 import vn.bluemoon.temporaryrecord.dto.TemporaryRecordResponse;
+import vn.bluemoon.temporaryrecord.dto.TemporaryRecordUpdateRequest;
 import vn.bluemoon.temporaryrecord.repository.TemporaryRecordRepository;
 
 @Service
@@ -60,6 +61,22 @@ public class TemporaryRecordService {
     if (!apartments.lockExistingApartment(request.apartmentId)) throw TemporaryRecordException.notFound();
     return repository.register(TemporaryRecordType.RESIDENCE, request.personId, request.householdId,
         request.apartmentId, request.startDate, request.expectedEndDate, request.previousLocation, request.reason);
+  }
+
+  public TemporaryRecordResponse update(TemporaryRecordType type, UUID id, TemporaryRecordUpdateRequest request) {
+    if (request.startDate == null && request.expectedEndDate == null && request.location() == null
+        && request.reason == null) {
+      throw TemporaryRecordException.invalid(null, "At least one field must be supplied.");
+    }
+    TemporaryRecordResponse record = repository.lock(type, id);
+    requireRegistered(record);
+    LocalDate start = request.startDate != null ? request.startDate : record.startDate();
+    LocalDate end = request.expectedEndDate != null ? request.expectedEndDate : record.expectedEndDate();
+    requireEndAfterStart(start, end, "expectedEndDate");
+    String storedLocation = type == TemporaryRecordType.ABSENCE ? record.destination() : record.previousLocation();
+    return repository.update(type, id, start, end,
+        request.location() != null ? request.location() : storedLocation,
+        request.reason != null ? request.reason : record.reason());
   }
 
   public TemporaryRecordResponse end(TemporaryRecordType type, UUID id, LocalDate actualEndDate) {
