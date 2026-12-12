@@ -2,6 +2,7 @@ import { Chip, Table, buttonVariants } from '@heroui/react'
 import { Link } from 'react-router'
 import type { Apartment } from '../types/apartment'
 import { ApartmentStatusDialog } from './ApartmentStatusDialog'
+import { OccupancyStatusChip } from './OccupancyStatusChip'
 
 interface ApartmentTableProps {
   items: Apartment[]
@@ -24,12 +25,17 @@ export function ApartmentTable({ items }: ApartmentTableProps) {
             <Table.Column>Tầng</Table.Column>
             <Table.Column>Diện tích</Table.Column>
             <Table.Column>Trạng thái</Table.Column>
+            <Table.Column>Cư trú</Table.Column>
             <Table.Column>Thao tác</Table.Column>
           </Table.Header>
           <Table.Body>
             {items.map((apartment) => (
               <Table.Row key={apartment.id} id={apartment.id}>
-                <Table.Cell>{apartment.code}</Table.Cell>
+                <Table.Cell>
+                  <Link to={`/apartments/${apartment.id}`} className="font-medium underline">
+                    {apartment.code}
+                  </Link>
+                </Table.Cell>
                 <Table.Cell>{apartment.floor}</Table.Cell>
                 <Table.Cell>{apartment.areaSquareMeters} m²</Table.Cell>
                 <Table.Cell>
@@ -40,6 +46,9 @@ export function ApartmentTable({ items }: ApartmentTableProps) {
                   >
                     <Chip.Label>{isRetired(apartment) ? 'Đã ngưng' : 'Đang sử dụng'}</Chip.Label>
                   </Chip>
+                </Table.Cell>
+                <Table.Cell>
+                  <OccupancyStatusChip status={apartment.occupancyStatus} />
                 </Table.Cell>
                 <Table.Cell>
                   <div className="flex flex-wrap items-center gap-2">

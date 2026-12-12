@@ -15,6 +15,11 @@ public class HouseholdReferenceRepository {
     return !jdbc.queryForList("SELECT id FROM household WHERE id = ? FOR KEY SHARE", UUID.class, id).isEmpty();
   }
 
+  public java.util.Optional<Boolean> lockHouseholdForOccupancy(UUID id) {
+    return jdbc.queryForList("SELECT closed_at IS NULL FROM household WHERE id = ? FOR UPDATE",
+        Boolean.class, id).stream().findFirst();
+  }
+
   public boolean lockCurrentMembership(UUID householdId, UUID personId, LocalDate date) {
     return !jdbc.queryForList("""
         SELECT id FROM household_membership

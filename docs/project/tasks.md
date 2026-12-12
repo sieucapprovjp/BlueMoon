@@ -7,11 +7,10 @@ This file tracks repository-level work until the team adopts an issue tracker. K
 Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication, B = apartment ownership/occupancy, C = person/household core, D = temporary absence/residence, E = fees/collection/statistics.
 
 - [ ] [All] Agree on the first-release scope and acceptance criteria.
-- [ ] Continue the contract-first workflow: each lane defines its API resources in `contracts/openapi.yaml` before implementation (next: people [C], fee rates and campaigns [E], ownership/occupancy [B], temporary records [D]).
-- [ ] [B] Align `Apartment` entity ids with the UUIDv7 database default: replace Hibernate's RFC 4122 v1 `@UuidGenerator(style = TIME)` with the shared `@UuidV7Generated` generator and assert `id.version() == 7` in `ApartmentIT` (the person slice already uses `@UuidV7Generated`).
+- [ ] Continue the contract-first workflow: each lane defines its API resources in `contracts/openapi.yaml` before implementation (next: fee rates and campaigns [E], plus cross-lane review of the drafted contracts).
 - [ ] [C] Build the household core slice (household, membership, head terms; cross-row invariants 1–2) after the person slice.
 - [ ] [B] Review the B1 ownership and occupancy contract in [`contracts/openapi.yaml`](../../contracts/openapi.yaml).
-- [ ] [B] Implement ownership transfer after C1 and occupancy with owner/household filters after C2–C3 (invariants 3–4; FR-SEARCH-002).
+- [ ] [B/C] Verify ownership and occupancy through the real C3 household creation, membership, and closure APIs when C3 is implemented. The B3 backend currently uses the documented V2 reference-service boundary and isolated test fixtures.
 - [ ] [D] Define the temporary absence/residence API and decide the FR-RES-007 authority export format with the project leader; implement after membership and occupancy exist.
 - [ ] [E] Build the `fee_rate` and `contribution_campaign` slices (no cross-lane dependencies).
 - [ ] [E] Implement billing cycle preview/confirmation and mandatory charges after apartment ownership exists (ADR-008).
@@ -40,6 +39,8 @@ The overall D backlog item remains open for cross-lane contract review, the lead
 
 ## Done
 
+- [x] [B] Align apartment ids with the shared `@UuidV7Generated` generator while implementing ownership and occupancy.
+- [x] [B] Implement B2/B3 ownership and occupancy APIs plus the B4 apartment detail/history, transfer and occupancy dialogs, occupancy-state chips, and owner/household filters (2026-12-11). See [implementation and integration handoff](plans/apartment-ownership-occupancy.md). Initial-owner entry remains deferred by the project owner's choice, and real C3 flow integration remains pending.
 - [x] [C] Draft the C2 household API contract in `contracts/openapi.yaml`: nine household operations (create/list/detail, member add/end/list, head history/transfer, close), temporal and business-date rules, public-until-A6 security with target role protection, and `contracts/tests/test_households_contract.py` (2026-12-09).
 - [x] [B] Draft the Wave 1 OpenAPI contract for owner transfer, ownership history, occupancy start/end, derived apartment relationships, and owner/household filters. The initial-owner change to `createApartment` follows when invariant 3 is enforceable.
 - [x] Map the five members to lanes A–E in `team_plan.md` (A: Việt Hưng, B: Hùng Lâm, C: Khánh Phùng, D+E4: Nguyễn Huy Hoàng, E1–E3: htran); suggested reviewer pairs A↔B, C↔E1–E3, (D+E4)↔B; wave 1 integration coordinator: Khánh Phùng (2026-11-15).

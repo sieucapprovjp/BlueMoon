@@ -20,6 +20,11 @@ public class HouseholdReferenceService {
 
   public boolean lockExistingHousehold(UUID id) { return repository.lockHousehold(id); }
 
+  /** B3 integration boundary. Serializes occupancy assignment with household closure. */
+  public java.util.Optional<Boolean> lockHouseholdForOccupancy(UUID id) {
+    return repository.lockHouseholdForOccupancy(id);
+  }
+
   public boolean lockCurrentMembership(UUID householdId, UUID personId, LocalDate date) {
     return repository.lockCurrentMembership(householdId, personId, date);
   }

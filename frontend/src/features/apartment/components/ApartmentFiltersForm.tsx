@@ -7,6 +7,8 @@ import {
   NumberField,
   SearchField,
   Select,
+  TextField,
+  Input,
 } from '@heroui/react'
 import type { ApartmentFilters, ApartmentStatusFilter } from '../filters'
 
@@ -110,6 +112,17 @@ export function ApartmentFiltersForm({
             <NumberField.Input />
           </NumberField.Group>
         </NumberField>
+        <TextField value={value.ownerId ?? ''} onChange={(ownerId) => patch({ ownerId })}>
+          <Label>Mã chủ sở hữu (UUID)</Label>
+          <Input />
+        </TextField>
+        <TextField
+          value={value.householdId ?? ''}
+          onChange={(householdId) => patch({ householdId })}
+        >
+          <Label>Mã hộ gia đình (UUID)</Label>
+          <Input />
+        </TextField>
       </div>
 
       {errorMessage ? (

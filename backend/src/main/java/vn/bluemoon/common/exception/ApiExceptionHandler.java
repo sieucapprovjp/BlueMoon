@@ -17,6 +17,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.dao.DataIntegrityViolationException;
 import vn.bluemoon.apartment.service.ApartmentConflictException;
 import vn.bluemoon.apartment.service.ApartmentNotFoundException;
+import vn.bluemoon.apartment.service.ApartmentValidationException;
 import vn.bluemoon.person.service.PersonConflictException;
 import vn.bluemoon.person.service.PersonInvalidQueryException;
 import vn.bluemoon.person.service.PersonNotFoundException;
@@ -55,6 +56,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   ResponseEntity<ApiError> handleApartmentConflict(ApartmentConflictException ex) {
     return ResponseEntity.status(HttpStatus.CONFLICT)
         .body(ApiError.of("DATA_CONFLICT", ex.getMessage()));
+  }
+
+  @ExceptionHandler(ApartmentValidationException.class)
+  ResponseEntity<ApiError> handleApartmentValidation(ApartmentValidationException ex) {
+    return ResponseEntity.unprocessableEntity()
+        .body(ApiError.of("VALIDATION_FAILED", ex.getMessage()));
   }
 
   @ExceptionHandler(DataIntegrityViolationException.class)
