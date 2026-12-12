@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderRoute } from '@/test/renderRoute'
 import { getApartment } from '@/features/apartment/api/apartments'
+import { getHousehold, listHouseholds } from '@/features/household/api/households'
 import { getPerson, listPeople } from '@/features/person/api/people'
 import { listTemporaryRecords } from '../api/temporaryRecords'
 import type {
@@ -25,6 +26,11 @@ vi.mock('@/features/person/api/people', () => ({
 vi.mock('@/features/apartment/api/apartments', () => ({
   listApartments: vi.fn(),
   getApartment: vi.fn(),
+}))
+
+vi.mock('@/features/household/api/households', () => ({
+  listHouseholds: vi.fn(),
+  getHousehold: vi.fn(),
 }))
 
 const mockedList = vi.mocked(listTemporaryRecords)
@@ -77,12 +83,46 @@ async function fill(label: string, value: string) {
   await userEvent.paste(value)
 }
 
+async function chooseHousehold(optionName: string) {
+  await userEvent.click(screen.getByRole('button', { name: /Hộ gia đình/ }))
+  await userEvent.click(await screen.findByRole('option', { name: optionName }))
+}
+
 function renderList(kind: 'absence' | 'residence') {
   return renderRoute([{ path: '/list', element: <TemporaryRecordListPage kind={kind} /> }], '/list')
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(listHouseholds).mockResolvedValue({
+    items: [
+      {
+        id: HOUSEHOLD,
+        status: 'ACTIVE',
+        currentHead: {
+          termId: 'term-1',
+          personId: 'person-9',
+          fullName: 'Tran Thi B',
+          startDate: '2026-10-01',
+        },
+        activeMemberCount: 3,
+        createdAt: '2026-10-01T00:00:00Z',
+        updatedAt: '2026-10-01T00:00:00Z',
+      },
+    ],
+    page: 0,
+    size: 20,
+    totalElements: 1,
+    totalPages: 1,
+  })
+  vi.mocked(getHousehold).mockResolvedValue({
+    id: HOUSEHOLD,
+    status: 'ACTIVE',
+    activeMemberCount: 3,
+    createdAt: '2026-10-01T00:00:00Z',
+    updatedAt: '2026-10-01T00:00:00Z',
+    members: [],
+  })
   vi.mocked(listPeople).mockResolvedValue({
     items: [],
     page: { page: 0, size: 20, totalElements: 0, totalPages: 0 },
@@ -196,7 +236,7 @@ describe('TemporaryRecordListPage', () => {
     renderList('absence')
     await screen.findByText('Nguyen Van A')
 
-    await fill('Mã hộ', HOUSEHOLD)
+    await chooseHousehold('Tran Thi B · chưa gán căn hộ')
     await fill('Từ ngày', '2026-11-01')
     await userEvent.click(screen.getByRole('button', { name: 'Tìm kiếm' }))
 
@@ -210,20 +250,6 @@ describe('TemporaryRecordListPage', () => {
       await screen.findByText('Không tìm thấy khai báo tạm vắng phù hợp với bộ lọc hiện tại.'),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Xóa lọc' })).toBeInTheDocument()
-  })
-
-  it('does not apply a filter with a malformed household id', async () => {
-    mockedList.mockResolvedValue(flat([absence()]))
-
-    renderList('absence')
-    await screen.findByText('Nguyen Van A')
-    mockedList.mockClear()
-
-    await fill('Mã hộ', 'abc')
-    await userEvent.click(screen.getByRole('button', { name: 'Tìm kiếm' }))
-
-    expect(await screen.findByText('Mã hộ phải là UUID hợp lệ.')).toBeInTheDocument()
-    expect(mockedList).not.toHaveBeenCalled()
   })
 
   it('pages through results', async () => {
