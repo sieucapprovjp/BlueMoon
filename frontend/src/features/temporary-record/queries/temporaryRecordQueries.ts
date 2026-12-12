@@ -8,6 +8,7 @@ import {
   endTemporaryRecord,
   listTemporaryRecords,
   registerTemporaryRecord,
+  updateTemporaryRecord,
 } from '../api/temporaryRecords'
 import type {
   KindMap,
@@ -43,6 +44,15 @@ export function useRegisterTemporaryRecord<K extends TemporaryRecordKind>(kind: 
   const invalidate = useInvalidateKind(kind)
   return useMutation({
     mutationFn: (body: KindMap[K]['request']) => registerTemporaryRecord(kind, body),
+    onSuccess: () => invalidate(),
+  })
+}
+
+export function useUpdateTemporaryRecord<K extends TemporaryRecordKind>(kind: K) {
+  const invalidate = useInvalidateKind(kind)
+  return useMutation({
+    mutationFn: (variables: { id: string; body: KindMap[K]['update'] }) =>
+      updateTemporaryRecord(kind, variables.id, variables.body),
     onSuccess: () => invalidate(),
   })
 }
