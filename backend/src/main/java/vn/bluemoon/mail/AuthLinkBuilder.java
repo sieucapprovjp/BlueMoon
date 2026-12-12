@@ -22,6 +22,11 @@ public class AuthLinkBuilder {
     return frontendOrigin + "/activate?accountId=" + accountId + "&token=" + encode(token);
   }
 
+  /** `/reset-password?token=<token>`; the token alone identifies the account (resetPassword contract). */
+  public String resetLink(String token) {
+    return frontendOrigin + "/reset-password?token=" + encode(token);
+  }
+
   private static String encode(String value) {
     return URLEncoder.encode(value, StandardCharsets.UTF_8);
   }
