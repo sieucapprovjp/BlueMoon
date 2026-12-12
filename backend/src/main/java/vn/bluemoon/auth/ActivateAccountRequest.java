@@ -1,7 +1,8 @@
 package vn.bluemoon.auth;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotBlank;
 
-@JsonIgnoreProperties(ignoreUnknown = false)
-public record ActivateAccountRequest(@NotBlank String token, @NotBlank String newPassword) {}
+public class ActivateAccountRequest extends StrictAuthRequest {
+  @NotBlank public String token;
+  @NotBlank public String newPassword;
+}

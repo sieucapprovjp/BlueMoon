@@ -1,7 +1,7 @@
 package vn.bluemoon.auth;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotBlank;
 
-@JsonIgnoreProperties(ignoreUnknown = false)
-public record RefreshRequest(@NotBlank String refreshToken) {}
+public class RefreshRequest extends StrictAuthRequest {
+  @NotBlank public String refreshToken;
+}
