@@ -45,6 +45,11 @@ The root `.env.example` defines the local environment. Copy it to an untracked r
 | `APP_INITIAL_ADMIN_EMAIL` | Empty by default; required when bootstrap is enabled; normalized to lowercase | Backend initial-administrator bootstrap |
 | `APP_INITIAL_ADMIN_FULL_NAME` | `System Administrator` | Backend initial-administrator bootstrap |
 | `APP_AUTH_JWT_SECRET` | empty | Backend JWT signing secret (>= 32 characters); blank uses an ephemeral key |
+| `APP_MAIL_HOST` | Empty (email disabled); `smtp.gmail.com` for Gmail, `localhost` for Mailpit | Backend SMTP host |
+| `APP_MAIL_PORT` | `587` (Gmail); `1025` for Mailpit | Backend SMTP port |
+| `APP_MAIL_USERNAME` / `APP_MAIL_PASSWORD` | Empty for Mailpit; Gmail account and **app password** otherwise, local `.env` or Render only | Backend SMTP credentials |
+| `APP_MAIL_FROM` | Defaults to the username | Sender address |
+| `APP_MAIL_STARTTLS` | `true`; `false` for Mailpit | Require STARTTLS |
 
 ### Loading And Port Rules
 
@@ -72,7 +77,7 @@ Stop the backend with Ctrl+C. `docker compose down` stops local PostgreSQL and p
 
 Per ADR-006, the initial administrator is created by the backend only when bootstrap is explicitly enabled and the account store is empty. Set `APP_INITIAL_ADMIN_ENABLED=true` and `APP_INITIAL_ADMIN_EMAIL` in `.env` for that first run; the root launchers load both values. The backend then creates exactly one pending `ACCOUNT_ADMIN` and publishes the post-commit activation event. Leave bootstrap disabled afterwards; an existing account is never created, reset, or rotated by bootstrap.
 
-Email delivery is not wired yet (FR-AUTH-007), so the placeholder adapter logs that the activation email was not sent and the account stays pending. Operator recovery rotates the pending activation token on demand and never runs automatically:
+Activation emails are sent through the SMTP settings above after the transaction commits (FR-AUTH-007, ADR-012). The link has the form `<FRONTEND_ORIGIN>/activate?accountId=<uuid>&token=<token>`. With `APP_MAIL_HOST` blank nothing is sent, the bootstrap logs a warning, and the account stays pending; start Mailpit (`docker compose up -d --wait mailpit`, UI at http://localhost:8025) or set Gmail values and run operator recovery to get a fresh link. Operator recovery rotates the pending activation token on demand and never runs automatically:
 
 ```text
 # From backend/ via the Maven Wrapper (env variables already supplied)
