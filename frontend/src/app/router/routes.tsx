@@ -4,6 +4,7 @@ import { RequireAuth } from '@/features/auth/components/RequireAuth'
 import { publicAuthRoutes } from '@/features/auth/routes'
 import { campaignRoutes } from '@/features/contribution-campaign/routes'
 import { feeRateRoutes } from '@/features/fee-rate/routes'
+import { householdRoutes } from '@/features/household/routes'
 import { personRoutes } from '@/features/person/routes'
 import { temporaryRecordRoutes } from '@/features/temporary-record/routes'
 import { NotFoundPage } from '../pages/NotFoundPage'
@@ -24,6 +25,7 @@ export function createRootRoutes(): RouteObject[] {
             { path: '/', element: <Navigate to="/apartments" replace /> },
             ...apartmentRoutes,
             ...personRoutes,
+            ...householdRoutes,
             ...temporaryRecordRoutes,
             ...feeRateRoutes,
             ...campaignRoutes,
