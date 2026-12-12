@@ -58,7 +58,6 @@ class BillingContractTest(unittest.TestCase):
     def preview(self):
         return {
             "month": "2027-01-01",
-            "dueDate": "2027-01-15",
             "rates": [
                 self.rate_snapshot(),
                 self.rate_snapshot("MANAGEMENT_FEE", 9000),
@@ -232,7 +231,7 @@ class BillingContractTest(unittest.TestCase):
         )
         for changes in [
             {"month": "2027-01-15"},
-            {"dueDate": "15/01/2027"},
+            {"dueDate": "2027-01-15"},
             {"warnings": [{"code": "UNKNOWN", "apartmentId": self.charge()["apartmentId"], "apartmentCode": "A-0101"}]},
             {"totals": [{"feeCode": "PARKING_FEE", "chargeCount": 1, "totalAmountDue": 1}]},
             {"status": "ACTIVE"},

@@ -26,7 +26,7 @@ Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication,
 - [ ] [D] Review the [D2 backend and B/C reference-service handoff](plans/temporary-records-d2.md). Owner: Nguyễn Huy Hoàng; suggested reviewers: Hùng Lâm and Khánh Phùng. Backend implemented against V2; full C3/B3 flow integration and A6 authorization/actor audit remain pending.
 - [ ] [D] Review the D3 frontend (`frontend/src/features/temporary-record`; see the D3 section of the [D2 plan](plans/temporary-records-d2.md)). Owner: Nguyễn Huy Hoàng. Lists, filters, registration, detail, end and cancel work against the D2 endpoints; household selection by id and the A6 role guards remain pending on C3/A6.
 - [ ] [E] Review the [E1 fee-rate and contribution-campaign implementation](plans/fee-rates-campaigns.md). Owner: htran; suggested reviewer: Khánh Phùng (C). Eleven operations are implemented with backend, PostgreSQL integration tests, and the frontend slices; see the plan for the V4 actor-column decision and verification record.
-- [ ] [E] Review the [E2 billing and mandatory-charge contract](plans/fee-billing-e2.md). Owner: htran; suggested reviewers: Khánh Phùng (C) and Hùng Lâm (B, apartment boundary). Eight operations are drafted in `contracts/openapi.yaml`; backend implementation has not started.
+- [ ] [E] Review the [E2 billing and mandatory-charge implementation](plans/fee-billing-e2.md). Owner: htran; suggested reviewers: Khánh Phùng (C) and Hùng Lâm (B, apartment boundary). Eight operations are implemented with Flyway `V5`, PostgreSQL integration tests, and the lane E read-only apartment bridge; see the plan for verification and remaining decisions.
 - [ ] Review the initial repository and documentation structure.
 
 ## D1 Deliverables — Ready For Review
@@ -39,6 +39,7 @@ The overall D backlog item remains open for cross-lane contract review, the lead
 
 ## Done
 
+- [x] [E] Implement E2: billing-cycle preview/confirm with idempotent confirmation, mandatory-charge list/get/void/replacement, derived payment state, Flyway `V5` for the remaining actor columns, lane E apartment reference bridge, and 29 backend unit/web plus 6 integration cases (2026-12-12). See the [E2 handoff and verification](plans/fee-billing-e2.md).
 - [x] [E] Implement E1: `fee_rate` and `contribution_campaign` backend slices with list/create/get/close and the campaign lifecycle, 83 unit/web plus 88 integration tests, Flyway `V4` making the E1 actor columns nullable until A6, and the `fee-rate` and `contribution-campaign` frontend features with list/filter/create/close and draft/edit/activate/close/cancel flows (2026-12-12). See the [E1 handoff and verification](plans/fee-rates-campaigns.md).
 - [x] [E] Draft the E1 fee-rate and contribution-campaign API contract in `contracts/openapi.yaml`: eleven operations, month-boundary rate periods with overlap rejection, `DRAFT`/`ACTIVE`/`CLOSED`/`CANCELLED` campaigns, draft-only replacement, cancellation guarded by non-reversed receipts, and `contracts/tests/test_fee_rates_campaigns_contract.py` (2026-12-12). See the [handoff and open questions](plans/fee-rates-campaigns.md).
 - [x] [B] Align apartment ids with the shared `@UuidV7Generated` generator while implementing ownership and occupancy.

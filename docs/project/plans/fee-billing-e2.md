@@ -39,10 +39,33 @@ The project owner approved these design choices before drafting:
 5. A replacement recomputes its snapshot from current data: the current
    apartment area, the effective rate for the billing month, and the owner on
    the first calendar day. It does not accept manual snapshot corrections.
-6. Preview returns apartment lines and fee totals without pagination; the
+6. Preview returns apartment lines and fee totals without pagination and
+   without a due date, because the due date is chosen at confirmation. The
    building size bounds the response.
 7. Charge responses include `paidAmount`, `outstandingAmount`, and
    `paymentStatus` derived from non-reversed receipt allocations.
+
+## Implementation
+
+- Backend packages: `vn.bluemoon.fee.billing` with separate billing-cycle and
+  mandatory-charge controllers, services, repositories, and DTOs. Both slices
+  use `JdbcTemplate`, mirroring E1, so SQL range filters and row locks remain
+  explicit.
+- Confirmation locks the month through the unique `billing_month` insert,
+  creates the cycle and both charges in one transaction, and re-reads the
+  existing cycle when the insert loses a race.
+- Amounts are computed in Java with `BigDecimal` and `HALF_UP` for preview and
+  inserts so the preview and stored snapshot always agree.
+- Charge queries derive `paidAmount` from allocations whose receipt has no
+  reversal, then derive `outstandingAmount` and `paymentStatus`.
+- Flyway `V5__relax_billing_actor_constraints.sql` makes
+  `billing_cycle.confirmed_by` and `mandatory_charge.created_by` nullable and
+  allows a voided charge to keep `voided_by` null until A6. `DatabaseSchemaIT`
+  covers the new migration and constraint shape.
+- `SecurityConfig` temporarily permits `/api/v1/billing-cycles/**` and
+  `/api/v1/mandatory-charges/**` under the lane rule.
+- The contract correction removes `dueDate` from the preview response because
+  the due date is supplied only at confirmation.
 
 ## Operations
 
@@ -143,8 +166,8 @@ this temporary boundary or publish its own service.
    decision (PRD open question 3); neither contract nor implementation seeds a
    rate.
 2. E2 accepts any first-of-month `month`, including past and future months.
-   PRD does not restrict them; the reviewer should confirm before the
-   implementation tightens the rule.
+   PRD does not restrict them; the reviewer should confirm before a later
+   increment tightens the rule.
 3. The lane E bridge above needs lane B sign-off; if B publishes a reference
    service first, E2 consumes it instead.
 4. Replacement recomputes from current data. Manual snapshot correction would
@@ -161,5 +184,20 @@ python -m unittest discover -s contracts/tests -v
 40 contract tests pass, including the 8 E2 tests for operation ids, security and
 target security, filter sets, conflict/validation responses, idempotent
 confirmation, preview lines and warnings, confirm payloads, charge payment
-states, and flat pagination. Implementation and integration tests start after
-this contract is reviewed.
+states, and flat pagination.
+
+Backend on PostgreSQL 18 (isolated `bluemoon_test` database on the Compose
+instance):
+
+```powershell
+$env:SPRING_DATASOURCE_URL='jdbc:postgresql://127.0.0.1:5433/bluemoon_test'
+$env:JAVA_TOOL_OPTIONS='-Duser.timezone=UTC'
+.\scripts\backend.ps1 verify
+```
+
+112 unit/web tests pass, including 29 new E2 cases (10 billing-cycle service,
+7 mandatory-charge service, 7 billing-cycle web, 5 mandatory-charge web). The
+E2 integration cases (3 billing-cycle, 3 mandatory-charge, plus the updated
+`DatabaseSchemaIT`) cover HALF_UP rounding, idempotent confirmation, ownerless
+and missing-rate rejection, effective-allocation void blocking, one linked
+replacement, derived payment states, and the V1→V5 migration walk.

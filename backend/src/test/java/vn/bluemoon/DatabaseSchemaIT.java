@@ -85,6 +85,7 @@ class DatabaseSchemaIT {
       assertThat(versionOne.migrate().migrationsExecuted).isEqualTo(1);
       assertThat(isolatedFlyway(schema, "2", false).migrate().migrationsExecuted).isEqualTo(1);
       assertThat(isolatedFlyway(schema, "3", false).migrate().migrationsExecuted).isEqualTo(1);
+      assertThat(isolatedFlyway(schema, "4", false).migrate().migrationsExecuted).isEqualTo(1);
       Flyway latest = isolatedFlyway(schema, null, false);
       assertThat(latest.migrate().migrationsExecuted).isEqualTo(1);
       assertThat(latest.validateWithResult().validationSuccessful).isTrue();
@@ -106,6 +107,25 @@ class DatabaseSchemaIT {
         String.class);
 
     assertThat(nullableColumns).hasSize(4).allMatch(entry -> entry.endsWith("=YES"));
+  }
+
+  @Test
+  void relaxesBillingActorColumnsUntilAuthentication() {
+    var nullableColumns = jdbc.queryForList(
+        """
+        SELECT table_name || '.' || column_name || '=' || is_nullable
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND ((table_name = 'billing_cycle' AND column_name = 'confirmed_by')
+            OR (table_name = 'mandatory_charge' AND column_name = 'created_by'))
+        """,
+        String.class);
+
+    assertThat(nullableColumns).hasSize(2).allMatch(entry -> entry.endsWith("=YES"));
+    String voidState = jdbc.queryForObject(
+        "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_mandatory_charge_void_state'",
+        String.class);
+    assertThat(voidState).doesNotContain("voided_by IS NOT NULL");
   }
 
   @Test
