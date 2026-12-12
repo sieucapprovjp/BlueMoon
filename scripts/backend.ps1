@@ -18,7 +18,7 @@ try {
       }
       $key = $Matches[1]
       $value = $Matches[2]
-      if ($key -notmatch '^(SPRING_PROFILES_ACTIVE|SERVER_PORT|FRONTEND_ORIGIN|SPRING_DATASOURCE_URL|SPRING_DATASOURCE_USERNAME|SPRING_DATASOURCE_PASSWORD)$') { continue }
+      if ($key -notmatch '^(SPRING_PROFILES_ACTIVE|SERVER_PORT|FRONTEND_ORIGIN|SPRING_DATASOURCE_URL|SPRING_DATASOURCE_USERNAME|SPRING_DATASOURCE_PASSWORD|APP_INITIAL_ADMIN_ENABLED|APP_INITIAL_ADMIN_EMAIL|APP_INITIAL_ADMIN_FULL_NAME)$') { continue }
       # Process settings (for CI/IDE overrides) take precedence. Never evaluate file contents.
       if ($null -eq [Environment]::GetEnvironmentVariable($key, 'Process')) {
         if (-not $previousValues.ContainsKey($key)) { $previousValues[$key] = $null }
