@@ -68,6 +68,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '409':
+          description: '409 DATA_CONFLICT: an account already exists for the normalized email.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '422':
           description: Invalid request parameters
           content:
@@ -110,6 +116,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '409':
+          description: '409 DATA_CONFLICT: the account is not PENDING_ACTIVATION, so a replacement link cannot be issued.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/accounts/{id}/activate:
     post:
       operationId: activateAccount
@@ -145,8 +157,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '409':
+          description: '409 DATA_CONFLICT: the account is already activated or disabled.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '422':
-          description: '422 VALIDATION_FAILED: password-policy violation or account already in an activated state.'
+          description: '422 VALIDATION_FAILED: password-policy violation.'
           content:
             application/json:
               schema:
@@ -343,6 +361,18 @@ paths:
       responses:
         '204':
           description: Successfully logged out (no content).
+        '401':
+          description: Unauthorized - missing or invalid access token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden - the session is already revoked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/me:
     get:
       operationId: getCurrentAccount
