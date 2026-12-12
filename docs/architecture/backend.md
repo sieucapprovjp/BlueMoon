@@ -78,8 +78,8 @@ All code must compile for Java 17 and must not use newer Java language features.
 - Current guard: stateless Spring Security, with form login, HTTP Basic, sessions, and logout disabled. Only `GET /health` is public by default; all other requests are denied. No generated development user or password is created.
 - `local` enables public Swagger UI and generated OpenAPI documentation. Both are disabled by default outside that profile. Do not use the `local` profile in production.
 - CSRF is disabled for the planned bearer-token API; CORS accepts the exact `FRONTEND_ORIGIN` and does not allow credentialed cookies. Revisit this configuration if the later auth decision uses cookies.
-- Authentication target: JWT bearer tokens, pending the token policy below.
-- Token issuance, expiration, refresh, and revocation: to be defined before implementation
+- Authentication: JWT bearer tokens (JJWT, HS256) with the ADR-012 policy. `JwtAuthenticationFilter` maps the token role to `ROLE_<role>`; feature lanes require `ACCOUNT_ADMIN` or `STAFF`. Implemented operations: activate, login, refresh, logout and `me`; the remaining account operations stay with lane A.
+- Token issuance, expiration, refresh, and revocation: 30-minute access tokens, rotating hashed refresh sessions with 30-day sliding expiry and family revocation on reuse. The signing key is `APP_AUTH_JWT_SECRET`.
 - Rate limiting: to be defined
 - Input validation: required at system boundaries
 - Secret management: to be defined before deployment
