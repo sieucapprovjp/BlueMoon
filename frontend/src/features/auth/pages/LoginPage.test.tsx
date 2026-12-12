@@ -47,6 +47,18 @@ describe('LoginPage', () => {
     expect(await screen.findByText('Trang chủ')).toBeInTheDocument()
   })
 
+  it('lets the user fix a validation error and submit again', async () => {
+    const state = renderLogin()
+    await userEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }))
+    expect(await screen.findByText('Vui lòng nhập email.')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByLabelText('Email'), 'staff@example.com')
+    await userEvent.type(screen.getByLabelText('Mật khẩu'), 'Passw0rdOK')
+    await userEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }))
+
+    await waitFor(() => expect(state.signIn).toHaveBeenCalledTimes(1))
+  })
+
   it('shows a neutral message for bad credentials', async () => {
     renderLogin({
       signIn: vi.fn().mockRejectedValue({
