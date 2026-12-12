@@ -2297,6 +2297,480 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/fee-rates:
+    get:
+      operationId: listFeeRates
+      summary: List effective-dated fee rates
+      description: >
+        Draft E1 contract; not yet served by the backend. Returns configured
+        service and management rates. Per the team-plan lane rule, E1 endpoints
+        are public until A6 installs JWT guards; target roles are ACCOUNT_ADMIN
+        and STAFF (FR-AUTH-014). No rate is seeded, so an empty list means no
+        approved rate exists yet. Allowed sort fields are feeCode,
+        effectiveFrom, rateVndPerSquareMeter, and createdAt; the default is
+        effectiveFrom ascending, with id ascending as the tie-breaker.
+      tags:
+        - Fee Rates
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/FeeCodeFilter"
+        - $ref: "#/components/parameters/FeeEffectiveMonth"
+      responses:
+        "200":
+          description: Paginated list of fee rates.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeRateListResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "422":
+          description: "VALIDATION_FAILED: unsupported sort field, page size outside 1-100, or effectiveMonth is not the first day of a month."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createFeeRate
+      summary: Create an effective-dated fee rate
+      description: >
+        Creates one rate period for a fixed mandatory fee type. effectiveFrom
+        and effectiveTo are month boundaries: the period covers whole months
+        with a half-open range [effectiveFrom, effectiveTo). effectiveTo is
+        optional; when omitted the rate stays open-ended. Periods of the same
+        feeCode may not overlap (409). Rates are never hard-deleted; close an
+        open-ended rate instead of rewriting it. Existing charges snapshot their
+        rate and are not changed by later rate edits.
+      tags:
+        - Fee Rates
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeRateCreateRequest"
+      responses:
+        "201":
+          description: Fee rate created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeRateResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "409":
+          description: "FEE_RATE_OVERLAP: the period overlaps an existing period of the same feeCode."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "VALIDATION_FAILED: unsupported feeCode, rate outside the allowed range for its type, a month boundary that is not the first day of a month, or effectiveTo not after effectiveFrom."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/fee-rates/{id}:
+    get:
+      operationId: getFeeRate
+      summary: Get one fee rate
+      description: Returns one configured fee-rate period, including an open-ended period.
+      tags:
+        - Fee Rates
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FeeRateId"
+      responses:
+        "200":
+          description: Fee rate found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeRateResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: no fee rate exists for this id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/fee-rates/{id}/close:
+    post:
+      operationId: closeFeeRate
+      summary: Close an open-ended fee rate
+      description: >
+        Closes an open-ended rate at a month boundary without changing its
+        stored rate value. effectiveTo is exclusive; the rate covers months
+        before it. Closing an already closed rate returns 409. Existing charges
+        keep their snapshot and are unaffected.
+      tags:
+        - Fee Rates
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FeeRateId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeRateCloseRequest"
+      responses:
+        "200":
+          description: Fee rate closed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeRateResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: no fee rate exists for this id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "FEE_RATE_ALREADY_CLOSED: the rate already has an effectiveTo."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "VALIDATION_FAILED: effectiveTo is not the first day of a month or is not after effectiveFrom."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/contribution-campaigns:
+    get:
+      operationId: listContributionCampaigns
+      summary: List contribution campaigns
+      description: >
+        Draft E1 contract; not yet served by the backend. Returns voluntary
+        campaigns; campaigns never create household debt. Per the team-plan lane
+        rule, E1 endpoints are public until A6 installs JWT guards; target roles
+        are ACCOUNT_ADMIN and STAFF (FR-AUTH-014). dateFrom/dateTo select
+        campaigns overlapping the supplied interval: endDate is on or after
+        dateFrom and startDate is before dateTo. Allowed sort fields are name,
+        startDate, endDate, status, and createdAt; the default is startDate
+        descending, with id ascending as the tie-breaker.
+      tags:
+        - Contribution Campaigns
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/CampaignQuery"
+        - $ref: "#/components/parameters/CampaignStatusFilter"
+        - $ref: "#/components/parameters/CampaignDateFrom"
+        - $ref: "#/components/parameters/CampaignDateTo"
+      responses:
+        "200":
+          description: Paginated list of contribution campaigns.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContributionCampaignListResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "422":
+          description: "VALIDATION_FAILED: unsupported status or sort field, page size outside 1-100, or dateFrom not before dateTo."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createContributionCampaign
+      summary: Create a draft contribution campaign
+      description: >
+        Creates a campaign in DRAFT with an inclusive date range and optional
+        target and suggested amounts. Amounts are suggestions only and never
+        become debt. The campaign must be activated before contribution receipts
+        can be recorded. Cancellation is allowed only before any non-reversed
+        contribution receipt exists; otherwise close the campaign.
+      tags:
+        - Contribution Campaigns
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContributionCampaignCreateRequest"
+      responses:
+        "201":
+          description: Draft campaign created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContributionCampaignResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "422":
+          description: "VALIDATION_FAILED: blank name, missing dates, endDate before startDate, or a non-positive target or suggested amount."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/contribution-campaigns/{id}:
+    get:
+      operationId: getContributionCampaign
+      summary: Get one contribution campaign
+      description: Returns one campaign with its current lifecycle status.
+      tags:
+        - Contribution Campaigns
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CampaignId"
+      responses:
+        "200":
+          description: Campaign found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContributionCampaignResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: no contribution campaign exists for this id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      operationId: updateContributionCampaign
+      summary: Replace a draft contribution campaign
+      description: >
+        Replaces the mutable campaign fields as a full replacement rather than a
+        merge patch; omitted optional fields are cleared. Only DRAFT campaigns
+        may change (409 otherwise), because ACTIVE, CLOSED, and CANCELLED
+        campaigns anchor contribution receipts. Status is never changed by this
+        operation.
+      tags:
+        - Contribution Campaigns
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CampaignId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContributionCampaignCreateRequest"
+      responses:
+        "200":
+          description: Draft campaign replaced.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContributionCampaignResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: no contribution campaign exists for this id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "CAMPAIGN_STATE_CONFLICT: the campaign is not DRAFT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "VALIDATION_FAILED: blank name, missing dates, endDate before startDate, or a non-positive target or suggested amount."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/contribution-campaigns/{id}/activate:
+    post:
+      operationId: activateContributionCampaign
+      summary: Activate a draft contribution campaign
+      description: >
+        Moves a DRAFT campaign to ACTIVE. Activation does not require the start
+        date to have arrived; contribution receipts remain limited to payment
+        dates inside the campaign date range. Any other current status returns
+        409.
+      tags:
+        - Contribution Campaigns
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CampaignId"
+      responses:
+        "200":
+          description: Campaign activated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContributionCampaignResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: no contribution campaign exists for this id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "CAMPAIGN_STATE_CONFLICT: the campaign is not DRAFT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/contribution-campaigns/{id}/close:
+    post:
+      operationId: closeContributionCampaign
+      summary: Close an active contribution campaign
+      description: >
+        Moves an ACTIVE campaign to CLOSED. A campaign whose end date has passed
+        stays ACTIVE until closed, but no new contribution receipt may use a
+        payment date outside its date range. Any other current status returns
+        409.
+      tags:
+        - Contribution Campaigns
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CampaignId"
+      responses:
+        "200":
+          description: Campaign closed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContributionCampaignResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: no contribution campaign exists for this id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "CAMPAIGN_STATE_CONFLICT: the campaign is not ACTIVE."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/contribution-campaigns/{id}/cancel:
+    post:
+      operationId: cancelContributionCampaign
+      summary: Cancel a draft or active contribution campaign
+      description: >
+        Moves a DRAFT or ACTIVE campaign to CANCELLED when no non-reversed
+        contribution receipt exists. DRAFT campaigns have no receipts. An ACTIVE
+        campaign with any non-reversed receipt cannot be cancelled and returns
+        409 CAMPAIGN_HAS_CONTRIBUTIONS; close it instead. CLOSED and CANCELLED
+        campaigns also return 409. Cancellation retains the campaign and any
+        historical receipts; nothing is hard-deleted.
+      tags:
+        - Contribution Campaigns
+      security: []
+      x-target-security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CampaignId"
+      responses:
+        "200":
+          description: Campaign cancelled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContributionCampaignResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: no contribution campaign exists for this id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "CAMPAIGN_STATE_CONFLICT or CAMPAIGN_HAS_CONTRIBUTIONS: the status is CLOSED/CANCELLED, or a non-reversed receipt exists."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
 components:
   responses:
     ApartmentMalformedRequest:
@@ -2318,6 +2792,24 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
     HouseholdForbidden:
+      description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    FeeMalformedRequest:
+      description: "MALFORMED_REQUEST: malformed path identifier, JSON body, date syntax, or parameter type."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    FeeUnauthenticated:
+      description: Target after A6 - missing or invalid authentication.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    FeeForbidden:
       description: Target after A6 - authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
       content:
         application/json:
@@ -2473,6 +2965,56 @@ components:
       description: Account lifecycle status filter; omit to include all statuses.
       schema:
         $ref: '#/components/schemas/AccountStatus'
+    FeeRateId:
+      name: id
+      in: path
+      required: true
+      description: Fee-rate UUID.
+      schema:
+        $ref: "#/components/schemas/ResourceId"
+    FeeCodeFilter:
+      name: feeCode
+      in: query
+      description: Exact fixed mandatory fee type; omit to include both types.
+      schema:
+        $ref: "#/components/schemas/FeeCode"
+    FeeEffectiveMonth:
+      name: effectiveMonth
+      in: query
+      description: First day of a month; only rates whose effective period covers that entire month are returned.
+      schema:
+        $ref: "#/components/schemas/FeeMonth"
+    CampaignId:
+      name: id
+      in: path
+      required: true
+      description: Contribution-campaign UUID.
+      schema:
+        $ref: "#/components/schemas/ResourceId"
+    CampaignQuery:
+      name: q
+      in: query
+      description: Case-insensitive substring match on the campaign name.
+      schema:
+        type: string
+    CampaignStatusFilter:
+      name: status
+      in: query
+      description: Exact campaign lifecycle status; omit to include all statuses.
+      schema:
+        $ref: "#/components/schemas/ContributionCampaignStatus"
+    CampaignDateFrom:
+      name: dateFrom
+      in: query
+      description: Inclusive lower bound on campaign endDate for an overlap match.
+      schema:
+        $ref: "#/components/schemas/CampaignDate"
+    CampaignDateTo:
+      name: dateTo
+      in: query
+      description: Exclusive upper bound on campaign startDate for an overlap match.
+      schema:
+        $ref: "#/components/schemas/CampaignDate"
   securitySchemes:
     bearerAuth:
       type: http
@@ -3728,3 +4270,197 @@ components:
           $ref: '#/components/schemas/Timestamp'
         updatedAt:
           $ref: '#/components/schemas/Timestamp'
+    FeeCode:
+      type: string
+      enum:
+        - SERVICE_FEE
+        - MANAGEMENT_FEE
+      description: Fixed mandatory fee type. v1.0 has no other mandatory fee type.
+    FeeMonth:
+      type: string
+      format: date
+      pattern: '^\d{4}-(0[1-9]|1[0-2])-01$'
+      description: A billing month represented by its first day in Asia/Ho_Chi_Minh.
+      example: "2027-01-01"
+    FeeRateResponse:
+      type: object
+      required:
+        - id
+        - feeCode
+        - rateVndPerSquareMeter
+        - effectiveFrom
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: "#/components/schemas/ResourceId"
+        feeCode:
+          $ref: "#/components/schemas/FeeCode"
+        rateVndPerSquareMeter:
+          type: integer
+          format: int64
+          minimum: 2500
+          description: Whole VND per square metre per month.
+        effectiveFrom:
+          $ref: "#/components/schemas/FeeMonth"
+        effectiveTo:
+          allOf:
+            - $ref: "#/components/schemas/FeeMonth"
+          description: Exclusive first day of the month after the final covered month; omitted while open-ended.
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+        updatedAt:
+          $ref: "#/components/schemas/Timestamp"
+      description: One effective-dated mandatory fee rate.
+    FeeRateCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - feeCode
+        - rateVndPerSquareMeter
+        - effectiveFrom
+      properties:
+        feeCode:
+          $ref: "#/components/schemas/FeeCode"
+        rateVndPerSquareMeter:
+          type: integer
+          format: int64
+          minimum: 2500
+          description: Whole VND per square metre per month. SERVICE_FEE is capped at 16,500; MANAGEMENT_FEE must be at least 7,000.
+        effectiveFrom:
+          $ref: "#/components/schemas/FeeMonth"
+        effectiveTo:
+          $ref: "#/components/schemas/FeeMonth"
+      allOf:
+        - if:
+            properties:
+              feeCode:
+                const: SERVICE_FEE
+          then:
+            properties:
+              rateVndPerSquareMeter:
+                maximum: 16500
+        - if:
+            properties:
+              feeCode:
+                const: MANAGEMENT_FEE
+          then:
+            properties:
+              rateVndPerSquareMeter:
+                minimum: 7000
+      description: Creates one rate period; the server rejects overlaps and enforces period ordering.
+    FeeRateCloseRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - effectiveTo
+      properties:
+        effectiveTo:
+          $ref: "#/components/schemas/FeeMonth"
+      description: Closes an open-ended rate at an exclusive month boundary.
+    FeeRateListResponse:
+      allOf:
+        - $ref: "#/components/schemas/PageMetadata"
+        - type: object
+          required:
+            - items
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/FeeRateResponse"
+      description: Paginated list of fee rates.
+    CampaignDate:
+      type: string
+      format: date
+      description: Calendar date in Asia/Ho_Chi_Minh. Campaign ranges are inclusive on both ends.
+    ContributionCampaignStatus:
+      type: string
+      enum:
+        - DRAFT
+        - ACTIVE
+        - CLOSED
+        - CANCELLED
+      description: Campaign lifecycle status.
+    ContributionCampaignResponse:
+      type: object
+      required:
+        - id
+        - name
+        - startDate
+        - endDate
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: "#/components/schemas/ResourceId"
+        name:
+          type: string
+          minLength: 1
+          pattern: '\S'
+          description: Nonblank campaign name.
+        description:
+          type: string
+          description: Optional campaign description; omitted when absent.
+        startDate:
+          $ref: "#/components/schemas/CampaignDate"
+        endDate:
+          $ref: "#/components/schemas/CampaignDate"
+        targetAmount:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Optional campaign target in whole VND.
+        suggestedAmount:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Optional suggested household contribution in whole VND; never a debt.
+        status:
+          $ref: "#/components/schemas/ContributionCampaignStatus"
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+        updatedAt:
+          $ref: "#/components/schemas/Timestamp"
+      description: One voluntary contribution campaign.
+    ContributionCampaignCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - startDate
+        - endDate
+      properties:
+        name:
+          type: string
+          minLength: 1
+          pattern: '\S'
+          description: Nonblank campaign name.
+        description:
+          type: string
+        startDate:
+          $ref: "#/components/schemas/CampaignDate"
+        endDate:
+          $ref: "#/components/schemas/CampaignDate"
+        targetAmount:
+          type: integer
+          format: int64
+          minimum: 1
+        suggestedAmount:
+          type: integer
+          format: int64
+          minimum: 1
+      description: Full campaign payload for creation and draft replacement; status is never supplied by the client.
+    ContributionCampaignListResponse:
+      allOf:
+        - $ref: "#/components/schemas/PageMetadata"
+        - type: object
+          required:
+            - items
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/ContributionCampaignResponse"
+      description: Paginated list of contribution campaigns.
