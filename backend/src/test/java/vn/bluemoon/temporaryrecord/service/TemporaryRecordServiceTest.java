@@ -17,6 +17,8 @@ import vn.bluemoon.temporaryrecord.reference.ApartmentReferenceService;
 import vn.bluemoon.temporaryrecord.reference.HouseholdReferenceService;
 import vn.bluemoon.temporaryrecord.reference.PersonReferenceService;
 import vn.bluemoon.temporaryrecord.dto.TemporaryAbsenceRegistrationRequest;
+import vn.bluemoon.temporaryrecord.dto.TemporaryAbsenceUpdateRequest;
+import vn.bluemoon.temporaryrecord.dto.TemporaryRecordResponse;
 import vn.bluemoon.temporaryrecord.repository.TemporaryRecordRepository;
 
 class TemporaryRecordServiceTest {
@@ -62,5 +64,53 @@ class TemporaryRecordServiceTest {
     assertThatThrownBy(() -> service.registerAbsence(request)).isInstanceOf(TemporaryRecordException.class)
         .extracting("code").isEqualTo("VALIDATION_FAILED");
     verifyNoInteractions(repository, apartments);
+  }
+
+  private TemporaryRecordResponse stored(String status) {
+    return new TemporaryRecordResponse(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), null,
+        LocalDate.of(2026, 11, 20), LocalDate.of(2026, 11, 25), null, "Hà Nội", null, "Family visit", status,
+        null, Instant.EPOCH, Instant.EPOCH);
+  }
+
+  @Test
+  void updateWithoutAnyFieldIsRejectedBeforePersistenceAccess() {
+    assertThatThrownBy(() -> service.update(TemporaryRecordType.ABSENCE, UUID.randomUUID(),
+        new TemporaryAbsenceUpdateRequest())).isInstanceOf(TemporaryRecordException.class)
+        .extracting("code").isEqualTo("VALIDATION_FAILED");
+    verifyNoInteractions(repository);
+  }
+
+  @Test
+  void updateKeepsStoredValuesForOmittedFields() {
+    var record = stored("REGISTERED");
+    when(repository.lock(TemporaryRecordType.ABSENCE, record.id())).thenReturn(record);
+    var changes = new TemporaryAbsenceUpdateRequest();
+    changes.expectedEndDate = LocalDate.of(2026, 11, 30);
+    service.update(TemporaryRecordType.ABSENCE, record.id(), changes);
+    verify(repository).update(TemporaryRecordType.ABSENCE, record.id(), LocalDate.of(2026, 11, 20),
+        LocalDate.of(2026, 11, 30), "Hà Nội", "Family visit");
+  }
+
+  @Test
+  void updateChecksTheMergedDatesNotJustTheSuppliedOnes() {
+    var record = stored("REGISTERED");
+    when(repository.lock(TemporaryRecordType.ABSENCE, record.id())).thenReturn(record);
+    var changes = new TemporaryAbsenceUpdateRequest();
+    changes.startDate = LocalDate.of(2026, 11, 25); // equals the stored expectedEndDate
+    assertThatThrownBy(() -> service.update(TemporaryRecordType.ABSENCE, record.id(), changes))
+        .isInstanceOf(TemporaryRecordException.class).extracting("code").isEqualTo("VALIDATION_FAILED");
+    verify(repository, org.mockito.Mockito.never()).update(any(), any(), any(), any(), any(), any());
+  }
+
+  @Test
+  void onlyRegisteredRecordsCanBeEdited() {
+    for (String status : new String[] {"ENDED", "CANCELLED"}) {
+      var record = stored(status);
+      when(repository.lock(TemporaryRecordType.ABSENCE, record.id())).thenReturn(record);
+      var changes = new TemporaryAbsenceUpdateRequest();
+      changes.reason = "New reason";
+      assertThatThrownBy(() -> service.update(TemporaryRecordType.ABSENCE, record.id(), changes))
+          .isInstanceOf(TemporaryRecordException.class).extracting("code").isEqualTo("TEMPORARY_RECORD_STATE_CONFLICT");
+    }
   }
 }
