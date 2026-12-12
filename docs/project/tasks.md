@@ -38,6 +38,7 @@ The overall D backlog item remains open for cross-lane contract review, the lead
 
 ## Done
 
+- [x] [D] Add editing of `REGISTERED` temporary absences and residences (2026-12-13): `PATCH` operations and request schemas in the contract, merge-and-revalidate service, repository update recording `updated_by`, `Sửa` dialog on registered rows, and unit, web, PostgreSQL 18 integration and Vitest coverage. See the Edit section of the [D2 plan](plans/temporary-records-d2.md).
 - [x] [A] Implement the A6 subset (2026-12-12): login, refresh, logout, `me`, account activation, JWT guards for `ACCOUNT_ADMIN`/`STAFF`, D2 actor audit, `bearerAuth` in the contract, and the frontend login, activation and route guard. Done on behalf of lane A; see the [handoff](plans/household-c3-a6.md). Staff issuing, disable/restore, profile, password change/reset, SMTP, and E1/E2 actor columns remain open under lane A.
 - [x] [C] Implement C3 (nine household operations) and the C4 household screens, and replace the household UUID input in the temporary-record forms with a picker (2026-12-12). Done on behalf of lane C; PostgreSQL integration tests still need a CI run. See the [handoff](plans/household-c3-a6.md).
 - [x] [E] Implement E2: billing-cycle preview/confirm with idempotent confirmation, mandatory-charge list/get/void/replacement, derived payment state, Flyway `V5` for the remaining actor columns, lane E apartment reference bridge, and 29 backend unit/web plus 6 integration cases (2026-12-12). See the [E2 handoff and verification](plans/fee-billing-e2.md).
