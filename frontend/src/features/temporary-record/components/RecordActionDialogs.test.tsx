@@ -3,9 +3,14 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { cancelTemporaryRecord, endTemporaryRecord } from '../api/temporaryRecords'
+import {
+  cancelTemporaryRecord,
+  endTemporaryRecord,
+  updateTemporaryRecord,
+} from '../api/temporaryRecords'
 import type { TemporaryAbsence } from '../types/temporaryRecord'
 import { CancelRecordDialog } from './CancelRecordDialog'
+import { EditRecordDialog } from './EditRecordDialog'
 import { EndRecordDialog } from './EndRecordDialog'
 
 vi.mock('../api/temporaryRecords', () => ({
@@ -13,6 +18,7 @@ vi.mock('../api/temporaryRecords', () => ({
   registerTemporaryRecord: vi.fn(),
   endTemporaryRecord: vi.fn(),
   cancelTemporaryRecord: vi.fn(),
+  updateTemporaryRecord: vi.fn(),
 }))
 
 const record: TemporaryAbsence = {
@@ -47,6 +53,106 @@ function apiFailure(status: number, code: string) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+})
+
+describe('EditRecordDialog', () => {
+  const open = () =>
+    userEvent.click(screen.getByRole('button', { name: 'Sửa khai báo tạm vắng của Nguyen A' }))
+  const save = () => userEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
+
+  it('starts from the stored values and refuses an unchanged save', async () => {
+    renderWithClient(<EditRecordDialog kind="absence" record={record} personName="Nguyen A" />)
+
+    await open()
+    expect(await screen.findByLabelText('Nơi đến')).toHaveValue('Đà Nẵng')
+    expect(screen.getByLabelText('Ngày kết thúc dự kiến')).toHaveValue('2026-11-20')
+    await save()
+
+    expect(await screen.findByText('Chưa có thay đổi nào để lưu.')).toBeInTheDocument()
+    expect(updateTemporaryRecord).not.toHaveBeenCalled()
+  })
+
+  it('checks the date order locally and lets the user fix it and save again', async () => {
+    vi.mocked(updateTemporaryRecord).mockResolvedValueOnce({ ...record, reason: 'Đổi lịch' })
+    renderWithClient(<EditRecordDialog kind="absence" record={record} personName="Nguyen A" />)
+
+    await open()
+    const end = await screen.findByLabelText('Ngày kết thúc dự kiến')
+    await userEvent.clear(end)
+    await userEvent.type(end, '2026-11-10')
+    await save()
+    expect(
+      await screen.findByText('Ngày kết thúc dự kiến phải sau ngày bắt đầu.'),
+    ).toBeInTheDocument()
+    expect(updateTemporaryRecord).not.toHaveBeenCalled()
+
+    await userEvent.clear(end)
+    await userEvent.type(end, '2026-11-20')
+    const reason = screen.getByLabelText('Lý do')
+    await userEvent.clear(reason)
+    await userEvent.type(reason, 'Đổi lịch')
+    await save()
+
+    expect(updateTemporaryRecord).toHaveBeenCalledWith('absence', 'absence-1', {
+      reason: 'Đổi lịch',
+    })
+  })
+
+  it('sends only changed fields and refreshes the lists of that kind', async () => {
+    vi.mocked(updateTemporaryRecord).mockResolvedValueOnce({ ...record, destination: 'Huế' })
+    const { queryClient } = renderWithClient(
+      <EditRecordDialog kind="absence" record={record} personName="Nguyen A" />,
+    )
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+
+    await open()
+    const place = await screen.findByLabelText('Nơi đến')
+    await userEvent.clear(place)
+    await userEvent.type(place, 'Huế')
+    await save()
+
+    expect(updateTemporaryRecord).toHaveBeenCalledWith('absence', 'absence-1', {
+      destination: 'Huế',
+    })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['temporary-record', 'absence'] })
+  })
+
+  it('uses previousLocation for residences', async () => {
+    vi.mocked(updateTemporaryRecord).mockResolvedValueOnce(record)
+    renderWithClient(
+      <EditRecordDialog
+        kind="residence"
+        record={{ ...record, apartmentId: 'apt-1', previousLocation: 'Hà Nội' } as never}
+        personName="Nguyen A"
+      />,
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sửa khai báo tạm trú của Nguyen A' }))
+    const place = await screen.findByLabelText('Nơi ở trước đây')
+    await userEvent.clear(place)
+    await userEvent.type(place, 'Đà Lạt')
+    await save()
+
+    expect(updateTemporaryRecord).toHaveBeenCalledWith('residence', 'absence-1', {
+      previousLocation: 'Đà Lạt',
+    })
+  })
+
+  it('keeps the dialog open and explains an overlap or a state conflict', async () => {
+    vi.mocked(updateTemporaryRecord).mockRejectedValueOnce(
+      apiFailure(409, 'TEMPORARY_RECORD_OVERLAP'),
+    )
+    renderWithClient(<EditRecordDialog kind="absence" record={record} personName="Nguyen A" />)
+
+    await open()
+    const reason = await screen.findByLabelText('Lý do')
+    await userEvent.clear(reason)
+    await userEvent.type(reason, 'Đổi lịch')
+    await save()
+
+    expect(await screen.findByText(/chồng lấn thời gian/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Lý do')).toHaveValue('Đổi lịch')
+  })
 })
 
 describe('EndRecordDialog', () => {
