@@ -16,6 +16,27 @@ vi.mock('@/features/apartment/api/apartments', () => ({
   restoreApartment: vi.fn(),
 }))
 
+vi.mock('@/features/temporary-record/api/temporaryRecords', () => ({
+  listTemporaryRecords: vi.fn().mockResolvedValue({
+    items: [],
+    page: 0,
+    size: 20,
+    totalElements: 0,
+    totalPages: 0,
+  }),
+  registerTemporaryRecord: vi.fn(),
+  endTemporaryRecord: vi.fn(),
+  cancelTemporaryRecord: vi.fn(),
+}))
+
+vi.mock('@/features/person/api/people', () => ({
+  listPeople: vi.fn().mockResolvedValue({
+    items: [],
+    page: { page: 0, size: 20, totalElements: 0, totalPages: 0 },
+  }),
+  getPerson: vi.fn(),
+}))
+
 function renderRouted(initialEntry: string) {
   const router = createMemoryRouter(createRootRoutes(), { initialEntries: [initialEntry] })
   return render(
@@ -31,6 +52,15 @@ describe('rootRouter', () => {
   it('opens the apartment workspace from /', async () => {
     renderRouted('/')
     expect(await screen.findByRole('heading', { name: 'Căn hộ' })).toBeInTheDocument()
+  })
+
+  it('opens the temporary absence and residence workspaces', async () => {
+    const first = renderRouted('/temporary-absences')
+    expect(await screen.findByRole('heading', { name: 'Tạm vắng' })).toBeInTheDocument()
+    first.unmount()
+
+    renderRouted('/temporary-residences/new')
+    expect(await screen.findByRole('heading', { name: 'Đăng ký tạm trú' })).toBeInTheDocument()
   })
 
   it('routes unknown paths to the 404 page', () => {

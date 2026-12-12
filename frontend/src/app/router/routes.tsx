@@ -1,6 +1,7 @@
 import { Navigate, type RouteObject } from 'react-router'
 import { apartmentRoutes } from '@/features/apartment/routes'
 import { personRoutes } from '@/features/person/routes'
+import { temporaryRecordRoutes } from '@/features/temporary-record/routes'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { ShellLayout } from '@/layouts/ShellLayout'
 
@@ -14,6 +15,7 @@ export function createRootRoutes(): RouteObject[] {
         { path: '/', element: <Navigate to="/apartments" replace /> },
         ...apartmentRoutes,
         ...personRoutes,
+        ...temporaryRecordRoutes,
         { path: '*', element: <NotFoundPage /> },
       ],
     },
