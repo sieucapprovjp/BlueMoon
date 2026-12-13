@@ -109,8 +109,7 @@ class TemporaryRecordsContractTest(unittest.TestCase):
             self.assertNotIn("requestBody", operations[-1])
             for operation in operations:
                 with self.subTest(operation=operation["operationId"]):
-                    self.assertEqual([], operation["security"])
-                    self.assertEqual([{"bearerAuth": []}], operation["x-target-security"])
+                    self.assertEqual([{"bearerAuth": []}], operation["security"])
                     for status in ["400", "401", "403"]:
                         self.assertIn(status, operation["responses"])
 
