@@ -2,6 +2,7 @@ import { Alert, Button, EmptyState, Skeleton, buttonVariants } from '@heroui/rea
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { toApiError } from '@/lib/api/errors'
+import { ExportButton } from '@/lib/ui/ExportButton'
 import { TemporaryRecordFiltersForm } from '../components/TemporaryRecordFiltersForm'
 import { TemporaryRecordTable } from '../components/TemporaryRecordTable'
 import {
@@ -19,6 +20,10 @@ import {
 import type { TemporaryRecordKind } from '../types/temporaryRecord'
 
 const PAGE_SIZE = 20
+const KIND_PATH: Record<TemporaryRecordKind, string> = {
+  absence: '/api/v1/temporary-absences',
+  residence: '/api/v1/temporary-residences',
+}
 
 interface TemporaryRecordListPageProps {
   kind: TemporaryRecordKind
@@ -57,9 +62,23 @@ export function TemporaryRecordListPage({ kind }: TemporaryRecordListPageProps) 
           <h1 className="text-2xl font-semibold">{copy.title}</h1>
           <p className="text-default-500">{copy.description}</p>
         </div>
-        <Link to={copy.newPath} className={buttonVariants({ variant: 'primary' })}>
-          {`Đăng ký ${copy.title.toLowerCase()}`}
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <ExportButton
+            label="Xuất CSV"
+            path={`${KIND_PATH[kind]}/export`}
+            params={{
+              personId: applied.personId,
+              householdId: applied.householdId.trim(),
+              status: applied.status === 'ALL' ? undefined : applied.status,
+              dateFrom: applied.dateFrom,
+              dateTo: applied.dateTo,
+            }}
+            filename={`${copy.listPath.split('/').pop() ?? 'ban-ghi'}.csv`}
+          />
+          <Link to={copy.newPath} className={buttonVariants({ variant: 'primary' })}>
+            {`Đăng ký ${copy.title.toLowerCase()}`}
+          </Link>
+        </div>
       </header>
 
       <TemporaryRecordFiltersForm

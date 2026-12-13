@@ -91,6 +91,9 @@ export function ApartmentDetailPage() {
         <div className="flex flex-wrap gap-3">
           {openPeriod ? (
             <OwnerTransferDialog apartment={apartment} openPeriodStart={openPeriod.startDate} />
+          ) : historyQuery.data?.length === 0 ? (
+            // A never-owned apartment cannot be billed until it has a first owner.
+            <OwnerTransferDialog apartment={apartment} />
           ) : null}
           {apartment.currentHousehold ? (
             <OccupancyDialog apartment={apartment} action="end" />

@@ -44,7 +44,7 @@ Tests should protect important product behavior, contracts, data integrity, and 
 
 ## Continuous Integration
 
-GitHub Actions validates repository structure and the OpenAPI file, and runs backend `verify` on Java 17 with a PostgreSQL 18 service. The frontend checks below will be added when that application is initialized:
+GitHub Actions validates repository structure, the OpenAPI file and the contract tests, runs backend `verify` on Java 17 with a PostgreSQL 18 service, and runs the frontend checks below on Node 24:
 
 - Backend Maven test and package
 - Frontend ESLint and Prettier checks

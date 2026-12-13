@@ -13,6 +13,7 @@ import {
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { toApiError } from '@/lib/api/errors'
+import { ExportButton } from '@/lib/ui/ExportButton'
 import { HouseholdTable } from '../components/HouseholdTable'
 import { useHouseholdList } from '../queries/householdQueries'
 import type { HouseholdListQuery, HouseholdStatusFilter } from '../types/household'
@@ -49,9 +50,16 @@ export function HouseholdListPage() {
             Quản lý hộ, thành viên và chủ hộ theo lịch sử hiệu lực.
           </p>
         </div>
-        <Link to="/households/new" className={buttonVariants({ variant: 'primary' })}>
-          Tạo hộ gia đình
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <ExportButton
+            label="Xuất danh sách cư dân (CSV)"
+            path="/api/v1/households/export"
+            filename="cu-dan.csv"
+          />
+          <Link to="/households/new" className={buttonVariants({ variant: 'primary' })}>
+            Tạo hộ gia đình
+          </Link>
+        </div>
       </header>
 
       <div className="grid gap-4 rounded-xl border border-default p-4 sm:grid-cols-2">

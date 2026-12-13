@@ -6,6 +6,7 @@ import type {
   ApartmentRequest,
   ApartmentOwnership,
   ApartmentOccupancy,
+  InitialOwnerRequest,
   OwnerTransferRequest,
   OccupancyRequest,
 } from '../types/apartment'
@@ -77,6 +78,17 @@ export async function transferOwner(
 ): Promise<ApartmentOwnership> {
   const response = await apiClient.post<ApartmentOwnership>(
     `${BASE_PATH}/${id}/owner-transfer`,
+    body,
+  )
+  return response.data
+}
+
+export async function assignInitialOwner(
+  id: string,
+  body: InitialOwnerRequest,
+): Promise<ApartmentOwnership> {
+  const response = await apiClient.post<ApartmentOwnership>(
+    `${BASE_PATH}/${id}/initial-owner`,
     body,
   )
   return response.data

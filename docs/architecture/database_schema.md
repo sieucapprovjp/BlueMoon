@@ -472,7 +472,7 @@ Constraints: temporal FK to receiving `(household_id, apartment_id, PERIOD effec
 | `rate_vnd_per_square_meter` | `bigint` | No | Whole VND/m²/month; service 2,500–16,500, management at least 7,000 |
 | `valid_months` | `daterange` | No | Nonempty effective month range; finite lower/upper bounds are first days of months |
 | `created_at`, `updated_at` | `timestamptz` | No | Audit instants |
-| `created_by`, `updated_by` | `uuid` | Yes | FKs to authorized `account`; nullable until A6 records the actor (V4) |
+| `created_by`, `updated_by` | `uuid` | Yes | FKs to authorized `account`; written from the signed-in account; nullable for rows created before A6 (V4) |
 
 Temporal constraint: `UNIQUE (fee_code, valid_months WITHOUT OVERLAPS)`. Rates are not deleted or silently rewritten after a referenced charge exists. No rows are seeded by the first migration.
 
@@ -484,7 +484,7 @@ Temporal constraint: `UNIQUE (fee_code, valid_months WITHOUT OVERLAPS)`. Rates a
 | `billing_month` | `date` | No | Unique first day of the billed month |
 | `due_date` | `date` | No | On/after billing month; supplied during confirmation |
 | `confirmed_at` | `timestamptz` | No | Atomic confirmation instant |
-| `confirmed_by` | `uuid` | Yes | FK to confirming `account`; nullable until A6 records the actor (V5) |
+| `confirmed_by` | `uuid` | Yes | FK to confirming `account`; written from the signed-in account; nullable for rows created before A6 (V5) |
 
 Indexes: unique `billing_month`, btree `due_date`. Preview is computed and not persisted; only a successfully confirmed cycle is stored.
 
@@ -504,10 +504,10 @@ Indexes: unique `billing_month`, btree `due_date`. Preview is computed and not p
 | `lifecycle_status` | `varchar(16)` | No | `ACTIVE` or `VOID` |
 | `replaces_charge_id` | `uuid` | Yes | Unique self-FK to one voided charge |
 | `voided_at` | `timestamptz` | Yes | Required when void |
-| `voided_by` | `uuid` | Yes | FK to actor; nullable until A6 records the voiding actor (V5) |
+| `voided_by` | `uuid` | Yes | FK to actor; written from the signed-in account; nullable for rows voided before A6 (V5) |
 | `void_reason` | `text` | Yes | Nonblank and required when void |
 | `created_at` | `timestamptz` | No | Creation instant |
-| `created_by` | `uuid` | Yes | FK to confirming/correcting account; nullable until A6 records the actor (V5) |
+| `created_by` | `uuid` | Yes | FK to confirming/correcting account; written from the signed-in account; nullable for rows created before A6 (V5) |
 
 Constraints/indexes: partial unique active charge on `(billing_cycle_id, apartment_id, fee_code)`; lifecycle/void-field consistency; one replacement per old charge; indexes on owner, apartment, fee code, lifecycle, and cycle. Fee/rate/snapshot equivalence and the owner-at-month-start rule are checked in the generation transaction. A charge cannot be voided while any non-reversed allocation remains.
 
@@ -566,7 +566,7 @@ This table is append-only. A reversed receipt contributes zero to net collection
 | `suggested_amount` | `bigint` | Yes | Optional positive household suggestion; never a debt |
 | `status` | `varchar(16)` | No | `DRAFT`, `ACTIVE`, `CLOSED`, or `CANCELLED` |
 | `created_at`, `updated_at` | `timestamptz` | No | Audit instants |
-| `created_by`, `updated_by` | `uuid` | Yes | FKs to `account`; nullable until A6 records the actor (V4) |
+| `created_by`, `updated_by` | `uuid` | Yes | FKs to `account`; written from the signed-in account; nullable for rows created before A6 (V4) |
 
 Checks/indexes: date and positive-amount checks; indexes on status and date range. Receipts may be recorded only while active and within the campaign dates. Cancellation is allowed only before any non-reversed receipt; otherwise the campaign is closed.
 

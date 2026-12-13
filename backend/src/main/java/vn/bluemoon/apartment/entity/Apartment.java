@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 import vn.bluemoon.common.id.UuidV7Generated;
+import vn.bluemoon.common.security.CurrentActor;
 
 @Entity
 @Table(name = "apartment")
@@ -59,11 +60,16 @@ public class Apartment {
     Instant now = Instant.now();
     this.createdAt = now;
     this.updatedAt = now;
+    UUID actor = CurrentActor.accountIdOrNull();
+    if (this.createdBy == null) this.createdBy = actor;
+    if (this.updatedBy == null) this.updatedBy = actor;
   }
 
   @PreUpdate
   void onUpdate() {
     this.updatedAt = Instant.now();
+    UUID actor = CurrentActor.accountIdOrNull();
+    if (actor != null) this.updatedBy = actor;
   }
 
   public static String normalizeCode(String raw) {

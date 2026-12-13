@@ -42,3 +42,9 @@ app:
     enabled: ${APP_INITIAL_ADMIN_ENABLED:false}
     email: ${APP_INITIAL_ADMIN_EMAIL:}
     full-name: ${APP_INITIAL_ADMIN_FULL_NAME:System Administrator}
+  fee:
+    default-rates:
+      enabled: ${APP_FEE_DEFAULT_RATES_ENABLED:false}
+      service-rate: ${APP_FEE_SERVICE_RATE:5000}
+      management-rate: ${APP_FEE_MANAGEMENT_RATE:7000}
+      effective-from: ${APP_FEE_RATES_EFFECTIVE_FROM:2027-01-01}

@@ -50,7 +50,7 @@ The frontend and backend are independently built applications. They communicate 
 
 ## Data Flow
 
-The following describes the target feature request flow. The current backend foundation has a health endpoint and denies unimplemented APIs; JWT authentication and frontend integration remain future milestones.
+The following describes the target feature request flow. The backend implements every feature operation in `contracts/openapi.yaml` behind JWT authentication; any route not listed there stays denied by default, and the frontend consumes the same contract.
 
 1. React Router selects the client view.
 2. TanStack Query coordinates server state and calls the API through Axios.

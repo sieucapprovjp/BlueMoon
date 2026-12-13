@@ -15,6 +15,7 @@ vi.mock('../api/apartments', () => ({
   restoreApartment: vi.fn(),
   listOwnershipHistory: vi.fn(),
   transferOwner: vi.fn(),
+  assignInitialOwner: vi.fn(),
   startOccupancy: vi.fn(),
   endOccupancy: vi.fn(),
   findOwnerCandidates: vi.fn(),
@@ -92,6 +93,28 @@ describe('ApartmentDetailPage relationships', () => {
       }),
     )
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['apartment'] })
+  })
+
+  it('offers the first owner only while the apartment has no ownership history', async () => {
+    vi.mocked(api.listOwnershipHistory).mockResolvedValue([])
+    vi.mocked(api.assignInitialOwner).mockResolvedValue({ ...ownership, ownerId: newOwnerId })
+    renderDetail({ ...apartment, currentOwner: undefined })
+    expect(
+      await screen.findByRole('button', { name: 'Gán chủ sở hữu đầu tiên' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Chuyển nhượng' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Gán chủ sở hữu đầu tiên' }))
+    await userEvent.click(await screen.findByRole('button', { name: /Chủ sở hữu/ }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Nguyễn Văn Mới' }))
+    changeDate('Ngày bắt đầu sở hữu', '2026-12-01')
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận chủ sở hữu' }))
+    await waitFor(() =>
+      expect(api.assignInitialOwner).toHaveBeenCalledWith('apt-1', {
+        ownerId: newOwnerId,
+        startDate: '2026-12-01',
+      }),
+    )
   })
 
   it('assigns a household with the chosen type and date', async () => {

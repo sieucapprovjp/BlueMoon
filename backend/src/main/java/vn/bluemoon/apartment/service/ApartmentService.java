@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.bluemoon.apartment.dto.ApartmentFilter;
+import vn.bluemoon.apartment.dto.ApartmentInitialOwnerRequest;
 import vn.bluemoon.apartment.dto.ApartmentListResponse;
 import vn.bluemoon.apartment.dto.ApartmentOccupancyEndRequest;
 import vn.bluemoon.apartment.dto.ApartmentOccupancyRequest;
@@ -154,6 +155,22 @@ public class ApartmentService {
       throw new ApartmentValidationException("The effective date must be after the open ownership start.");
     }
     return relationships.transfer(old, request.newOwnerId(), request.effectiveDate(), request.changeNote());
+  }
+
+  /** The only way to give a new apartment its first owner; later changes use {@link #transferOwner}. */
+  @Transactional
+  public ApartmentOwnershipResponse assignInitialOwner(UUID id, ApartmentInitialOwnerRequest request) {
+    people.lockEligibleApartmentOwner(request.ownerId());
+    Apartment apartment = lockApartment(id);
+    requireActive(apartment);
+    if (relationships.hasAnyOwnership(id)) {
+      throw new ApartmentConflictException("Apartment already has an ownership history; use an owner transfer.");
+    }
+    if (request.startDate().isAfter(businessDate())) {
+      throw new ApartmentValidationException("The ownership start date cannot be in the future.");
+    }
+    // The temporal keys reject an owner who already owns another apartment over the same period.
+    return relationships.startFirstOwnership(id, request.ownerId(), request.startDate(), request.changeNote());
   }
 
   @Transactional

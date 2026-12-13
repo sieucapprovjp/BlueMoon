@@ -21,9 +21,12 @@ export function ApartmentFormPage() {
 
   function handleSubmit(request: ApartmentRequest) {
     mutation.mutate(request, {
-      onSuccess: () => {
-        Toast.toast.success(isEdit ? 'Đã cập nhật căn hộ.' : 'Đã thêm căn hộ mới.')
-        void navigate('/apartments')
+      onSuccess: (apartment) => {
+        Toast.toast.success(
+          isEdit ? 'Đã cập nhật căn hộ.' : 'Đã thêm căn hộ mới. Hãy gán chủ sở hữu đầu tiên.',
+        )
+        // A new apartment cannot be billed until it has an owner, which is assigned on its detail page.
+        void navigate(isEdit ? '/apartments' : `/apartments/${apartment.id}`)
       },
     })
   }

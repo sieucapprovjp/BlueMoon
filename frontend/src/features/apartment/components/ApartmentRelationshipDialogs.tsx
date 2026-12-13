@@ -14,16 +14,23 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toApiError } from '@/lib/api/errors'
 import { findOwnerCandidates } from '../api/apartments'
-import { useEndOccupancy, useStartOccupancy, useTransferOwner } from '../queries/apartmentQueries'
+import {
+  useAssignInitialOwner,
+  useEndOccupancy,
+  useStartOccupancy,
+  useTransferOwner,
+} from '../queries/apartmentQueries'
 import { isBusinessDate, isUuid } from '../relationships'
 import type { Apartment, OccupancyType } from '../types/apartment'
 
 interface OwnerTransferDialogProps {
   apartment: Apartment
-  openPeriodStart: string
+  /** Start of the open ownership period. Omit it to enter the apartment's first owner instead. */
+  openPeriodStart?: string
 }
 
 export function OwnerTransferDialog({ apartment, openPeriodStart }: OwnerTransferDialogProps) {
+  const initial = openPeriodStart === undefined
   const [isOpen, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [newOwnerId, setOwnerId] = useState('')
@@ -31,7 +38,9 @@ export function OwnerTransferDialog({ apartment, openPeriodStart }: OwnerTransfe
   const [changeNote, setNote] = useState('')
   const [validationError, setValidationError] = useState<string | null>(null)
   const pending = useRef(false)
-  const transfer = useTransferOwner(apartment.id)
+  const transferOwner = useTransferOwner(apartment.id)
+  const firstOwner = useAssignInitialOwner(apartment.id)
+  const transfer = initial ? firstOwner : transferOwner
   const owners = useQuery({
     queryKey: ['apartment', 'owner-candidates', search],
     queryFn: () => findOwnerCandidates(search),
@@ -43,28 +52,27 @@ export function OwnerTransferDialog({ apartment, openPeriodStart }: OwnerTransfe
     event.preventDefault()
     if (pending.current) return
     if (!isUuid(newOwnerId) || !isBusinessDate(effectiveDate)) {
-      setValidationError('Vui lòng chọn chủ sở hữu mới và nhập ngày hiệu lực hợp lệ.')
+      setValidationError('Vui lòng chọn chủ sở hữu và nhập ngày hợp lệ.')
       return
     }
-    if (effectiveDate <= openPeriodStart) {
+    if (!initial && effectiveDate <= openPeriodStart) {
       setValidationError('Ngày hiệu lực phải sau ngày bắt đầu kỳ sở hữu đang mở.')
       return
     }
     setValidationError(null)
     pending.current = true
-    transfer.mutate(
-      {
-        newOwnerId,
-        effectiveDate,
-        ...(changeNote.trim() ? { changeNote: changeNote.trim() } : {}),
+    const note = changeNote.trim() ? { changeNote: changeNote.trim() } : {}
+    const options = {
+      onSuccess: () => setOpen(false),
+      onSettled: () => {
+        pending.current = false
       },
-      {
-        onSuccess: () => setOpen(false),
-        onSettled: () => {
-          pending.current = false
-        },
-      },
-    )
+    }
+    if (initial) {
+      firstOwner.mutate({ ownerId: newOwnerId, startDate: effectiveDate, ...note }, options)
+    } else {
+      transferOwner.mutate({ newOwnerId, effectiveDate, ...note }, options)
+    }
   }
 
   function onOpenChange(open: boolean) {
@@ -82,12 +90,14 @@ export function OwnerTransferDialog({ apartment, openPeriodStart }: OwnerTransfe
 
   return (
     <Modal isOpen={isOpen} onOpenChange={onOpenChange}>
-      <Button variant="primary">Chuyển nhượng</Button>
+      <Button variant="primary">{initial ? 'Gán chủ sở hữu đầu tiên' : 'Chuyển nhượng'}</Button>
       <Modal.Backdrop isDismissable={!transfer.isPending}>
         <Modal.Container>
           <Modal.Dialog>
             <Modal.Header>
-              <Modal.Heading>Chuyển nhượng căn hộ {apartment.code}</Modal.Heading>
+              <Modal.Heading>
+                {initial ? 'Gán chủ sở hữu đầu tiên' : 'Chuyển nhượng'} căn hộ {apartment.code}
+              </Modal.Heading>
             </Modal.Header>
             <Form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <Modal.Body className="flex flex-col gap-4">
@@ -98,14 +108,14 @@ export function OwnerTransferDialog({ apartment, openPeriodStart }: OwnerTransfe
                     setOwnerId('')
                   }}
                 >
-                  <Label>Tìm chủ sở hữu mới</Label>
+                  <Label>{initial ? 'Tìm chủ sở hữu' : 'Tìm chủ sở hữu mới'}</Label>
                   <Input placeholder="Nhập họ tên" />
                 </TextField>
                 <Select
                   selectedKey={newOwnerId || null}
                   onSelectionChange={(key) => setOwnerId(String(key ?? ''))}
                 >
-                  <Label>Chủ sở hữu mới</Label>
+                  <Label>{initial ? 'Chủ sở hữu' : 'Chủ sở hữu mới'}</Label>
                   <Select.Trigger>
                     <Select.Value />
                     <Select.Indicator />
@@ -141,14 +151,18 @@ export function OwnerTransferDialog({ apartment, openPeriodStart }: OwnerTransfe
                 <TextField
                   value={effectiveDate}
                   onChange={setDate}
-                  isInvalid={Boolean(apiError?.fieldErrors.effectiveDate)}
+                  isInvalid={Boolean(
+                    apiError?.fieldErrors.effectiveDate ?? apiError?.fieldErrors.startDate,
+                  )}
                 >
-                  <Label>Ngày hiệu lực</Label>
+                  <Label>{initial ? 'Ngày bắt đầu sở hữu' : 'Ngày hiệu lực'}</Label>
                   <Input type="date" />
-                  <FieldError>{apiError?.fieldErrors.effectiveDate}</FieldError>
+                  <FieldError>
+                    {apiError?.fieldErrors.effectiveDate ?? apiError?.fieldErrors.startDate}
+                  </FieldError>
                 </TextField>
                 <TextField value={changeNote} onChange={setNote}>
-                  <Label>Ghi chú chuyển nhượng</Label>
+                  <Label>{initial ? 'Ghi chú' : 'Ghi chú chuyển nhượng'}</Label>
                   <Input />
                 </TextField>
                 {validationError || apiError ? (
@@ -172,7 +186,11 @@ export function OwnerTransferDialog({ apartment, openPeriodStart }: OwnerTransfe
                   variant="primary"
                   isDisabled={transfer.isPending || owners.isPending || Boolean(owners.error)}
                 >
-                  {transfer.isPending ? 'Đang lưu…' : 'Xác nhận chuyển nhượng'}
+                  {transfer.isPending
+                    ? 'Đang lưu…'
+                    : initial
+                      ? 'Xác nhận chủ sở hữu'
+                      : 'Xác nhận chuyển nhượng'}
                 </Button>
               </Modal.Footer>
             </Form>
