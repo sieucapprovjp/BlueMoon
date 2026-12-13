@@ -2,7 +2,7 @@
 
 ## Current State
 
-The backend and PostgreSQL Compose configuration are initialized. The frontend application shell is initialized; its commands below are executable. Product feature work has not started.
+The backend and PostgreSQL Compose configuration are initialized. The frontend is initialized and its commands below are executable. Authentication (login, activation, route guards) and the apartment, person, household, temporary-record, fee and billing slices are implemented; sign-in needs an activated account, so enable the initial-administrator bootstrap below and see the email-delivery note.
 
 ## Repository Setup
 
@@ -53,7 +53,7 @@ The root `.env.example` defines the local environment. Copy it to an untracked r
 - Frontend initialization must configure Vite's `envDir` to the repository root and read `FRONTEND_PORT` in its server configuration. Retain the default `VITE_` client exposure prefix; backend/database secrets must not be exposed to browser code.
 - Use a strict frontend port so a port collision fails clearly instead of silently changing the CORS origin. If changing a port, update the corresponding origin or JDBC URL as well.
 - The shared Axios base URL is an origin. Application calls use `/api/v1/...`; the health call uses `/health`.
-- Production configuration comes from Render environment settings; local `.env` files are not deployed. JWT variables will be added after the authentication policy is agreed.
+- Production configuration comes from Render environment settings; local `.env` files are not deployed. Set `APP_AUTH_JWT_SECRET` (at least 32 random characters) in Render; without it every restart invalidates all access tokens.
 
 Compose and backend launchers exist. The frontend Vite configuration reads `FRONTEND_PORT` and `VITE_API_ORIGIN` from the root `.env` through Vite's `envDir` and enforces the strict port.
 
@@ -128,6 +128,7 @@ Backend build: `bash mvnw --batch-mode verify` in `backend/` (requires a configu
 ## Troubleshooting
 
 - Docker engine connection errors: start Docker Desktop/the daemon and verify `docker version` reports a server before running Compose.
+- No Docker available: any PostgreSQL 18 server works for `bash scripts/backend.sh verify`. Point `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` at a throwaway database; the integration tests create and use their own data, so never aim them at a database you care about.
 - Missing environment variable: use a root launcher, or set the corresponding IDE/process environment variable. Copying `.env` alone does not configure direct Maven runs.
 - Database authentication failure after editing `.env`: existing volume credentials are unchanged; restore the matching local values or intentionally change the database user's password.
 - A port conflict: update the service port and its corresponding origin/JDBC URL together, as listed above.

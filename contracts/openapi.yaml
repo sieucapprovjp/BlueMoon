@@ -1732,8 +1732,10 @@ paths:
         atomically ends that prior membership at startDate and inserts the new open
         membership in one locked transaction, provided the person is not currently head of
         the prior household and no temporary_absence extends beyond startDate. Remaining
-        overlaps (including already belonging to this household, startDate on or before
-        the prior startDate, or historical closed overlaps) return 409.
+        overlaps (including already belonging to this household or historical closed
+        overlaps) return 409. A startDate on or before the prior open membership's
+        startDate is a date-ordering error and returns 422 VALIDATION_FAILED, like the
+        other date-ordering checks in this resource.
       tags:
         - Households
       security:
