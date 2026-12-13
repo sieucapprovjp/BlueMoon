@@ -94,6 +94,26 @@ class AuthContractTest(unittest.TestCase):
                 else:
                     self.assertEqual([{"bearerAuth": []}], operation["security"])
 
+    def test_a6_requires_bearer_auth_for_every_non_public_operation(self):
+        public_operations = {
+            ("/health", "get"),
+            ("/api/v1/auth", "post"),
+            ("/api/v1/auth/refresh", "post"),
+            ("/api/v1/auth/request-reset", "post"),
+            ("/api/v1/auth/reset", "post"),
+            ("/api/v1/accounts/{id}/activate", "post"),
+        }
+        for path, path_item in self.spec["paths"].items():
+            for method, operation in path_item.items():
+                if method not in {"get", "post", "put", "patch", "delete"}:
+                    continue
+                with self.subTest(path=path, method=method):
+                    if (path, method) in public_operations:
+                        self.assertEqual([], operation.get("security"))
+                    else:
+                        self.assertEqual([{"bearerAuth": []}], operation.get("security"))
+                    self.assertNotIn("x-target-security", operation)
+
     def test_error_responses_for_state_changes(self):
         for path, method, operation_id in [
             ("/api/v1/accounts", "post", "issueStaffAccount"),
@@ -134,6 +154,19 @@ class AuthContractTest(unittest.TestCase):
             operation = self.operation(path, method)
             with self.subTest(operation=operation["operationId"], status=403):
                 self.assertIn("403", operation["responses"])
+
+    def test_activation_delivery_outcome_is_reported(self):
+        for path, method, status in [
+            ("/api/v1/accounts", "post", "201"),
+            ("/api/v1/accounts/{id}/send-replacement-activation-link", "post", "200"),
+        ]:
+            with self.subTest(path=path):
+                response = self.operation(path, method)["responses"][status]
+                self.assertIn("X-Activation-Email-Sent", response["headers"])
+                self.assertEqual(
+                    ["true", "false"],
+                    response["headers"]["X-Activation-Email-Sent"]["schema"]["enum"],
+                )
 
     def test_login_and_refresh_return_a_rotating_token_pair(self):
         for schema in ["LoginResponse", "RefreshResponse"]:

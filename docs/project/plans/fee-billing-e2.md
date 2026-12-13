@@ -104,10 +104,9 @@ The project owner approved these design choices before drafting:
 
 ## Access And Pagination
 
-- Every operation declares `security: []` for the current `permitAll`
-  development behavior and records the future requirement in
-  `x-target-security` (`ACCOUNT_ADMIN` or `STAFF`, FR-AUTH-014). A6 replaces the
-  runtime rule.
+- Every operation declares `bearerAuth` and requires `ACCOUNT_ADMIN` or `STAFF`
+  (FR-AUTH-014); A6 replaced the earlier `permitAll` development rule. The E1/E2
+  actor columns are not yet written.
 - Paginated responses use the documented flat shape
   `{ items, page, size, totalElements, totalPages }`.
 - `400` covers malformed requests, `401`/`403` are target-after-A6 behavior,

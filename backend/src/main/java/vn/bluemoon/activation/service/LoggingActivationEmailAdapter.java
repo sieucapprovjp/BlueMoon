@@ -6,10 +6,16 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+/**
+ * Fallback used when {@code app.mail.enabled=false} (CI/tests/local without SMTP).
+ * Reports "not sent" (false) without ever logging the raw token or activation URL (ADR-006/012).
+ */
 @Component
-public class LoggingActivationEmailAdapter implements ActivationEmailAdapter {
+@ConditionalOnProperty(prefix = "app.mail", name = "enabled", havingValue = "false", matchIfMissing = true)
+public class LoggingActivationEmailAdapter implements ActivationEmailAdapter, PasswordResetEmailAdapter {
 
   private static final Logger log = LoggerFactory.getLogger(LoggingActivationEmailAdapter.class);
 
@@ -22,8 +28,14 @@ public class LoggingActivationEmailAdapter implements ActivationEmailAdapter {
 
   @Override
   public boolean sendActivationEmail(UUID accountId, String email, String activationToken) {
-    // Email delivery is not wired yet (FR-AUTH-007). Never log the raw token or activation URL (ADR-006).
     log.warn("Activation email not sent to email={} for accountId={}: email delivery is not configured",
+        email, accountId);
+    return false;
+  }
+
+  @Override
+  public boolean sendPasswordResetEmail(UUID accountId, String email, String resetToken) {
+    log.warn("Password reset email not sent to email={} for accountId={}: email delivery is not configured",
         email, accountId);
     return false;
   }

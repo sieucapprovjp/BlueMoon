@@ -44,6 +44,17 @@ The root `.env.example` defines the local environment. Copy it to an untracked r
 | `APP_INITIAL_ADMIN_ENABLED` | `false`; set `true` only for the first deployment | Backend initial-administrator bootstrap (ADR-006) |
 | `APP_INITIAL_ADMIN_EMAIL` | Empty by default; required when bootstrap is enabled; normalized to lowercase | Backend initial-administrator bootstrap |
 | `APP_INITIAL_ADMIN_FULL_NAME` | `System Administrator` | Backend initial-administrator bootstrap |
+| `APP_JWT_SECRET` | Local placeholder in `.env.example`; replace with a random secret of at least 32 bytes | Backend JWT signing; never expose as `VITE_` or commit a real value |
+| `APP_JWT_ISSUER` | `bluemoon` | Backend JWT issuer validation |
+| `APP_JWT_ACCESS_MINUTES` | `30` per ADR-012 | Backend access-token lifetime |
+| `APP_JWT_REFRESH_DAYS` | `30` per ADR-012 | Backend sliding refresh-session lifetime |
+| `APP_RESET_RATE_LIMIT` | `5` requests per email per minute | Backend password-reset throttling |
+| `APP_MAIL_ENABLED` | `false` locally; set `true` to test sending | Backend email adapter selection |
+| `APP_MAIL_FROM` | `BlueMoon <no-reply@bluemoon.local>` for local testing | Backend email sender |
+| `MAIL_HOST` | `localhost` locally with Mailpit; deployed Gmail uses `smtp.gmail.com` | Spring Mail |
+| `MAIL_PORT` | `1025` for local Mailpit; deployed Gmail uses `587` | Spring Mail |
+| `MAIL_SMTP_AUTH`, `MAIL_SMTP_STARTTLS` | `false` locally; set both `true` for Gmail | Spring Mail security settings |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | Empty locally; use Gmail account and app password in deployed environment | SMTP authentication; never commit credentials |
 
 ### Loading And Port Rules
 
@@ -52,7 +63,7 @@ The root `.env.example` defines the local environment. Copy it to an untracked r
 - Frontend initialization must configure Vite's `envDir` to the repository root and read `FRONTEND_PORT` in its server configuration. Retain the default `VITE_` client exposure prefix; backend/database secrets must not be exposed to browser code.
 - Use a strict frontend port so a port collision fails clearly instead of silently changing the CORS origin. If changing a port, update the corresponding origin or JDBC URL as well.
 - The shared Axios base URL is an origin. Application calls use `/api/v1/...`; the health call uses `/health`.
-- Production configuration comes from Render environment settings; local `.env` files are not deployed. JWT variables will be added after the authentication policy is agreed.
+- Production configuration comes from Render environment settings; local `.env` files are not deployed. Set a strong random `APP_JWT_SECRET` and Gmail SMTP settings (`MAIL_HOST=smtp.gmail.com`, `MAIL_PORT=587`, `MAIL_USERNAME`, and an app password in `MAIL_PASSWORD`) per ADR-012. Enable `APP_MAIL_ENABLED` only when email delivery is configured.
 
 Compose and backend launchers exist. The frontend Vite configuration reads `FRONTEND_PORT` and `VITE_API_ORIGIN` from the root `.env` through Vite's `envDir` and enforces the strict port.
 

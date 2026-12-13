@@ -62,6 +62,16 @@ public class ActivationTokenService {
     return rawToken;
   }
 
+  /**
+   * Creates a single-use 24-hour password-reset token. Reset tokens reuse the
+   * {@code account_activation_token} table: a reset is only issued for ACTIVE accounts,
+   * whose activation token is already used, so the one-unresolved-token-per-account
+   * partial unique index cannot conflict. Issuing a new reset invalidates the previous one.
+   */
+  public String createPasswordResetToken(UUID accountId) {
+    return createTokenInternal(accountId, null, false);
+  }
+
   @Transactional(readOnly = true)
   public boolean isValidToken(String rawToken, UUID accountId) {
     if (rawToken == null || rawToken.isBlank() || accountId == null) {

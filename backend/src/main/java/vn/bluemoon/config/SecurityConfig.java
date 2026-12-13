@@ -8,6 +8,8 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -16,16 +18,28 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import vn.bluemoon.account.entity.Account;
 import vn.bluemoon.common.exception.ApiError;
 
 @Configuration
 public class SecurityConfig {
   @Bean
+  FilterRegistrationBean<JwtAuthenticationFilter> jwtAuthenticationFilterRegistration(ObjectProvider<JwtAuthenticationFilter> filterProvider) {
+    FilterRegistrationBean<JwtAuthenticationFilter> registration = new FilterRegistrationBean<>();
+    JwtAuthenticationFilter filter = filterProvider.getIfAvailable();
+    if (filter != null) registration.setFilter(filter);
+    registration.setEnabled(false);
+    return registration;
+  }
+
+  @Bean
   SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper mapper,
       CorsConfigurationSource corsConfigurationSource,
+      ObjectProvider<JwtAuthenticationFilter> jwtAuthenticationFilterProvider,
       @Value("${springdoc.api-docs.enabled:false}") boolean docsEnabled) throws Exception {
     http.cors(cors -> cors.configurationSource(corsConfigurationSource))
         .csrf(AbstractHttpConfigurer::disable)
@@ -40,16 +54,20 @@ public class SecurityConfig {
             auth.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**",
                 "/v3/api-docs.yaml", "/swagger-ui.html", "/swagger-ui/**").permitAll();
           }
-          // Auth policy deferred: apartments are open until the authentication milestone lands.
-          auth.requestMatchers("/api/v1/apartments/**").permitAll();
-          // Auth policy deferred: people are open until the authentication milestone lands.
-          auth.requestMatchers("/api/v1/people/**").permitAll();
-          // Lane D development access per team plan; A6 must replace with ACCOUNT_ADMIN/STAFF guards.
-          auth.requestMatchers("/api/v1/temporary-absences/**", "/api/v1/temporary-residences/**").permitAll();
-          // Lane E development access per team plan; A6 must replace with ACCOUNT_ADMIN/STAFF guards.
-          auth.requestMatchers("/api/v1/fee-rates/**", "/api/v1/contribution-campaigns/**",
-              "/api/v1/billing-cycles/**", "/api/v1/mandatory-charges/**").permitAll();
-          // Authentication and feature permissions will replace this guard in their own milestone.
+          // A6 (FR-AUTH-014): both staff roles can use the protected product feature lanes.
+          auth.requestMatchers("/api/v1/apartments/**", "/api/v1/people/**", "/api/v1/households/**",
+              "/api/v1/temporary-absences/**", "/api/v1/temporary-residences/**",
+              "/api/v1/fee-rates/**", "/api/v1/contribution-campaigns/**",
+              "/api/v1/billing-cycles/**", "/api/v1/mandatory-charges/**")
+              .hasAnyRole(Account.ROLE_ADMIN, Account.ROLE_STAFF);
+          auth.requestMatchers(HttpMethod.POST, "/api/v1/auth", "/api/v1/auth/refresh",
+              "/api/v1/auth/request-reset", "/api/v1/auth/reset",
+              "/api/v1/accounts/*/activate").permitAll();
+          auth.requestMatchers("/api/v1/accounts", "/api/v1/accounts/*/send-replacement-activation-link",
+              "/api/v1/accounts/*/disable", "/api/v1/accounts/*/restore").hasRole(Account.ROLE_ADMIN);
+          auth.requestMatchers("/api/v1/me", "/api/v1/auth/logout",
+              "/api/v1/auth/change-password").authenticated();
+          // Keep unimplemented and out-of-scope routes closed by default.
           auth.anyRequest().denyAll();
         })
         .exceptionHandling(errors -> errors
@@ -57,6 +75,10 @@ public class SecurityConfig {
                 writeError(mapper, response, 401, "UNAUTHENTICATED", "Authentication is required."))
             .accessDeniedHandler((request, response, exception) ->
                 writeError(mapper, response, 403, "ACCESS_DENIED", "Access is denied.")));
+    JwtAuthenticationFilter jwtAuthenticationFilter = jwtAuthenticationFilterProvider.getIfAvailable();
+    if (jwtAuthenticationFilter != null) {
+      http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+    }
     return http.build();
   }
 
@@ -72,7 +94,7 @@ public class SecurityConfig {
     cors.setAllowedOrigins(List.of(origin));
     cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
     cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
-    cors.setExposedHeaders(List.of("X-Request-Id"));
+    cors.setExposedHeaders(List.of("X-Request-Id", "X-Activation-Email-Sent"));
     cors.setAllowCredentials(false);
     cors.setMaxAge(3600L);
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

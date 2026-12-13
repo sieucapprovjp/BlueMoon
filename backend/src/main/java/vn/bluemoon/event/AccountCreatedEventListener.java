@@ -21,6 +21,7 @@ public class AccountCreatedEventListener {
   public void onAccountCreated(AccountCreatedEvent event) {
     boolean sent = activationEmailAdapter.sendActivationEmail(
         event.accountId(), event.email(), event.activationToken());
+    event.setSent(sent);
     if (sent) {
       log.info("Activation email sent to email={} for accountId={}", event.email(), event.accountId());
     } else {

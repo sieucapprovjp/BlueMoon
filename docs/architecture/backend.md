@@ -2,7 +2,7 @@
 
 ## Status
 
-The backend foundation is initialized. It provides a health endpoint, shared HTTP errors, request IDs, a default-deny security guard, local CORS, and PostgreSQL/Flyway configuration. The `account` entities and the ADR-006 initial-administrator bootstrap, activation-token lifecycle, and post-commit email-adapter event are implemented. Staff accounts, password setup, login, and activation email delivery are not implemented yet.
+The backend foundation is initialized. It provides a health endpoint, shared HTTP errors, request IDs, local CORS, and PostgreSQL/Flyway configuration. The `account` entities, ADR-006 initial-administrator bootstrap, activation-token lifecycle, post-commit email-adapter event, Lane A4 authentication core, and A6 feature-role authorization are implemented. A4 covers staff account lifecycle, activation, login, JWT access tokens, rotating refresh sessions, profile/password changes, and password reset. A6 requires bearer authentication for feature lanes and limits them to `ACCOUNT_ADMIN` or `STAFF`.
 
 ## Stack
 
@@ -11,7 +11,7 @@ The backend foundation is initialized. It provides a health endpoint, shared HTT
 - Spring Web
 - Spring Data JPA
 - Spring Validation
-- Spring Security; JJWT 0.13.0 will be added when token behavior is approved and implemented
+- Spring Security with JWT bearer authentication; JJWT 0.13.0
 - Flyway
 - PostgreSQL 18
 - springdoc-openapi 2.9.1 with Swagger UI
@@ -71,16 +71,17 @@ All code must compile for Java 17 and must not use newer Java language features.
 - The initial-administrator bootstrap reads `APP_INITIAL_ADMIN_ENABLED`, `APP_INITIAL_ADMIN_EMAIL`, and `APP_INITIAL_ADMIN_FULL_NAME` (ADR-006). It is disabled by default and runs only against an empty account store. Operator recovery is the explicit `--recover-initial-admin` startup option, never a stored setting; it rotates the pending token only while no activated administrator exists and skips with a warning otherwise.
 - Maven Wrapper 3.3.4 downloads Maven 3.9.11 with a SHA-256 check. The build targets Java 17.
 - Root launch scripts load the permitted backend settings from `.env` as literal strings. Existing process variables take precedence.
-- Hibernate validates the schema; only Flyway changes it. Migrations `V1` through `V4` establish the approved account, population, and fee-collection schema; `V4` keeps the E1 fee-configuration actor columns nullable until A6. Future changes require new immutable migrations.
+- Hibernate validates the schema; only Flyway changes it. Migrations `V1` through `V4` establish the approved account, population, and fee-collection schema. E1/E2 actor columns remain nullable until those feature slices persist and verify authenticated actor ids; this audit follow-up is separate from A6 route protection. Future changes require new immutable migrations.
 
 ## Security
 
-- Current guard: stateless Spring Security, with form login, HTTP Basic, sessions, and logout disabled. Only `GET /health` is public by default; all other requests are denied. No generated development user or password is created.
+- Current guard: stateless Spring Security, with form login, HTTP Basic, sessions, and framework logout disabled. `GET /health`, local-profile API docs, and the documented login/activation/refresh/reset endpoints are public. Account administration requires `ACCOUNT_ADMIN`; self-service routes require authentication; feature routes require `ACCOUNT_ADMIN` or `STAFF`. All other requests are denied. No generated development user or password is created.
 - `local` enables public Swagger UI and generated OpenAPI documentation. Both are disabled by default outside that profile. Do not use the `local` profile in production.
 - CSRF is disabled for the planned bearer-token API; CORS accepts the exact `FRONTEND_ORIGIN` and does not allow credentialed cookies. Revisit this configuration if the later auth decision uses cookies.
-- Authentication target: JWT bearer tokens, pending the token policy below.
-- Token issuance, expiration, refresh, and revocation: to be defined before implementation
-- Rate limiting: to be defined
+- Authentication uses JWT bearer access tokens validated by the security filter; persisted refresh-session state is checked for each access token.
+- Token policy: 30-minute access tokens and 30-day sliding refresh sessions with rotation and family revocation on reuse (ADR-009/012).
+- Password-reset requests use per-email in-process throttling; replace with shared infrastructure before multi-instance deployment.
+- Deployments must supply `APP_JWT_SECRET`; the local placeholder is for development only.
 - Input validation: required at system boundaries
 - Secret management: to be defined before deployment
 

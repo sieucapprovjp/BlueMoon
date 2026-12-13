@@ -21,6 +21,13 @@ import vn.bluemoon.apartment.service.ApartmentValidationException;
 import vn.bluemoon.person.service.PersonConflictException;
 import vn.bluemoon.person.service.PersonInvalidQueryException;
 import vn.bluemoon.person.service.PersonNotFoundException;
+import vn.bluemoon.account.exception.AccountNotFoundException;
+import vn.bluemoon.auth.exception.AccountConflictException;
+import vn.bluemoon.auth.exception.InvalidCredentialsException;
+import vn.bluemoon.auth.exception.InvalidPasswordException;
+import vn.bluemoon.auth.exception.InvalidTokenException;
+import vn.bluemoon.auth.exception.ReuseDetectedException;
+import vn.bluemoon.auth.exception.InvalidAccountQueryException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -86,6 +93,32 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   ResponseEntity<ApiError> handlePersonConflict(PersonConflictException ex) {
     return ResponseEntity.status(HttpStatus.CONFLICT)
         .body(ApiError.of("DATA_CONFLICT", ex.getMessage()));
+  }
+
+  @ExceptionHandler(AccountNotFoundException.class)
+  ResponseEntity<ApiError> handleAccountNotFound(AccountNotFoundException ex) {
+    return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiError.of("RESOURCE_NOT_FOUND", ex.getMessage()));
+  }
+
+  @ExceptionHandler(AccountConflictException.class)
+  ResponseEntity<ApiError> handleAccountConflict(AccountConflictException ex) {
+    return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiError.of("DATA_CONFLICT", ex.getMessage()));
+  }
+
+  @ExceptionHandler({InvalidCredentialsException.class, InvalidTokenException.class, ReuseDetectedException.class})
+  ResponseEntity<ApiError> handleAuthenticationFailure(RuntimeException ex) {
+    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+        .body(ApiError.of("UNAUTHENTICATED", "The supplied credentials or token are invalid."));
+  }
+
+  @ExceptionHandler(InvalidPasswordException.class)
+  ResponseEntity<ApiError> handleInvalidPassword(InvalidPasswordException ex) {
+    return ResponseEntity.unprocessableEntity().body(ApiError.of("VALIDATION_FAILED", ex.getMessage()));
+  }
+
+  @ExceptionHandler(InvalidAccountQueryException.class)
+  ResponseEntity<ApiError> handleInvalidAccountQuery(InvalidAccountQueryException ex) {
+    return ResponseEntity.unprocessableEntity().body(ApiError.of("VALIDATION_FAILED", ex.getMessage()));
   }
 
   @Override

@@ -36,11 +36,11 @@ Validation errors use `VALIDATION_FAILED` with typed details as documented in [`
 
 ## Authentication
 
-Lane D update (2026-11-20): `/api/v1/temporary-absences/**` and `/api/v1/temporary-residences/**` are explicitly public during D2 under the team plan's temporary lane rule. Their contract uses `security: []` and preserves the future bearer requirement in `x-target-security`; `401`/`403` are target responses after A6. A6 must restrict access to `ACCOUNT_ADMIN`/`STAFF` and populate actor audit fields. See [D2 handoff](../project/plans/temporary-records-d2.md).
+Lane D update (2026-12-13): temporary absence and residence operations require JWT bearer authentication for `ACCOUNT_ADMIN` or `STAFF` under A6. Writes record the authenticated account in the actor audit columns. See [D2 handoff](../project/plans/temporary-records-d2.md).
 
-Lane C update (2026-12-09): the C2 household operations in `contracts/openapi.yaml` are contracted as public during C3 under the same lane rule. Their contract uses `security: []`, preserves the future bearer requirement in `x-target-security`, and documents `401`/`403` as target responses after A6. C3 must add a temporary `permitAll` rule for `/api/v1/households/**`; A6 replaces it with `ACCOUNT_ADMIN`/`STAFF` guards and actor audit fields.
+Lane C household operations are protected by the A6 JWT role guard for `ACCOUNT_ADMIN` and `STAFF`.
 
-Protected endpoints will use JWT bearer authentication through Spring Security. No token issuance or verification exists yet, so security remains default-deny except for `GET /health`, the `/api/v1/apartments/**` and `/api/v1/people/**` operations, and the temporary-record and contracted household operations, which are explicitly public until the authentication policy is approved (ADR-004 through ADR-006 and ADR-009). Other requests are denied (`401` for anonymous requests, `403` for authenticated callers without access). Token issuance, claims, expiration, refresh, revocation, and frontend storage rules must be approved before authentication endpoints are added.
+Protected endpoints use JWT bearer authentication through Spring Security. Lane A4 issues 30-minute access tokens and rotating refresh sessions with a 30-day sliding lifetime; revoked or expired sessions invalidate their access tokens. The account-management routes require `ACCOUNT_ADMIN`; `/api/v1/me` and password-change/logout routes require an authenticated account. Login, activation, refresh, and password-reset routes are public by design. Apartment, person, temporary-record, household, and fee routes require `ACCOUNT_ADMIN` or `STAFF` under A6. The frontend token-storage decision remains part of A5.
 
 The `local` profile additionally exposes Swagger UI and generated API docs. They are disabled by default in other environments. `/health` reports process liveness; database connectivity is verified at startup and in integration tests rather than on every health request.
 

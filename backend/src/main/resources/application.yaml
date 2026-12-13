@@ -7,6 +7,17 @@ spring:
     password: ${SPRING_DATASOURCE_PASSWORD}
     hikari:
       connection-timeout: 5000
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:false}
+          starttls:
+            enable: ${MAIL_SMTP_STARTTLS:false}
   jpa:
     open-in-view: false
     hibernate:
@@ -33,3 +44,15 @@ app:
     enabled: ${APP_INITIAL_ADMIN_ENABLED:false}
     email: ${APP_INITIAL_ADMIN_EMAIL:}
     full-name: ${APP_INITIAL_ADMIN_FULL_NAME:System Administrator}
+  jwt:
+    # Backend-only secret (env APP_JWT_SECRET). The default below is a local-dev placeholder only;
+    # deployed environments must override it. Keys.allowedInsecureAlgorithms rejects weak keys at runtime.
+    secret: ${APP_JWT_SECRET:bluemoon-local-dev-only-jwt-secret-change-in-production}
+    issuer: ${APP_JWT_ISSUER:bluemoon}
+    access-token-minutes: ${APP_JWT_ACCESS_MINUTES:30}
+    refresh-days: ${APP_JWT_REFRESH_DAYS:30}
+  mail:
+    enabled: ${APP_MAIL_ENABLED:false}
+    from: "${APP_MAIL_FROM:BlueMoon <no-reply@bluemoon.local>}"
+  auth:
+    password-reset-requests-per-minute: ${APP_RESET_RATE_LIMIT:5}

@@ -23,6 +23,7 @@ Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication,
 
 ## In Progress
 
+- [ ] [A] Review the [A4 backend authentication and A6 authorization implementation](plans/auth-a4.md). Owner: Việt Hưng; suggested reviewer: Huy Trần. Unit/web suite passes; PostgreSQL integration and controlled SMTP delivery remain to be verified.
 - [ ] [D] Review the [D2 backend and B/C reference-service handoff](plans/temporary-records-d2.md). Owner: Nguyễn Huy Hoàng; suggested reviewers: Hùng Lâm and Khánh Phùng. Backend implemented against V2; full C3/B3 flow integration and A6 authorization/actor audit remain pending.
 - [ ] [D] Review the D3 frontend (`frontend/src/features/temporary-record`; see the D3 section of the [D2 plan](plans/temporary-records-d2.md)). Owner: Nguyễn Huy Hoàng. Lists, filters, registration, detail, end and cancel work against the D2 endpoints; household selection by id and the A6 role guards remain pending on C3/A6.
 - [ ] [E] Review the [E1 fee-rate and contribution-campaign implementation](plans/fee-rates-campaigns.md). Owner: htran; suggested reviewer: Khánh Phùng (C). Eleven operations are implemented with backend, PostgreSQL integration tests, and the frontend slices; see the plan for the V4 actor-column decision and verification record.

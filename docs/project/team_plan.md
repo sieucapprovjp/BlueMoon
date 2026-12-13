@@ -37,9 +37,9 @@ Invariant numbers refer to the cross-row transaction invariants in [`database_sc
 1. **A1 — Decision packet (no code).** Draft the open decisions for the project leader, then record the accepted result as a new ADR and update PRD sections 9.2–9.3: password policy; access-token and refresh-session lifetimes and rotation window; email provider, local testing approach, and send-failure handling; whether password recovery is required (PRD open question 1). Completed 2026-11-15: the leader decided directly and [ADR-012](../architecture/decisions.md) records the password policy, token lifetimes, Gmail delivery, send-failure handling, and self-service reset.
 2. **A2 — Contract.** Add `Accounts` and `Auth` tags to `contracts/openapi.yaml`: `issueStaffAccount`, `listAccounts`, `disableStaffAccount`, `restoreStaffAccount`, `sendReplacementActivationLink`, `activateAccount`, `login`, `refresh`, `logout`, `getCurrentAccount` (`/api/v1/me`), `updateMyProfile`, `changeMyPassword`, `requestPasswordReset`, `resetPassword` (ADR-012). The ADR-006 bootstrap exposes no public endpoint.
 3. **A3 — Backend bootstrap (ADR-006).** Backend-only enable/email configuration, empty-store guard inside one transaction, exactly one pending `ACCOUNT_ADMIN`, post-commit event to the email adapter, operator-only recovery command that rotates the pending token while no activated administrator exists. Logs never contain passwords, raw tokens, or mail credentials.
-4. **A4 — Backend auth core.** Administrator-issued staff accounts; activation tokens stored only as hashes with 24-hour single-use validity and replacement invalidation; login with short-lived JWT access tokens and rotating refresh sessions with reuse detection and family revocation; disable/restore with actor, time, and reason and session revocation; self profile update and password change revoking other sessions.
+4. **A4 — Backend auth core.** Administrator-issued staff accounts; activation tokens stored only as hashes with 24-hour single-use validity and replacement invalidation; login with short-lived JWT access tokens and rotating refresh sessions with reuse detection and family revocation; disable/restore with actor, time, and reason and session revocation; self profile update and password change revoking other sessions. Implementation completed 2026-12-13; see the [A4 handoff](plans/auth-a4.md). PostgreSQL concurrency/integration and controlled SMTP checks remain for review/CI.
 5. **A5 — Frontend auth.** Login page; public activation route outside the shell; administrator screens (issue account, staff list with disable/restore); personal profile and password change. Record the frontend authentication-state and token-storage decision in [`frontend.md`](../architecture/frontend.md) before implementation.
-6. **A6 — System-wide protection.** Replace every temporary `permitAll` lane rule in `SecurityConfig` with guards per FR-AUTH-014.
+6. **A6 — System-wide protection.** Completed 2026-12-13: replace temporary public lane rules with JWT guards; account administration requires `ACCOUNT_ADMIN`, and product feature lanes require `ACCOUNT_ADMIN` or `STAFF` per FR-AUTH-014. Public auth entry points and `/health` remain public.
 
 **Dependencies:** none; A1 starts immediately.
 
@@ -113,7 +113,7 @@ Critical path: B2/B3 and D2 wait on this lane.
 1. Contract-first per slice: PR against `contracts/openapi.yaml`, reviewed by another lane's owner, before implementation.
 2. One coherent increment per PR, CI green, conventional commits; the integration coordinator rotates per milestone — Khánh Phùng (lane C) coordinates wave 1 because lane C is the critical path.
 3. Cross-feature access goes through documented service interfaces only; never another feature's repository or entities.
-4. Each lane temporarily adds a commented `permitAll` rule for its paths in `SecurityConfig` until A6 replaces them with JWT guards per FR-AUTH-014.
+4. Before A6, each lane may use only its documented temporary access rule. A6 replaces those rules with JWT guards per FR-AUTH-014.
 5. Never infer an open product decision — route it through the project leader first (see below).
 
 ## Open Decision Routing
