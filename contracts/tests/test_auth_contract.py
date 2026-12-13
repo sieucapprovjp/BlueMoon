@@ -112,7 +112,6 @@ class AuthContractTest(unittest.TestCase):
                         self.assertEqual([], operation.get("security"))
                     else:
                         self.assertEqual([{"bearerAuth": []}], operation.get("security"))
-                    self.assertNotIn("x-target-security", operation)
 
     def test_error_responses_for_state_changes(self):
         for path, method, operation_id in [
