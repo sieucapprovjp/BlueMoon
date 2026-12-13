@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URI;
 import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,17 +17,24 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import vn.bluemoon.account.entity.Account;
+import vn.bluemoon.auth.JwtAuthenticationFilter;
+import vn.bluemoon.auth.JwtService;
 import vn.bluemoon.common.exception.ApiError;
 
 @Configuration
 public class SecurityConfig {
   @Bean
   SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper mapper,
-      CorsConfigurationSource corsConfigurationSource,
+      CorsConfigurationSource corsConfigurationSource, ObjectProvider<JwtService> jwtService,
       @Value("${springdoc.api-docs.enabled:false}") boolean docsEnabled) throws Exception {
+    // Slice tests without the auth beans install no JWT filter and rely on mock users; requests stay denied.
+    jwtService.ifAvailable(jwt -> http.addFilterBefore(new JwtAuthenticationFilter(jwt),
+        UsernamePasswordAuthenticationFilter.class));
     http.cors(cors -> cors.configurationSource(corsConfigurationSource))
         .csrf(AbstractHttpConfigurer::disable)
         .formLogin(AbstractHttpConfigurer::disable)
@@ -40,16 +48,17 @@ public class SecurityConfig {
             auth.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**",
                 "/v3/api-docs.yaml", "/swagger-ui.html", "/swagger-ui/**").permitAll();
           }
-          // Auth policy deferred: apartments are open until the authentication milestone lands.
-          auth.requestMatchers("/api/v1/apartments/**").permitAll();
-          // Auth policy deferred: people are open until the authentication milestone lands.
-          auth.requestMatchers("/api/v1/people/**").permitAll();
-          // Lane D development access per team plan; A6 must replace with ACCOUNT_ADMIN/STAFF guards.
-          auth.requestMatchers("/api/v1/temporary-absences/**", "/api/v1/temporary-residences/**").permitAll();
-          // Lane E development access per team plan; A6 must replace with ACCOUNT_ADMIN/STAFF guards.
-          auth.requestMatchers("/api/v1/fee-rates/**", "/api/v1/contribution-campaigns/**",
-              "/api/v1/billing-cycles/**", "/api/v1/mandatory-charges/**").permitAll();
-          // Authentication and feature permissions will replace this guard in their own milestone.
+          // A4/A6: public authentication entry points (credentials or single-use tokens are the proof).
+          auth.requestMatchers(HttpMethod.POST, "/api/v1/auth", "/api/v1/auth/refresh",
+              "/api/v1/accounts/*/activate").permitAll();
+          auth.requestMatchers("/api/v1/auth/logout", "/api/v1/me").authenticated();
+          // A6 (FR-AUTH-014): ACCOUNT_ADMIN and STAFF may use every v1.0 feature lane.
+          auth.requestMatchers("/api/v1/apartments/**", "/api/v1/people/**", "/api/v1/households/**",
+              "/api/v1/temporary-absences/**", "/api/v1/temporary-residences/**",
+              "/api/v1/fee-rates/**", "/api/v1/contribution-campaigns/**",
+              "/api/v1/billing-cycles/**", "/api/v1/mandatory-charges/**")
+              .hasAnyRole(Account.ROLE_ADMIN, Account.ROLE_STAFF);
+          // Account-management operations (issue, disable, restore) remain denied until lane A implements them.
           auth.anyRequest().denyAll();
         })
         .exceptionHandling(errors -> errors

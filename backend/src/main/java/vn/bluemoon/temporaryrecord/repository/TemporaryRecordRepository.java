@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import vn.bluemoon.common.security.CurrentActor;
 import vn.bluemoon.temporaryrecord.dto.TemporaryRecordFilter;
 import vn.bluemoon.temporaryrecord.dto.TemporaryRecordListResponse;
 import vn.bluemoon.temporaryrecord.dto.TemporaryRecordResponse;
@@ -31,13 +32,13 @@ public class TemporaryRecordRepository {
     var params = new MapSqlParameterSource()
         .addValue("person", personId).addValue("household", householdId).addValue("apartment", apartmentId)
         .addValue("start", startDate).addValue("end", expectedEndDate)
-        .addValue("location", location).addValue("reason", reason);
+        .addValue("location", location).addValue("reason", reason).addValue("actor", CurrentActor.accountIdOrNull());
     boolean residence = type == TemporaryRecordType.RESIDENCE;
     String sql = "INSERT INTO " + type.table()
         + " (person_id, household_id, " + (residence ? "apartment_id, " : "")
-        + "start_date, expected_end_date, " + type.locationColumn() + ", reason, status)"
+        + "start_date, expected_end_date, " + type.locationColumn() + ", reason, status, created_by, updated_by)"
         + " VALUES (:person, :household, " + (residence ? ":apartment, " : "")
-        + ":start, :end, :location, :reason, 'REGISTERED') RETURNING *";
+        + ":start, :end, :location, :reason, 'REGISTERED', :actor, :actor) RETURNING *";
     return write(() -> jdbc.queryForObject(sql, params, (rs, row) -> map(rs, type)));
   }
 
@@ -50,15 +51,17 @@ public class TemporaryRecordRepository {
 
   public TemporaryRecordResponse end(TemporaryRecordType type, UUID id, LocalDate actualEndDate) {
     return write(() -> jdbc.queryForObject("UPDATE " + type.table()
-        + " SET status = 'ENDED', actual_end_date = :end, updated_at = statement_timestamp()"
-        + " WHERE id = :id RETURNING *", new MapSqlParameterSource("id", id).addValue("end", actualEndDate),
+        + " SET status = 'ENDED', actual_end_date = :end, updated_at = statement_timestamp(), updated_by = :actor"
+        + " WHERE id = :id RETURNING *", new MapSqlParameterSource("id", id).addValue("end", actualEndDate)
+        .addValue("actor", CurrentActor.accountIdOrNull()),
         (rs, row) -> map(rs, type)));
   }
 
   public TemporaryRecordResponse cancel(TemporaryRecordType type, UUID id) {
     return write(() -> jdbc.queryForObject("UPDATE " + type.table()
-        + " SET status = 'CANCELLED', cancelled_at = statement_timestamp(), updated_at = statement_timestamp()"
-        + " WHERE id = :id RETURNING *", new MapSqlParameterSource("id", id),
+        + " SET status = 'CANCELLED', cancelled_at = statement_timestamp(), updated_at = statement_timestamp(),"
+        + " updated_by = :actor WHERE id = :id RETURNING *",
+        new MapSqlParameterSource("id", id).addValue("actor", CurrentActor.accountIdOrNull()),
         (rs, row) -> map(rs, type)));
   }
 

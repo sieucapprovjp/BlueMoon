@@ -23,6 +23,7 @@ import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServic
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import vn.bluemoon.common.exception.ApiExceptionHandler;
@@ -36,6 +37,7 @@ import vn.bluemoon.fee.common.FeeException;
 import vn.bluemoon.fee.common.FeeExceptionHandler;
 import vn.bluemoon.fee.rate.FeeCode;
 
+@WithMockUser(roles = "STAFF")
 @WebMvcTest(controllers = MandatoryChargeController.class,
     excludeAutoConfiguration = UserDetailsServiceAutoConfiguration.class,
     properties = "FRONTEND_ORIGIN=http://localhost:5173")

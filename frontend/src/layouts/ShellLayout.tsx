@@ -1,8 +1,10 @@
+import { Button } from '@heroui/react'
 import { NavLink, Outlet } from 'react-router'
+import { useAuth } from '@/features/auth/useAuth'
 
-// Shared application shell. Authenticated chrome (user menu) arrives with the
-// authentication feature once the API is specified.
+// Shared application shell with the signed-in account and sign-out action (A5/A6).
 export function ShellLayout() {
+  const { account, signOut } = useAuth()
   return (
     <div className="flex min-h-screen flex-col">
       <header className="flex items-center gap-6 border-b border-default px-6 py-3">
@@ -23,6 +25,14 @@ export function ShellLayout() {
             }
           >
             Cư dân
+          </NavLink>
+          <NavLink
+            to="/households"
+            className={({ isActive }) =>
+              isActive ? 'text-primary text-sm font-medium' : 'text-default-500 text-sm'
+            }
+          >
+            Hộ gia đình
           </NavLink>
           <NavLink
             to="/temporary-absences"
@@ -57,6 +67,12 @@ export function ShellLayout() {
             Ủng hộ
           </NavLink>
         </nav>
+        <div className="ml-auto flex items-center gap-3">
+          <span className="text-default-500 text-sm">{account?.fullName}</span>
+          <Button size="sm" variant="secondary" onPress={() => void signOut()}>
+            Đăng xuất
+          </Button>
+        </div>
       </header>
       <Outlet />
     </div>

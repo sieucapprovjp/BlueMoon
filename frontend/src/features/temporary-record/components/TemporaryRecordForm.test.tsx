@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { listApartments } from '@/features/apartment/api/apartments'
+import { listHouseholds } from '@/features/household/api/households'
 import { listPeople } from '@/features/person/api/people'
 import type { ApiError } from '@/lib/api/errors'
 import { TemporaryRecordForm } from './TemporaryRecordForm'
@@ -12,6 +13,11 @@ vi.mock('@/features/person/api/people', () => ({ listPeople: vi.fn(), getPerson:
 vi.mock('@/features/apartment/api/apartments', () => ({
   listApartments: vi.fn(),
   getApartment: vi.fn(),
+}))
+
+vi.mock('@/features/household/api/households', () => ({
+  listHouseholds: vi.fn(),
+  getHousehold: vi.fn(),
 }))
 
 const HOUSEHOLD = '019ac400-0000-7000-8000-000000000002'
@@ -51,6 +57,34 @@ async function choose(triggerName: string, optionName: string) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(listHouseholds).mockResolvedValue({
+    items: [
+      {
+        id: HOUSEHOLD,
+        status: 'ACTIVE',
+        currentHead: {
+          termId: 'term-1',
+          personId: 'person-9',
+          fullName: 'Tran Thi B',
+          startDate: '2026-10-01',
+        },
+        currentOccupancy: {
+          occupancyId: 'occ-1',
+          apartmentId: 'apartment-1',
+          apartmentCode: 'A-0101',
+          occupancyType: 'OWNER_OCCUPIED',
+          startDate: '2026-10-01',
+        },
+        activeMemberCount: 3,
+        createdAt: '2026-10-01T00:00:00Z',
+        updatedAt: '2026-10-01T00:00:00Z',
+      },
+    ],
+    page: 0,
+    size: 20,
+    totalElements: 1,
+    totalPages: 1,
+  })
   vi.mocked(listPeople).mockResolvedValue({
     items: [
       {
@@ -84,7 +118,7 @@ describe('TemporaryRecordForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Đăng ký tạm vắng' }))
 
     expect(await screen.findByText('Vui lòng chọn cư dân.')).toBeInTheDocument()
-    expect(screen.getByText('Vui lòng nhập mã hộ.')).toBeInTheDocument()
+    expect(screen.getByText('Vui lòng chọn hộ.')).toBeInTheDocument()
     expect(screen.getByText('Vui lòng chọn ngày bắt đầu.')).toBeInTheDocument()
     expect(screen.getByText('Vui lòng nhập nơi đến.')).toBeInTheDocument()
     expect(screen.getByText('Vui lòng nhập lý do.')).toBeInTheDocument()
@@ -95,7 +129,7 @@ describe('TemporaryRecordForm', () => {
     const { onSubmit } = renderForm('absence')
 
     await choose('Cư dân', 'Nguyen Van A')
-    await fill('Mã hộ', HOUSEHOLD)
+    await choose('Hộ gia đình', 'Tran Thi B · A-0101')
     await fill('Ngày bắt đầu', '2026-11-10')
     await fill('Ngày kết thúc dự kiến', '2026-11-20')
     await fill('Nơi đến', ' Đà Nẵng ')
@@ -116,7 +150,7 @@ describe('TemporaryRecordForm', () => {
     const { onSubmit } = renderForm('residence')
 
     await choose('Cư dân', 'Nguyen Van A')
-    await fill('Mã hộ', HOUSEHOLD)
+    await choose('Hộ gia đình', 'Tran Thi B · A-0101')
     await fill('Ngày bắt đầu', '2026-11-10')
     await fill('Ngày kết thúc dự kiến', '2026-11-20')
     await fill('Nơi ở trước đây', 'Hà Nội')

@@ -152,10 +152,8 @@ class BillingContractTest(unittest.TestCase):
             operation = self.spec["paths"][path][method]
             with self.subTest(operation=operation_id):
                 self.assertEqual(operation_id, operation["operationId"])
-                self.assertEqual([], operation["security"])
-                self.assertEqual(
-                    [{"bearerAuth": []}], operation["x-target-security"]
-                )
+                self.assertEqual([{"bearerAuth": []}], operation["security"])
+                self.assertNotIn("x-target-security", operation)
                 for status in ["400", "401", "403"]:
                     self.assertIn(status, operation["responses"])
 

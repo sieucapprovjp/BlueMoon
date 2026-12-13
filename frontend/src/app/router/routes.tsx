@@ -1,7 +1,10 @@
 import { Navigate, type RouteObject } from 'react-router'
 import { apartmentRoutes } from '@/features/apartment/routes'
+import { RequireAuth } from '@/features/auth/components/RequireAuth'
+import { publicAuthRoutes } from '@/features/auth/routes'
 import { campaignRoutes } from '@/features/contribution-campaign/routes'
 import { feeRateRoutes } from '@/features/fee-rate/routes'
+import { householdRoutes } from '@/features/household/routes'
 import { personRoutes } from '@/features/person/routes'
 import { temporaryRecordRoutes } from '@/features/temporary-record/routes'
 import { NotFoundPage } from '../pages/NotFoundPage'
@@ -11,16 +14,24 @@ import { ShellLayout } from '@/layouts/ShellLayout'
 // their own route definitions and append them here in later milestones.
 export function createRootRoutes(): RouteObject[] {
   return [
+    ...publicAuthRoutes,
     {
-      element: <ShellLayout />,
+      // A6: every product route requires a signed-in session.
+      element: <RequireAuth />,
       children: [
-        { path: '/', element: <Navigate to="/apartments" replace /> },
-        ...apartmentRoutes,
-        ...personRoutes,
-        ...temporaryRecordRoutes,
-        ...feeRateRoutes,
-        ...campaignRoutes,
-        { path: '*', element: <NotFoundPage /> },
+        {
+          element: <ShellLayout />,
+          children: [
+            { path: '/', element: <Navigate to="/apartments" replace /> },
+            ...apartmentRoutes,
+            ...personRoutes,
+            ...householdRoutes,
+            ...temporaryRecordRoutes,
+            ...feeRateRoutes,
+            ...campaignRoutes,
+            { path: '*', element: <NotFoundPage /> },
+          ],
+        },
       ],
     },
   ]

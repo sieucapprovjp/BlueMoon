@@ -48,7 +48,7 @@ export function validateTemporaryRecord(
 
   const householdId = values.householdId.trim()
   if (!householdId) {
-    errors.householdId = 'Vui lòng nhập mã hộ.'
+    errors.householdId = 'Vui lòng chọn hộ.'
   } else if (!UUID_PATTERN.test(householdId)) {
     errors.householdId = 'Mã hộ phải là UUID hợp lệ.'
   }

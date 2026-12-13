@@ -22,14 +22,17 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import vn.bluemoon.testsupport.StaffBearerTestConfig;
 
 /** Real HTTP and PostgreSQL 18. C3/B3 data is isolated fixture data, never a runtime seed. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
+@Import(StaffBearerTestConfig.class)
 class TemporaryRecordIT {
   @Autowired JdbcTemplate jdbc;
   @Autowired TestRestTemplate http;

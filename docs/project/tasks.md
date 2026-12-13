@@ -8,7 +8,6 @@ Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication,
 
 - [ ] [All] Agree on the first-release scope and acceptance criteria.
 - [ ] Continue the contract-first workflow: each lane defines its API resources in `contracts/openapi.yaml` before implementation (next: cross-lane review of the drafted contracts).
-- [ ] [C] Build the household core slice (household, membership, head terms; cross-row invariants 1–2) after the person slice.
 - [ ] [B] Review the B1 ownership and occupancy contract in [`contracts/openapi.yaml`](../../contracts/openapi.yaml).
 - [ ] [B/C] Verify ownership and occupancy through the real C3 household creation, membership, and closure APIs when C3 is implemented. The B3 backend currently uses the documented V2 reference-service boundary and isolated test fixtures.
 - [ ] [D] Define the temporary absence/residence API and decide the FR-RES-007 authority export format with the project leader; implement after membership and occupancy exist.
@@ -39,6 +38,8 @@ The overall D backlog item remains open for cross-lane contract review, the lead
 
 ## Done
 
+- [x] [A] Implement the A6 subset (2026-12-12): login, refresh, logout, `me`, account activation, JWT guards for `ACCOUNT_ADMIN`/`STAFF`, D2 actor audit, `bearerAuth` in the contract, and the frontend login, activation and route guard. Done on behalf of lane A; see the [handoff](plans/household-c3-a6.md). Staff issuing, disable/restore, profile, password change/reset, SMTP, and E1/E2 actor columns remain open under lane A.
+- [x] [C] Implement C3 (nine household operations) and the C4 household screens, and replace the household UUID input in the temporary-record forms with a picker (2026-12-12). Done on behalf of lane C; PostgreSQL integration tests still need a CI run. See the [handoff](plans/household-c3-a6.md).
 - [x] [E] Implement E2: billing-cycle preview/confirm with idempotent confirmation, mandatory-charge list/get/void/replacement, derived payment state, Flyway `V5` for the remaining actor columns, lane E apartment reference bridge, and 29 backend unit/web plus 6 integration cases (2026-12-12). See the [E2 handoff and verification](plans/fee-billing-e2.md).
 - [x] [E] Implement E1: `fee_rate` and `contribution_campaign` backend slices with list/create/get/close and the campaign lifecycle, 83 unit/web plus 88 integration tests, Flyway `V4` making the E1 actor columns nullable until A6, and the `fee-rate` and `contribution-campaign` frontend features with list/filter/create/close and draft/edit/activate/close/cancel flows (2026-12-12). See the [E1 handoff and verification](plans/fee-rates-campaigns.md).
 - [x] [E] Draft the E1 fee-rate and contribution-campaign API contract in `contracts/openapi.yaml`: eleven operations, month-boundary rate periods with overlap rejection, `DRAFT`/`ACTIVE`/`CLOSED`/`CANCELLED` campaigns, draft-only replacement, cancellation guarded by non-reversed receipts, and `contracts/tests/test_fee_rates_campaigns_contract.py` (2026-12-12). See the [handoff and open questions](plans/fee-rates-campaigns.md).

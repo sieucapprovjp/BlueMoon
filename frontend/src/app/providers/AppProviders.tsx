@@ -1,6 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Toast } from '@heroui/react'
 import type { PropsWithChildren } from 'react'
+import { AuthProvider } from '@/features/auth/AuthProvider'
+import { installAuthInterceptors } from '@/features/auth/session'
+import { apiClient } from '@/lib/api/client'
+
+// Attach bearer tokens and single-flight refresh to every API call (A6).
+installAuthInterceptors(apiClient)
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -17,7 +23,7 @@ const queryClient = new QueryClient({
 export function AppProviders({ children }: PropsWithChildren) {
   return (
     <QueryClientProvider client={queryClient}>
-      {children}
+      <AuthProvider>{children}</AuthProvider>
       <Toast.Provider />
     </QueryClientProvider>
   )

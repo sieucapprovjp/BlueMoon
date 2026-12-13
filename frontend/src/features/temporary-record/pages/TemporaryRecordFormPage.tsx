@@ -39,7 +39,7 @@ export function TemporaryRecordFormPage({ kind }: TemporaryRecordFormPageProps) 
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold">{`Đăng ký ${copy.title.toLowerCase()}`}</h1>
         <p className="text-default-500">
-          Chọn cư dân, nhập mã hộ và khoảng thời gian. Hệ thống kiểm tra tư cách thành viên và trùng
+          Chọn cư dân, chọn hộ và khoảng thời gian. Hệ thống kiểm tra tư cách thành viên và trùng
           lặp khi lưu.
         </p>
       </header>

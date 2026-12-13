@@ -44,6 +44,8 @@ const CODE_MESSAGES: Record<string, string> = {
   CAMPAIGN_STATE_CONFLICT: 'Đợt ủng hộ không ở trạng thái cho phép thao tác này.',
   CAMPAIGN_HAS_CONTRIBUTIONS:
     'Đợt ủng hộ đã có phiếu đóng góp chưa hủy nên không thể hủy; hãy đóng đợt thay vì hủy.',
+  UNAUTHENTICATED: 'Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.',
+  ACCESS_DENIED: 'Bạn không có quyền thực hiện thao tác này.',
   DATA_CONFLICT: 'Dữ liệu bị trùng hoặc xung đột với dữ liệu hiện có.',
   INTERNAL_ERROR: 'Máy chủ gặp lỗi. Vui lòng thử lại sau.',
   NETWORK_ERROR: 'Không kết nối được tới máy chủ. Vui lòng thử lại.',
