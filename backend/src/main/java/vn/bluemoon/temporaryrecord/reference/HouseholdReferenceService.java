@@ -28,4 +28,8 @@ public class HouseholdReferenceService {
   public boolean lockCurrentMembership(UUID householdId, UUID personId, LocalDate date) {
     return repository.lockCurrentMembership(householdId, personId, date);
   }
+
+  public boolean hasTemporaryRecordCovering(UUID householdId, UUID personId, LocalDate endDate) {
+    return repository.hasTemporaryRecordCovering(householdId, personId, endDate);
+  }
 }

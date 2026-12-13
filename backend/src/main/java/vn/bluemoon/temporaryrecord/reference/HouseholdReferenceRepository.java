@@ -27,4 +27,20 @@ public class HouseholdReferenceRepository {
         FOR SHARE
         """, UUID.class, householdId, personId, date).isEmpty();
   }
+
+    public boolean hasTemporaryRecordCovering(UUID householdId, UUID personId, LocalDate endDate) {
+    return Boolean.TRUE.equals(jdbc.queryForObject("""
+        SELECT EXISTS (
+          SELECT 1 FROM temporary_absence
+           WHERE household_id = ? AND person_id = ?
+             AND (upper_inf(effective_period) OR upper(effective_period) > ?)
+        ) OR EXISTS (
+          SELECT 1 FROM temporary_residence
+           WHERE household_id = ? AND person_id = ?
+             AND (upper_inf(effective_period) OR upper(effective_period) > ?)
+        )
+        """, Boolean.class,
+        householdId, personId, endDate,
+        householdId, personId, endDate));
+  }
 }
