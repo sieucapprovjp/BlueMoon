@@ -18,6 +18,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import vn.bluemoon.apartment.service.ApartmentConflictException;
 import vn.bluemoon.apartment.service.ApartmentNotFoundException;
 import vn.bluemoon.apartment.service.ApartmentValidationException;
+import vn.bluemoon.household.service.HouseholdConflictException;
+import vn.bluemoon.household.service.HouseholdNotFoundException;
+import vn.bluemoon.household.service.HouseholdValidationException;
 import vn.bluemoon.person.service.PersonConflictException;
 import vn.bluemoon.person.service.PersonInvalidQueryException;
 import vn.bluemoon.person.service.PersonNotFoundException;
@@ -64,8 +67,48 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         .body(ApiError.of("VALIDATION_FAILED", ex.getMessage()));
   }
 
+  // ----- Household (Lane C) -----
+
+  @ExceptionHandler(HouseholdNotFoundException.class)
+  ResponseEntity<ApiError> handleHouseholdNotFound(HouseholdNotFoundException ex) {
+    return ResponseEntity.status(HttpStatus.NOT_FOUND)
+        .body(ApiError.of("RESOURCE_NOT_FOUND", ex.getMessage()));
+  }
+
+  @ExceptionHandler(HouseholdConflictException.class)
+  ResponseEntity<ApiError> handleHouseholdConflict(HouseholdConflictException ex) {
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(ApiError.of(ex.getCode(), ex.getMessage()));
+  }
+
+  @ExceptionHandler(HouseholdValidationException.class)
+  ResponseEntity<ApiError> handleHouseholdValidation(HouseholdValidationException ex) {
+    return ResponseEntity.unprocessableEntity()
+        .body(ApiError.of("VALIDATION_FAILED", ex.getMessage()));
+  }
+
+  // ----- Data integrity fallback (race-condition safety net) -----
+
   @ExceptionHandler(DataIntegrityViolationException.class)
   ResponseEntity<ApiError> handleDataConflict(DataIntegrityViolationException ex) {
+    String message = ex.getMostSpecificCause() != null
+        ? ex.getMostSpecificCause().getMessage()
+        : null;
+    if (message != null && message.contains("uq_household_membership_person_period")) {
+      return ResponseEntity.status(HttpStatus.CONFLICT)
+          .body(ApiError.of("HOUSEHOLD_MEMBERSHIP_OVERLAP",
+              "This person already has an overlapping household membership."));
+    }
+    if (message != null && message.contains("fk_household_head_term_membership")) {
+      return ResponseEntity.status(HttpStatus.CONFLICT)
+          .body(ApiError.of("HOUSEHOLD_HEAD_CONFLICT",
+              "The head term is not covered by a membership period."));
+    }
+    if (message != null && message.contains("uq_household_head_term_household_period")) {
+      return ResponseEntity.status(HttpStatus.CONFLICT)
+          .body(ApiError.of("HOUSEHOLD_HEAD_CONFLICT",
+              "The household already has an open head term."));
+    }
     return ResponseEntity.status(HttpStatus.CONFLICT)
         .body(ApiError.of("DATA_CONFLICT", "The change conflicts with existing data."));
   }
