@@ -3197,6 +3197,447 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/payment-receipts:
+    get:
+      operationId: listPaymentReceipts
+      summary: List mandatory-fee payment receipts
+      description: >
+        Returns mandatory-fee receipts with their allocation lines and derived
+        status (EFFECTIVE, or REVERSED once a reversal exists). Filters:
+        receiptNumber (case-insensitive substring), paymentMethod, status, and
+        an inclusive paidFrom/paidTo range of business dates in
+        Asia/Ho_Chi_Minh. Allowed sort fields are paidAt, receiptNumber, and
+        totalAmount; the default is paidAt descending with id descending as the
+        tie-breaker. Requires ACCOUNT_ADMIN or STAFF (FR-AUTH-014).
+      tags:
+        - Payment Receipts
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/ReceiptNumberFilter"
+        - $ref: "#/components/parameters/PaymentMethodFilter"
+        - $ref: "#/components/parameters/ReceiptStatusFilter"
+        - $ref: "#/components/parameters/ReceiptPaidFrom"
+        - $ref: "#/components/parameters/ReceiptPaidTo"
+      responses:
+        "200":
+          description: Paginated list of mandatory-fee receipts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentReceiptListResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "422":
+          description: "VALIDATION_FAILED: unsupported method, status, or sort field; page size outside 1-100; or paidFrom after paidTo."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createPaymentReceipt
+      summary: Record a mandatory-fee receipt
+      description: >
+        Atomically creates one immutable receipt and its allocation lines
+        (FR-PAY-001/002). The collecting account is the authenticated caller.
+        The number is taken from the PAY sequence. totalAmount must equal the
+        sum of the allocation lines (422 ALLOCATION_TOTAL_MISMATCH), a charge
+        may appear once per receipt, and no line may exceed the charge's
+        outstanding amount after earlier non-reversed receipts (409
+        ALLOCATION_EXCEEDS_OUTSTANDING). Only ACTIVE charges can be paid (409
+        CHARGE_NOT_PAYABLE). Partial payment and several receipts per charge
+        are allowed; overpayment is never allowed (FR-PAY-005). paidAt defaults
+        to the current instant and may not lie in the future. The affected
+        charges are locked for the duration of the transaction, so concurrent
+        receipts cannot jointly overpay a charge or race with voiding.
+      tags:
+        - Payment Receipts
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentReceiptCreateRequest"
+      responses:
+        "201":
+          description: Receipt recorded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentReceiptResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "409":
+          description: "ALLOCATION_EXCEEDS_OUTSTANDING or CHARGE_NOT_PAYABLE: a line is larger than the charge's outstanding amount, or the charge is void."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "VALIDATION_FAILED or ALLOCATION_TOTAL_MISMATCH: a missing or malformed field, a duplicate charge line, an unknown charge or payer, a blank payer name, a future paidAt, or an allocation sum that differs from totalAmount."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/payment-receipts/{id}:
+    get:
+      operationId: getPaymentReceipt
+      summary: Get one mandatory-fee receipt
+      description: Returns one receipt with its allocation lines and, when reversed, the reversal record.
+      tags:
+        - Payment Receipts
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PaymentReceiptId"
+      responses:
+        "200":
+          description: Receipt found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentReceiptResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: no receipt exists for this id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/payment-receipts/{id}/reverse:
+    post:
+      operationId: reversePaymentReceipt
+      summary: Reverse a mandatory-fee receipt
+      description: >
+        Records the one allowed reversal of a receipt with a nonblank reason
+        (FR-PAY-003). The receipt and its allocations are never changed or
+        deleted; a reversed receipt contributes nothing to any charge, so the
+        charges' outstanding amounts reopen. A second reversal returns 409
+        RECEIPT_ALREADY_REVERSED.
+      tags:
+        - Payment Receipts
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PaymentReceiptId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReceiptReverseRequest"
+      responses:
+        "200":
+          description: Receipt reversed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentReceiptResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: no receipt exists for this id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "RECEIPT_ALREADY_REVERSED: the receipt already has a reversal."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "VALIDATION_FAILED: the reason is missing or blank."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/contribution-receipts:
+    get:
+      operationId: listContributionReceipts
+      summary: List voluntary-contribution receipts
+      description: >
+        Returns contribution receipts with their campaign, household,
+        apartment, and derived status. Filters: receiptNumber, campaignId,
+        householdId, paymentMethod, status, and an inclusive paidFrom/paidTo
+        range of business dates in Asia/Ho_Chi_Minh. Allowed sort fields are
+        paidAt, receiptNumber, and amount; the default is paidAt descending
+        with id descending as the tie-breaker.
+      tags:
+        - Contribution Receipts
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/ReceiptNumberFilter"
+        - $ref: "#/components/parameters/ContributionCampaignFilter"
+        - $ref: "#/components/parameters/ContributionHouseholdFilter"
+        - $ref: "#/components/parameters/PaymentMethodFilter"
+        - $ref: "#/components/parameters/ReceiptStatusFilter"
+        - $ref: "#/components/parameters/ReceiptPaidFrom"
+        - $ref: "#/components/parameters/ReceiptPaidTo"
+      responses:
+        "200":
+          description: Paginated list of contribution receipts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContributionReceiptListResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "422":
+          description: "VALIDATION_FAILED: unsupported method, status, or sort field; page size outside 1-100; or paidFrom after paidTo."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createContributionReceipt
+      summary: Record a voluntary-contribution receipt
+      description: >
+        Creates one immutable receipt for one campaign and one household
+        (FR-PAY-004); it never shares a receipt with mandatory fees and creates
+        no debt. The number is taken from the CON sequence. The campaign must be
+        ACTIVE (409 CAMPAIGN_NOT_ACTIVE) and the business date of paidAt must lie
+        within the campaign dates (422 CONTRIBUTION_OUTSIDE_CAMPAIGN_PERIOD). The
+        household must occupy an apartment on that business date; the covering
+        occupancy is stored on the receipt (422
+        CONTRIBUTION_OUTSIDE_OCCUPANCY). paidAt defaults to the current instant
+        and may not lie in the future.
+      tags:
+        - Contribution Receipts
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContributionReceiptCreateRequest"
+      responses:
+        "201":
+          description: Contribution receipt recorded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContributionReceiptResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "409":
+          description: "CAMPAIGN_NOT_ACTIVE: the campaign is DRAFT, CLOSED, or CANCELLED."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "VALIDATION_FAILED, CONTRIBUTION_OUTSIDE_CAMPAIGN_PERIOD, or CONTRIBUTION_OUTSIDE_OCCUPANCY: a malformed field, an unknown campaign, household, or payer, a future paidAt, a payment date outside the campaign, or a household that does not occupy an apartment on that date."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/contribution-receipts/{id}:
+    get:
+      operationId: getContributionReceipt
+      summary: Get one voluntary-contribution receipt
+      description: Returns one contribution receipt and, when reversed, the reversal record.
+      tags:
+        - Contribution Receipts
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ContributionReceiptId"
+      responses:
+        "200":
+          description: Receipt found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContributionReceiptResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: no contribution receipt exists for this id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/contribution-receipts/{id}/reverse:
+    post:
+      operationId: reverseContributionReceipt
+      summary: Reverse a voluntary-contribution receipt
+      description: >
+        Records the one allowed reversal with a nonblank reason. The receipt is
+        retained; a reversed receipt contributes zero to campaign totals and no
+        longer blocks cancellation of its campaign.
+      tags:
+        - Contribution Receipts
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ContributionReceiptId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReceiptReverseRequest"
+      responses:
+        "200":
+          description: Contribution receipt reversed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContributionReceiptResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "404":
+          description: "RESOURCE_NOT_FOUND: no contribution receipt exists for this id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "RECEIPT_ALREADY_REVERSED: the receipt already has a reversal."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "VALIDATION_FAILED: the reason is missing or blank."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/statistics/mandatory-fees:
+    get:
+      operationId: getMandatoryFeeStatistics
+      summary: Mandatory-fee collection statistics
+      description: >
+        Computes, from transactional records, one row per billing month and fee
+        type: the amount due of ACTIVE charges, the net collected amount from
+        allocations of non-reversed receipts, the outstanding amount, and the
+        collection rate (FR-STAT-001). Voided charges and reversed receipts
+        contribute nothing. collectionRate is netCollected divided by amountDue
+        rounded HALF_UP to four decimals, or null when nothing is due. The
+        response also carries totals across all returned rows. Rows are ordered
+        by billingMonth ascending, then feeCode. No persistent summary table is
+        used.
+      tags:
+        - Statistics
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BillingMonthFrom"
+        - $ref: "#/components/parameters/BillingMonthTo"
+        - $ref: "#/components/parameters/FeeCodeFilter"
+      responses:
+        "200":
+          description: Collection statistics by month and fee type.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MandatoryFeeStatisticsResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "422":
+          description: "VALIDATION_FAILED: monthFrom or monthTo is not the first day of a month, monthFrom is after monthTo, or feeCode is unsupported."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/statistics/contributions:
+    get:
+      operationId: getContributionStatistics
+      summary: Voluntary-contribution statistics
+      description: >
+        Computes, from non-reversed contribution receipts, the net amount and
+        receipt count per campaign for the requested paid-date range
+        (FR-STAT-002). paidFrom and paidTo are inclusive business dates in
+        Asia/Ho_Chi_Minh; omit either for an open bound. Campaigns without a
+        receipt in the range are listed with zero so progress against the
+        optional target is visible; DRAFT and CANCELLED campaigns are omitted
+        unless they have a counted receipt. Rows are ordered by campaign start
+        date descending, then name.
+      tags:
+        - Statistics
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ReceiptPaidFrom"
+        - $ref: "#/components/parameters/ReceiptPaidTo"
+        - $ref: "#/components/parameters/ContributionCampaignFilter"
+      responses:
+        "200":
+          description: Contribution totals per campaign.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContributionStatisticsResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "422":
+          description: "VALIDATION_FAILED: paidFrom is after paidTo."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
 components:
   responses:
     ApartmentMalformedRequest:
@@ -3492,6 +3933,64 @@ components:
       description: Derived payment state from non-reversed allocations and the cycle due date; omit to include all states.
       schema:
         $ref: "#/components/schemas/MandatoryChargePaymentStatus"
+    PaymentReceiptId:
+      name: id
+      in: path
+      required: true
+      description: Mandatory-fee receipt UUID.
+      schema:
+        $ref: "#/components/schemas/ResourceId"
+    ContributionReceiptId:
+      name: id
+      in: path
+      required: true
+      description: Contribution receipt UUID.
+      schema:
+        $ref: "#/components/schemas/ResourceId"
+    ReceiptNumberFilter:
+      name: receiptNumber
+      in: query
+      description: Case-insensitive substring of the receipt number, for example PAY-0000.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 32
+    PaymentMethodFilter:
+      name: paymentMethod
+      in: query
+      description: Exact payment method; omit to include both.
+      schema:
+        $ref: "#/components/schemas/PaymentMethod"
+    ReceiptStatusFilter:
+      name: status
+      in: query
+      description: EFFECTIVE for receipts without a reversal, REVERSED for reversed receipts; omit for both.
+      schema:
+        $ref: "#/components/schemas/ReceiptStatus"
+    ReceiptPaidFrom:
+      name: paidFrom
+      in: query
+      description: Inclusive lower bound on the business date of paidAt in Asia/Ho_Chi_Minh.
+      schema:
+        $ref: "#/components/schemas/CampaignDate"
+    ReceiptPaidTo:
+      name: paidTo
+      in: query
+      description: Inclusive upper bound on the business date of paidAt in Asia/Ho_Chi_Minh.
+      schema:
+        $ref: "#/components/schemas/CampaignDate"
+    ContributionCampaignFilter:
+      name: campaignId
+      in: query
+      description: Only receipts or totals of this contribution campaign.
+      schema:
+        $ref: "#/components/schemas/ResourceId"
+    ContributionHouseholdFilter:
+      name: householdId
+      in: query
+      description: Only contribution receipts of this household.
+      schema:
+        $ref: "#/components/schemas/ResourceId"
   securitySchemes:
     bearerAuth:
       type: http
@@ -5329,3 +5828,429 @@ components:
               items:
                 $ref: "#/components/schemas/MandatoryChargeResponse"
       description: Paginated list of mandatory charges.
+    PaymentMethod:
+      type: string
+      enum:
+        - CASH
+        - BANK_TRANSFER
+      description: Payment methods supported by v1.0 (FR-PAY-001).
+    ReceiptStatus:
+      type: string
+      enum:
+        - EFFECTIVE
+        - REVERSED
+      description: Derived from the existence of a reversal; receipts are never edited or deleted.
+    ReceiptAmount:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 1000000000000
+      description: Positive whole VND.
+    PaymentAllocationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - mandatoryChargeId
+        - amount
+      properties:
+        mandatoryChargeId:
+          $ref: "#/components/schemas/ResourceId"
+        amount:
+          $ref: "#/components/schemas/ReceiptAmount"
+      description: One positive amount applied to one ACTIVE charge.
+    PaymentReceiptCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - totalAmount
+        - paymentMethod
+        - payerName
+        - allocations
+      properties:
+        totalAmount:
+          $ref: "#/components/schemas/ReceiptAmount"
+        paidAt:
+          $ref: "#/components/schemas/Timestamp"
+        paymentMethod:
+          $ref: "#/components/schemas/PaymentMethod"
+        paymentReference:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '\S'
+          description: Optional bank or reference identifier.
+        payerName:
+          type: string
+          minLength: 1
+          pattern: '\S'
+          description: Nonblank payer name preserved on the receipt.
+        payerPersonId:
+          $ref: "#/components/schemas/ResourceId"
+        note:
+          type: string
+          minLength: 1
+          pattern: '\S'
+          description: Optional receipt note.
+        allocations:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/PaymentAllocationRequest"
+      description: Records one mandatory-fee receipt allocated across one or more ACTIVE charges.
+    PaymentAllocationResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - mandatoryChargeId
+        - apartmentId
+        - apartmentCode
+        - billingMonth
+        - feeCode
+        - amount
+      properties:
+        id:
+          $ref: "#/components/schemas/ResourceId"
+        mandatoryChargeId:
+          $ref: "#/components/schemas/ResourceId"
+        apartmentId:
+          $ref: "#/components/schemas/ResourceId"
+        apartmentCode:
+          type: string
+          minLength: 1
+        billingMonth:
+          $ref: "#/components/schemas/FeeMonth"
+        feeCode:
+          $ref: "#/components/schemas/FeeCode"
+        amount:
+          $ref: "#/components/schemas/ReceiptAmount"
+      description: One allocation line with the charge context needed to print the receipt.
+    ReceiptReversal:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+        - reversedAt
+        - reversedBy
+      properties:
+        reason:
+          type: string
+          minLength: 1
+        reversedAt:
+          $ref: "#/components/schemas/Timestamp"
+        reversedBy:
+          $ref: "#/components/schemas/ResourceId"
+      description: The single reversal record retained for a receipt.
+    ReceiptReverseRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          pattern: '\S'
+          description: Nonblank correction reason retained with the reversal.
+      description: Reverses one receipt without deleting it.
+    PaymentReceiptResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - receiptNumber
+        - totalAmount
+        - paidAt
+        - paymentMethod
+        - payerName
+        - collectedBy
+        - status
+        - allocations
+        - createdAt
+      properties:
+        id:
+          $ref: "#/components/schemas/ResourceId"
+        receiptNumber:
+          type: string
+          pattern: '^PAY-[0-9]{10}$'
+        totalAmount:
+          $ref: "#/components/schemas/ReceiptAmount"
+        paidAt:
+          $ref: "#/components/schemas/Timestamp"
+        paymentMethod:
+          $ref: "#/components/schemas/PaymentMethod"
+        paymentReference:
+          type: string
+        payerName:
+          type: string
+          minLength: 1
+        payerPersonId:
+          $ref: "#/components/schemas/ResourceId"
+        collectedBy:
+          $ref: "#/components/schemas/ResourceId"
+        note:
+          type: string
+        status:
+          $ref: "#/components/schemas/ReceiptStatus"
+        allocations:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/PaymentAllocationResponse"
+        reversal:
+          $ref: "#/components/schemas/ReceiptReversal"
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+      description: One immutable mandatory-fee receipt with its allocation lines.
+    PaymentReceiptListResponse:
+      allOf:
+        - $ref: "#/components/schemas/PageMetadata"
+        - type: object
+          required:
+            - items
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/PaymentReceiptResponse"
+      description: Paginated list of mandatory-fee receipts.
+    ContributionReceiptCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - campaignId
+        - householdId
+        - amount
+        - paymentMethod
+        - payerName
+      properties:
+        campaignId:
+          $ref: "#/components/schemas/ResourceId"
+        householdId:
+          $ref: "#/components/schemas/ResourceId"
+        amount:
+          $ref: "#/components/schemas/ReceiptAmount"
+        paidAt:
+          $ref: "#/components/schemas/Timestamp"
+        paymentMethod:
+          $ref: "#/components/schemas/PaymentMethod"
+        paymentReference:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '\S'
+        payerName:
+          type: string
+          minLength: 1
+          pattern: '\S'
+        payerPersonId:
+          $ref: "#/components/schemas/ResourceId"
+        note:
+          type: string
+          minLength: 1
+          pattern: '\S'
+      description: Records one voluntary contribution from one household to one campaign.
+    ContributionReceiptResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - receiptNumber
+        - campaignId
+        - campaignName
+        - householdId
+        - householdOccupancyId
+        - apartmentId
+        - apartmentCode
+        - amount
+        - paidAt
+        - paymentMethod
+        - payerName
+        - collectedBy
+        - status
+        - createdAt
+      properties:
+        id:
+          $ref: "#/components/schemas/ResourceId"
+        receiptNumber:
+          type: string
+          pattern: '^CON-[0-9]{10}$'
+        campaignId:
+          $ref: "#/components/schemas/ResourceId"
+        campaignName:
+          type: string
+          minLength: 1
+        householdId:
+          $ref: "#/components/schemas/ResourceId"
+        householdOccupancyId:
+          $ref: "#/components/schemas/ResourceId"
+        apartmentId:
+          $ref: "#/components/schemas/ResourceId"
+        apartmentCode:
+          type: string
+          minLength: 1
+        amount:
+          $ref: "#/components/schemas/ReceiptAmount"
+        paidAt:
+          $ref: "#/components/schemas/Timestamp"
+        paymentMethod:
+          $ref: "#/components/schemas/PaymentMethod"
+        paymentReference:
+          type: string
+        payerName:
+          type: string
+          minLength: 1
+        payerPersonId:
+          $ref: "#/components/schemas/ResourceId"
+        collectedBy:
+          $ref: "#/components/schemas/ResourceId"
+        note:
+          type: string
+        status:
+          $ref: "#/components/schemas/ReceiptStatus"
+        reversal:
+          $ref: "#/components/schemas/ReceiptReversal"
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+      description: One immutable voluntary-contribution receipt.
+    ContributionReceiptListResponse:
+      allOf:
+        - $ref: "#/components/schemas/PageMetadata"
+        - type: object
+          required:
+            - items
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/ContributionReceiptResponse"
+      description: Paginated list of contribution receipts.
+    MandatoryFeeStatisticsRow:
+      type: object
+      additionalProperties: false
+      required:
+        - billingMonth
+        - feeCode
+        - chargeCount
+        - amountDue
+        - netCollected
+        - outstanding
+      properties:
+        billingMonth:
+          $ref: "#/components/schemas/FeeMonth"
+        feeCode:
+          $ref: "#/components/schemas/FeeCode"
+        chargeCount:
+          type: integer
+          minimum: 0
+          description: Number of ACTIVE charges.
+        amountDue:
+          type: integer
+          format: int64
+          minimum: 0
+        netCollected:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Allocations of non-reversed receipts against ACTIVE charges.
+        outstanding:
+          type: integer
+          format: int64
+          minimum: 0
+        collectionRate:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 1
+          description: netCollected / amountDue rounded HALF_UP to four decimals; null when nothing is due.
+      description: Collection figures for one month and fee type.
+    MandatoryFeeStatisticsTotals:
+      type: object
+      additionalProperties: false
+      required:
+        - amountDue
+        - netCollected
+        - outstanding
+      properties:
+        amountDue:
+          type: integer
+          format: int64
+          minimum: 0
+        netCollected:
+          type: integer
+          format: int64
+          minimum: 0
+        outstanding:
+          type: integer
+          format: int64
+          minimum: 0
+        collectionRate:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 1
+      description: Sums of the returned rows with the overall collection rate.
+    MandatoryFeeStatisticsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - totals
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MandatoryFeeStatisticsRow"
+        totals:
+          $ref: "#/components/schemas/MandatoryFeeStatisticsTotals"
+      description: Mandatory-fee collection statistics (FR-STAT-001); not paginated because rows are bounded by months times two fee types.
+    ContributionStatisticsRow:
+      type: object
+      additionalProperties: false
+      required:
+        - campaignId
+        - campaignName
+        - campaignStatus
+        - receiptCount
+        - netAmount
+      properties:
+        campaignId:
+          $ref: "#/components/schemas/ResourceId"
+        campaignName:
+          type: string
+          minLength: 1
+        campaignStatus:
+          $ref: "#/components/schemas/ContributionCampaignStatus"
+        targetAmount:
+          type: integer
+          format: int64
+          minimum: 1
+        receiptCount:
+          type: integer
+          minimum: 0
+          description: Non-reversed receipts in the range.
+        netAmount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Sum of non-reversed receipts in the range.
+      description: Net contributions of one campaign in the requested range.
+    ContributionStatisticsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - totalNetAmount
+        - totalReceiptCount
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ContributionStatisticsRow"
+        totalNetAmount:
+          type: integer
+          format: int64
+          minimum: 0
+        totalReceiptCount:
+          type: integer
+          minimum: 0
+      description: Voluntary-contribution statistics (FR-STAT-002).

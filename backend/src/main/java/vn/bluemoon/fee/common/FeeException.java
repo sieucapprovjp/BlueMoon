@@ -24,12 +24,26 @@ public class FeeException extends RuntimeException {
         HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED", message, field, List.of());
   }
 
+  /** A 422 with its own machine-readable code, for rules the client can act on individually. */
+  public static FeeException unprocessable(String code, String field, String message) {
+    return new FeeException(HttpStatus.UNPROCESSABLE_ENTITY, code, message, field, List.of());
+  }
+
+  public static FeeException unauthenticated() {
+    return new FeeException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED",
+        "Authentication is required.", null, List.of());
+  }
+
   public static FeeException notFound(String message) {
     return new FeeException(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", message, null, List.of());
   }
 
   public static FeeException conflict(String code, String message) {
     return new FeeException(HttpStatus.CONFLICT, code, message, null, List.of());
+  }
+
+  public static FeeException conflict(String code, String field, String message) {
+    return new FeeException(HttpStatus.CONFLICT, code, message, field, List.of());
   }
 
   public static FeeException conflict(String code, String message, List<ApiError.Detail> details) {

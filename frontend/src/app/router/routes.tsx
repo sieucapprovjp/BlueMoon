@@ -3,10 +3,14 @@ import { accountRoutes } from '@/features/account/routes'
 import { apartmentRoutes } from '@/features/apartment/routes'
 import { RequireAuth } from '@/features/auth/components/RequireAuth'
 import { publicAuthRoutes } from '@/features/auth/routes'
+import { billingRoutes } from '@/features/billing/routes'
 import { campaignRoutes } from '@/features/contribution-campaign/routes'
+import { contributionReceiptRoutes } from '@/features/contribution-receipt/routes'
 import { feeRateRoutes } from '@/features/fee-rate/routes'
 import { householdRoutes } from '@/features/household/routes'
+import { paymentReceiptRoutes } from '@/features/payment-receipt/routes'
 import { personRoutes } from '@/features/person/routes'
+import { statisticsRoutes } from '@/features/statistics/routes'
 import { temporaryRecordRoutes } from '@/features/temporary-record/routes'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { ShellLayout } from '@/layouts/ShellLayout'
@@ -31,6 +35,10 @@ export function createRootRoutes(): RouteObject[] {
             ...temporaryRecordRoutes,
             ...feeRateRoutes,
             ...campaignRoutes,
+            ...billingRoutes,
+            ...paymentReceiptRoutes,
+            ...contributionReceiptRoutes,
+            ...statisticsRoutes,
             { path: '*', element: <NotFoundPage /> },
           ],
         },

@@ -60,7 +60,9 @@ public class SecurityConfig {
           auth.requestMatchers("/api/v1/apartments/**", "/api/v1/people/**", "/api/v1/households/**",
               "/api/v1/temporary-absences/**", "/api/v1/temporary-residences/**",
               "/api/v1/fee-rates/**", "/api/v1/contribution-campaigns/**",
-              "/api/v1/billing-cycles/**", "/api/v1/mandatory-charges/**")
+              "/api/v1/billing-cycles/**", "/api/v1/mandatory-charges/**",
+              "/api/v1/payment-receipts/**", "/api/v1/contribution-receipts/**",
+              "/api/v1/statistics/**")
               .hasAnyRole(Account.ROLE_ADMIN, Account.ROLE_STAFF);
           auth.anyRequest().denyAll();
         })
