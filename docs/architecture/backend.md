@@ -71,7 +71,7 @@ All code must compile for Java 17 and must not use newer Java language features.
 - The initial-administrator bootstrap reads `APP_INITIAL_ADMIN_ENABLED`, `APP_INITIAL_ADMIN_EMAIL`, and `APP_INITIAL_ADMIN_FULL_NAME` (ADR-006). It is disabled by default and runs only against an empty account store. Operator recovery is the explicit `--recover-initial-admin` startup option, never a stored setting; it rotates the pending token only while no activated administrator exists and skips with a warning otherwise.
 - Maven Wrapper 3.3.4 downloads Maven 3.9.11 with a SHA-256 check. The build targets Java 17.
 - Root launch scripts load the permitted backend settings from `.env` as literal strings. Existing process variables take precedence.
-- Hibernate validates the schema; only Flyway changes it. Migrations `V1` through `V4` establish the approved account, population, and fee-collection schema; `V4` keeps the E1 fee-configuration actor columns nullable until A6. Future changes require new immutable migrations.
+- Hibernate validates the schema; only Flyway changes it. Migrations `V1` through `V6` establish the approved account, population, and fee-collection schema; `V4` and `V5` keep the fee actor columns nullable only for rows created before A6, and `V6` adds the password-reset token table. Future changes require new immutable migrations; the next number is `V7`.
 
 ## Security
 

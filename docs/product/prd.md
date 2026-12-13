@@ -174,7 +174,7 @@ Priority uses `Must`, `Should`, `Could`, and `Won't` relative to **v1.0**.
 | --- | --- | --- | --- |
 | FR-FEE-001 | The system shall manage the fixed mandatory types `SERVICE_FEE` and `MANAGEMENT_FEE` plus voluntary contribution campaigns. Administrators shall not create another mandatory fee type in v1.0. | US-FEE-001 | Accepted (ADR-008) |
 | FR-FEE-002 | Mandatory monthly service and management charges shall equal the apartment-area snapshot multiplied by the effective rate snapshot and rounded to the nearest whole VND using `HALF_UP`. | US-FEE-002 | Accepted (ADR-008) |
-| FR-FEE-003 | Each mandatory fee type shall have effective-dated, non-overlapping VND/m²/month rates. Service rates shall be within 2,500–16,500 VND/m²/month and management rates shall be at least 7,000 VND/m²/month. No rate is seeded until an approved rate is configured. | US-FEE-002 | Accepted (ADR-008) |
+| FR-FEE-003 | Each mandatory fee type shall have effective-dated, non-overlapping VND/m²/month rates. Service rates shall be within 2,500–16,500 VND/m²/month and management rates shall be at least 7,000 VND/m²/month. No rate is seeded by a migration; the approved initial rates are entered by an opt-in setting (ADR-014). | US-FEE-002 | Accepted (ADR-008, ADR-014) |
 | FR-FEE-004 | An authorized user shall preview and then transactionally confirm a monthly billing cycle with a due date. Repeating confirmation for the same month shall not duplicate charges. | US-FEE-001, US-FEE-002 | Accepted (ADR-008) |
 | FR-FEE-005 | Each apartment shall receive one active charge per mandatory fee type and month, including vacant apartments. The owner at the first day of the month shall be the debtor for the entire month; no daily proration shall occur. | US-FEE-002 | Accepted (ADR-008) |
 | FR-FEE-006 | A mandatory charge shall preserve the apartment, debtor, area, rate, fee type, amount, and billing-period snapshots used to create it. A charge may be voided only after every receipt allocation against it has been reversed, and a replacement shall retain a link to the voided charge. | US-FEE-001, US-FEE-002 | Accepted (ADR-008) |
@@ -209,7 +209,7 @@ Priority uses `Must`, `Should`, `Could`, and `Won't` relative to **v1.0**.
 | FR-RES-004 | Population changes shall be derived from effective-dated household occupancy, membership, and head histories; the system shall not maintain a duplicate generic population-change entity. | US-POP-001 | Accepted (ADR-007) |
 | FR-RES-005 | A temporary absence shall belong to a current household member and retain its registered period, actual end, destination, reason, and `REGISTERED`, `ENDED`, or `CANCELLED` lifecycle. | US-POP-002 | Accepted (ADR-007) |
 | FR-RES-006 | A temporary residence shall belong to a person, apartment, and receiving household, retain its registered period, actual end, previous location, reason, and lifecycle, and shall not automatically create household membership. | US-POP-003 | Accepted (ADR-007) |
-| FR-RES-007 | The system shall allow the Management Board to retrieve resident/population information when it is needed for provision to competent authorities. | US-RES-001, US-SEARCH-001 | Accepted scope; export format TBD |
+| FR-RES-007 | The system shall allow the Management Board to retrieve resident/population information when it is needed for provision to competent authorities. | US-RES-001, US-SEARCH-001 | Accepted (ADR-013) |
 
 ### 8.6 Search And Statistics
 
@@ -358,8 +358,8 @@ These questions must be answered before the corresponding implementation is cons
 
 1. **Authentication completion — answered 2026-11-15 (ADR-012):** password policy of at least 8 characters with uppercase, lowercase, and digit; access tokens 30 minutes with 30-day sliding refresh sessions; Gmail SMTP with an app password; send-failure recovery through replacement links; and self-service password reset. The remaining API-shape details follow the lane A contract.
 2. **API and UI contracts:** Which endpoints, request/response shapes, sortable fields, default ordering, and screen workflows expose the approved data and behavior?
-3. **Operational data:** What approved service-fee and management-fee rates are entered before the first billing cycle? The schema intentionally seeds neither rate.
-4. **Authority export:** Is an export required for resident/population information, and if so, in which format and with which fields? [D1 decision packet](../project/plans/temporary-records-d1.md) prepared 2026-11-19; pending project leader decision, no export format approved.
+3. **Operational data — answered 2026-12-13 (ADR-014):** service fee 5,000 and management fee 7,000 VND/m²/month, effective 2027-01-01, entered by an opt-in first-deployment setting. The schema still seeds neither rate.
+4. **Authority export — answered 2026-12-13 (ADR-013):** CSV downloads of the resident roster, temporary absences and temporary residences, capped at 20,000 rows. The [D1 decision packet](../project/plans/temporary-records-d1.md) records the options considered.
 5. **v2.0 car fee:** What exact monthly car parking fee is intended by the source wording `1.200.000 nghìn đồng/xe/một tháng`?
 
 ## 15. Requirement Interpretation Rules For Agents

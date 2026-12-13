@@ -367,3 +367,47 @@ ADR-004 through ADR-006 and ADR-009 approved internal provisioning, emailed acti
 ### Consequences
 
 Lane A can implement A2–A6 without further product decisions. The contract gains two public operations, `requestPasswordReset` and `resetPassword`, whose anti-enumeration semantics must be preserved in every response. Public reset endpoints need basic throttling; the exact mechanism is decided in the A2 contract PR. The 30-day sliding refresh session favors convenience on trusted devices, so losing a device requires the administrator to disable the account, which revokes all sessions per ADR-009. Gmail app passwords depend on the Google account owner enabling two-step verification and generating the app password outside the application.
+
+## ADR-013: Provide CSV Exports For Competent Authorities
+
+- Date: 2026-12-13
+- Status: Accepted (decided by the delegate of the project leader, who asked the delivery team to choose; revisit if the receiving authority requires another format)
+
+### Context
+
+FR-RES-007 requires that the Management Board can retrieve resident and population information for competent authorities. PRD open question 4 and the [D1 decision packet](../project/plans/temporary-records-d1.md) listed four options (retrieval only, CSV, XLSX, PDF/official form) and named no recipient template. XLSX and PDF would need an approved template and a library; neither exists.
+
+### Decision
+
+1. **Format:** CSV, UTF-8 with a byte-order mark so Excel reads Vietnamese correctly, comma delimiter, header row, CRLF line ends, RFC 4180 quoting. Cells that begin with `=`, `@`, a tab or a carriage return, or with `+`/`-` when they are not plain numbers, are prefixed with an apostrophe to prevent spreadsheet formula injection. Headers and status labels are Vietnamese.
+2. **Datasets (three `GET` downloads):** the resident roster as of a business date (`/api/v1/households/export`: household members plus temporary residents, with head flag and temporary-absence presence), temporary absences (`/api/v1/temporary-absences/export`) and temporary residences (`/api/v1/temporary-residences/export`). The temporary-record exports accept the same filters and overlap semantics as the list operations.
+3. **Fields:** full name, gender, CCCD and phone, because declarations to authorities identify the person; email is never exported. Apartment code, household id, dates, status, place and reason are included for temporary records.
+4. **Defaults:** cancelled records were never in force, so they are exported only when `status=CANCELLED` is requested. Names and codes are current values, not historical snapshots.
+5. **Limit:** at most 20,000 rows. A larger result fails with `422 EXPORT_TOO_LARGE`; it is never truncated and never limited to the visible UI page.
+6. **Access and audit:** `ACCOUNT_ADMIN` and `STAFF`, like the underlying lists. Each export writes one application-log line with the dataset, row count and acting account. No audit table is added in v1.
+
+### Consequences
+
+The leader can hand the files to an authority without new infrastructure. An official form or XLSX remains possible later by adding a dataset or format; it does not change these operations. The exported CCCD and phone numbers are personal data: the files are downloaded to the operator's machine, so operators must treat them as confidential. A durable audit trail and retention policy would need a schema change and a new ADR.
+
+## ADR-014: Set The Initial Operating Fee Rates
+
+- Date: 2026-12-13
+- Status: Accepted (decided by the delegate of the project leader, who asked the delivery team to choose; these are working rates, not market data)
+
+### Context
+
+FR-FEE-003 limits service rates to 2,500–16,500 VND/m²/month and management rates to at least 7,000, and says no rate is seeded until an approved rate is configured. PRD open question 3 asked which rates are entered before the first billing cycle. The source material states a management fee "from 7,000 VND/m²" for BlueMoon and a service range, but no BlueMoon service rate.
+
+### Decision
+
+1. `MANAGEMENT_FEE`: **7,000 VND/m²/month**, the stated BlueMoon floor.
+2. `SERVICE_FEE`: **5,000 VND/m²/month**, inside the permitted range and below its midpoint, so the first bills stay modest.
+3. Both effective from **2027-01-01** with no end month.
+4. The rates are entered by the backend on a first deployment only when `APP_FEE_DEFAULT_RATES_ENABLED=true` (default `false`, like the administrator bootstrap). A fee code that already has any rate is never touched, so later changes made in the application are kept. The values can be overridden with `APP_FEE_SERVICE_RATE`, `APP_FEE_MANAGEMENT_RATE` and `APP_FEE_RATES_EFFECTIVE_FROM`. The migrations still seed nothing.
+5. Changing a rate later follows FR-FEE-003: close the current period and add a new effective-dated one. Confirmed charges keep their rate snapshot (ADR-008).
+
+### Consequences
+
+A deployment can bill its first month without manual rate entry. If the building committee approves different figures, set the environment values before the first start, or close and replace the rates in the application. Because charges snapshot the rate, correcting a wrong rate after a cycle is confirmed needs void and replacement of that cycle's charges.
+
