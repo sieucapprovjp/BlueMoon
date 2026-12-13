@@ -6,6 +6,8 @@ export interface AuthState {
   account: Account | null
   signIn: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
+  /** Replaces the cached account after a profile change. */
+  updateAccount: (account: Account) => void
 }
 
 export const AuthContext = createContext<AuthState | null>(null)

@@ -23,4 +23,18 @@ public interface RefreshSessionRepository extends JpaRepository<RefreshSession, 
   @Query("UPDATE RefreshSession s SET s.revokedAt = :at, s.revocationReason = :reason "
       + "WHERE s.tokenFamilyId = :familyId AND s.revokedAt IS NULL")
   int revokeFamily(@Param("familyId") UUID familyId, @Param("at") Instant at, @Param("reason") String reason);
+
+  /** Disable and password reset end every session of the account. */
+  @Modifying
+  @Query("UPDATE RefreshSession s SET s.revokedAt = :at, s.revocationReason = :reason "
+      + "WHERE s.accountId = :accountId AND s.revokedAt IS NULL")
+  int revokeAllForAccount(@Param("accountId") UUID accountId, @Param("at") Instant at,
+      @Param("reason") String reason);
+
+  /** Password change keeps only the caller's current token family (FR-AUTH-013). */
+  @Modifying
+  @Query("UPDATE RefreshSession s SET s.revokedAt = :at, s.revocationReason = :reason "
+      + "WHERE s.accountId = :accountId AND s.tokenFamilyId <> :keepFamilyId AND s.revokedAt IS NULL")
+  int revokeOtherFamilies(@Param("accountId") UUID accountId, @Param("keepFamilyId") UUID keepFamilyId,
+      @Param("at") Instant at, @Param("reason") String reason);
 }

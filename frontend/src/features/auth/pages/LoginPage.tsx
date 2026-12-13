@@ -1,6 +1,6 @@
 import { Alert, Button, FieldError, Form, Input, Label, TextField } from '@heroui/react'
 import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { toApiError } from '@/lib/api/errors'
 import { useAuth } from '../useAuth'
 import { validateLogin, type LoginErrors } from '../validation'
@@ -66,6 +66,9 @@ export function LoginPage() {
         <Button type="submit" variant="primary" isDisabled={submitting}>
           {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
         </Button>
+        <Link to="/forgot-password" className="text-default-500 text-sm">
+          Quên mật khẩu?
+        </Link>
       </Form>
     </main>
   )

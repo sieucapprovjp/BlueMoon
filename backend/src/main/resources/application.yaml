@@ -31,6 +31,13 @@ springdoc:
 app:
   auth:
     jwt-secret: ${APP_AUTH_JWT_SECRET:}
+  mail:
+    host: ${APP_MAIL_HOST:}
+    port: ${APP_MAIL_PORT:587}
+    username: ${APP_MAIL_USERNAME:}
+    password: ${APP_MAIL_PASSWORD:}
+    from: ${APP_MAIL_FROM:}
+    starttls: ${APP_MAIL_STARTTLS:true}
   initial-admin:
     enabled: ${APP_INITIAL_ADMIN_ENABLED:false}
     email: ${APP_INITIAL_ADMIN_EMAIL:}
