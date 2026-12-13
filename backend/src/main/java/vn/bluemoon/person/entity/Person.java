@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 import vn.bluemoon.common.id.UuidV7Generated;
+import vn.bluemoon.common.security.CurrentActor;
 import vn.bluemoon.person.service.SearchNameNormalizer;
 
 @Entity
@@ -69,12 +70,17 @@ public class Person {
     if (updatedAt == null) {
       updatedAt = now;
     }
+    UUID actor = CurrentActor.accountIdOrNull();
+    if (createdBy == null) createdBy = actor;
+    if (updatedBy == null) updatedBy = actor;
     updateSearchName();
   }
 
   @PreUpdate
   protected void onUpdate() {
     updatedAt = Instant.now();
+    UUID actor = CurrentActor.accountIdOrNull();
+    if (actor != null) updatedBy = actor;
     updateSearchName();
   }
 

@@ -1192,7 +1192,8 @@ paths:
       operationId: listApartments
       summary: List apartments with pagination and filters
       description: Returns a paginated list of apartments. Filters by code, floor, status, area range, current owner, and current household. Current relationships are evaluated on the building's business date (Asia/Ho_Chi_Minh).
-      security: []
+      security:
+        - bearerAuth: []
       tags:
         - Apartments
       parameters:
@@ -1290,7 +1291,8 @@ paths:
         apartments. Under that invariant the apartment and its first ownership
         period must be inserted atomically, and the initial owner must have a
         normalized email and CCCD.
-      security: []
+      security:
+        - bearerAuth: []
       tags:
         - Apartments
       requestBody:
@@ -1330,7 +1332,8 @@ paths:
       operationId: getApartment
       summary: Get apartment by ID
       description: Returns detailed information about a specific apartment.
-      security: []
+      security:
+        - bearerAuth: []
       tags:
         - Apartments
       parameters:
@@ -1359,7 +1362,8 @@ paths:
       operationId: updateApartment
       summary: Update apartment details
       description: Updates apartment code, floor, or area. Code changes are automatically uppercased.
-      security: []
+      security:
+        - bearerAuth: []
       tags:
         - Apartments
       parameters:
@@ -1413,7 +1417,8 @@ paths:
       operationId: retireApartment
       summary: Retire an apartment
       description: Marks an apartment as retired. Rejects already retired apartments and unfinished ownership or occupancy with 409. Unsettled-charge validation follows the fee integration.
-      security: []
+      security:
+        - bearerAuth: []
       tags:
         - Apartments
       parameters:
@@ -1449,7 +1454,8 @@ paths:
       operationId: restoreApartment
       summary: Restore a retired apartment
       description: Returns a retired apartment to active use by clearing its retirement timestamp. Slice 1 implementation checks only if already active; full validation (ownership, occupancy, charges) deferred to slice 2.
-      security: []
+      security:
+        - bearerAuth: []
       tags:
         - Apartments
       parameters:
@@ -1493,7 +1499,8 @@ paths:
         must have a normalized email and CCCD. Neither the apartment nor the new
         owner may have overlapping ownership periods. A transfer preserves the
         occupancy record and its classification.
-      security: []
+      security:
+        - bearerAuth: []
       tags:
         - Apartments
       requestBody:
@@ -1530,6 +1537,57 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/apartments/{id}/initial-owner:
+    parameters:
+      - $ref: "#/components/parameters/ApartmentId"
+    post:
+      operationId: assignInitialApartmentOwner
+      summary: Assign the first owner of an apartment
+      description: |
+        Starts the first ownership period of an apartment that has never had an owner,
+        so billing can charge it. Later changes of owner use `transferApartmentOwner`.
+        The start date is a business date and must not be in the future; it may be in the
+        past to record an owner who already held the apartment. The owner must have a
+        normalized email and CCCD and must not already own another apartment over the
+        same period.
+      security:
+        - bearerAuth: []
+      tags:
+        - Apartments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApartmentInitialOwnerRequest"
+      responses:
+        "201":
+          description: The first ownership period
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApartmentOwnershipResponse"
+        "400":
+          $ref: "#/components/responses/ApartmentMalformedRequest"
+        "404":
+          description: The apartment or owner does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The apartment is retired, already has an ownership history, the owner is archived, or the owner already owns another apartment over the period.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: The owner lacks email or CCCD, the start date is in the future, or the request fails validation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/apartments/{id}/ownership-history:
     parameters:
       - $ref: "#/components/parameters/ApartmentId"
@@ -1537,7 +1595,8 @@ paths:
       operationId: listApartmentOwnershipHistory
       summary: List apartment ownership history
       description: Returns all periods ordered by startDate descending, then id ascending. An existing apartment without ownership records returns an empty array.
-      security: []
+      security:
+        - bearerAuth: []
       tags:
         - Apartments
       responses:
@@ -1580,7 +1639,8 @@ paths:
         OWNER_OCCUPIED requires the apartment owner on startDate to be a member of
         the household on that date. Later ownership changes preserve the recorded
         occupancy type. VACANT is derived and cannot be submitted.
-      security: []
+      security:
+        - bearerAuth: []
       tags:
         - Apartments
       requestBody:
@@ -1634,7 +1694,8 @@ paths:
         endDate must be after startDate and is the first day outside the period.
         From that date, the apartment is VACANT whenever no other period covers
         the current business date. Ownership is unaffected.
-      security: []
+      security:
+        - bearerAuth: []
       tags:
         - Apartments
       requestBody:
@@ -2127,7 +2188,8 @@ paths:
       operationId: listPeople
       summary: List people with pagination and filters
       description: Returns a paginated list of people. Supports filtering by query (q), nationalId, email, phone, and status.
-      security: []
+      security:
+        - bearerAuth: []
       tags:
         - People
       parameters:
@@ -2195,7 +2257,8 @@ paths:
       operationId: createPerson
       summary: Create a new person
       description: Creates a new person record with validation for unique national ID.
-      security: []
+      security:
+        - bearerAuth: []
       tags:
         - People
       requestBody:
@@ -2235,7 +2298,8 @@ paths:
       operationId: getPerson
       summary: Get person by ID
       description: Returns detailed information about a specific person.
-      security: []
+      security:
+        - bearerAuth: []
       tags:
         - People
       parameters:
@@ -2269,7 +2333,8 @@ paths:
         cleared. Validates a unique national ID if it changed. While the person has an
         unfinished apartment ownership period, `email` and `nationalId` remain required
         and cannot be cleared.
-      security: []
+      security:
+        - bearerAuth: []
       tags:
         - People
       parameters:
@@ -2327,7 +2392,8 @@ paths:
       description: >-
         Marks a person as archived. A person with an unfinished apartment ownership
         period cannot be archived until that ownership ends.
-      security: []
+      security:
+        - bearerAuth: []
       tags:
         - People
       parameters:
@@ -2363,7 +2429,8 @@ paths:
       operationId: restorePerson
       summary: Restore an archived person
       description: Returns an archived person to active use by clearing their archive timestamp.
-      security: []
+      security:
+        - bearerAuth: []
       tags:
         - People
       parameters:
@@ -4178,6 +4245,17 @@ components:
         newOwnerId:
           $ref: "#/components/schemas/ResourceId"
         effectiveDate:
+          $ref: "#/components/schemas/ApartmentBusinessDate"
+        changeNote:
+          type: string
+          description: Optional administrative note. It is not included in the public ownership history response.
+    ApartmentInitialOwnerRequest:
+      type: object
+      required: [ownerId, startDate]
+      properties:
+        ownerId:
+          $ref: "#/components/schemas/ResourceId"
+        startDate:
           $ref: "#/components/schemas/ApartmentBusinessDate"
         changeNote:
           type: string

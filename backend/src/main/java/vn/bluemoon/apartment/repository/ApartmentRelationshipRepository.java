@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import vn.bluemoon.apartment.dto.ApartmentOccupancyResponse;
 import vn.bluemoon.apartment.dto.ApartmentOwnershipResponse;
+import vn.bluemoon.common.security.CurrentActor;
 
 @Repository
 public class ApartmentRelationshipRepository {
@@ -46,6 +47,20 @@ public class ApartmentRelationshipRepository {
         """, UUID.class, apartmentId, date).stream().findFirst().orElse(null);
   }
 
+  public boolean hasAnyOwnership(UUID apartmentId) {
+    return Boolean.TRUE.equals(jdbc.queryForObject(
+        "SELECT EXISTS (SELECT 1 FROM apartment_ownership WHERE apartment_id = ?)", Boolean.class, apartmentId));
+  }
+
+  public ApartmentOwnershipResponse startFirstOwnership(UUID apartmentId, UUID ownerId, LocalDate start, String note) {
+    return jdbc.queryForObject("""
+        INSERT INTO apartment_ownership (apartment_id, owner_person_id, valid_period, change_note, created_by)
+        VALUES (?, ?, daterange(?, NULL, '[)'), ?, ?)
+        RETURNING id, apartment_id, owner_person_id,
+          lower(valid_period) AS start_date, upper(valid_period) AS end_date
+        """, this::ownership, apartmentId, ownerId, start, note, CurrentActor.accountIdOrNull());
+  }
+
   public ApartmentOwnershipResponse transfer(
       ApartmentOwnershipResponse old, UUID ownerId, LocalDate date, String note) {
     // Separate statements force the closing write before inserting the adjacent period.
@@ -53,11 +68,11 @@ public class ApartmentRelationshipRepository {
     jdbc.update("UPDATE apartment_ownership SET valid_period = daterange(lower(valid_period), ?, '[)') WHERE id = ?",
         date, old.id());
     return jdbc.queryForObject("""
-        INSERT INTO apartment_ownership (apartment_id, owner_person_id, valid_period, change_note)
-        VALUES (?, ?, daterange(?, NULL, '[)'), ?)
+        INSERT INTO apartment_ownership (apartment_id, owner_person_id, valid_period, change_note, created_by)
+        VALUES (?, ?, daterange(?, NULL, '[)'), ?, ?)
         RETURNING id, apartment_id, owner_person_id,
           lower(valid_period) AS start_date, upper(valid_period) AS end_date
-        """, this::ownership, old.apartmentId(), ownerId, date, note);
+        """, this::ownership, old.apartmentId(), ownerId, date, note, CurrentActor.accountIdOrNull());
   }
 
   public ApartmentOccupancyResponse occupancy(UUID apartmentId, UUID id) {
@@ -69,11 +84,11 @@ public class ApartmentRelationshipRepository {
   public ApartmentOccupancyResponse startOccupancy(
       UUID apartmentId, UUID householdId, String type, LocalDate start) {
     return jdbc.queryForObject("""
-        INSERT INTO household_occupancy (apartment_id, household_id, occupancy_type, valid_period)
-        VALUES (?, ?, ?, daterange(?, NULL, '[)'))
+        INSERT INTO household_occupancy (apartment_id, household_id, occupancy_type, valid_period, created_by)
+        VALUES (?, ?, ?, daterange(?, NULL, '[)'), ?)
         RETURNING id, apartment_id, household_id, occupancy_type,
           lower(valid_period) AS start_date, upper(valid_period) AS end_date
-        """, this::occupancy, apartmentId, householdId, type, start);
+        """, this::occupancy, apartmentId, householdId, type, start, CurrentActor.accountIdOrNull());
   }
 
   public ApartmentOccupancyResponse endOccupancy(UUID id, LocalDate end) {

@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.math.BigDecimal;
 import java.util.List;
+import vn.bluemoon.apartment.dto.ApartmentInitialOwnerRequest;
 import vn.bluemoon.apartment.dto.ApartmentOwnerTransferRequest;
 import vn.bluemoon.apartment.dto.ApartmentOwnershipResponse;
 import vn.bluemoon.apartment.dto.ApartmentOccupancyRequest;
@@ -81,6 +82,13 @@ public class ApartmentController {
   public ResponseEntity<ApartmentOwnershipResponse> transferOwner(@PathVariable UUID id,
       @Valid @RequestBody ApartmentOwnerTransferRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED).body(service.transferOwner(id, request));
+  }
+
+  @PostMapping("/{id}/initial-owner")
+  @Operation(operationId = "assignInitialApartmentOwner", summary = "Assign the first owner of an apartment")
+  public ResponseEntity<ApartmentOwnershipResponse> assignInitialOwner(@PathVariable UUID id,
+      @Valid @RequestBody ApartmentInitialOwnerRequest request) {
+    return ResponseEntity.status(HttpStatus.CREATED).body(service.assignInitialOwner(id, request));
   }
 
   @GetMapping("/{id}/ownership-history")
