@@ -44,6 +44,20 @@ const CODE_MESSAGES: Record<string, string> = {
   CAMPAIGN_STATE_CONFLICT: 'Đợt ủng hộ không ở trạng thái cho phép thao tác này.',
   CAMPAIGN_HAS_CONTRIBUTIONS:
     'Đợt ủng hộ đã có phiếu đóng góp chưa hủy nên không thể hủy; hãy đóng đợt thay vì hủy.',
+  FEE_RATE_MISSING: 'Chưa cấu hình mức phí hiệu lực cho tháng này. Hãy thêm mức phí trước.',
+  APARTMENT_WITHOUT_OWNER:
+    'Có căn hộ chưa có chủ sở hữu vào ngày đầu tháng nên chưa thể chốt kỳ thu.',
+  CHARGE_ALREADY_VOID: 'Khoản phí này đã bị hủy.',
+  CHARGE_HAS_EFFECTIVE_ALLOCATION:
+    'Khoản phí đã được thu bởi phiếu chưa hoàn tác; hãy hoàn tác phiếu trước khi hủy khoản phí.',
+  CHARGE_NOT_PAYABLE: 'Khoản phí đã bị hủy nên không thể thu tiền.',
+  ALLOCATION_EXCEEDS_OUTSTANDING:
+    'Có khoản thu vượt quá số còn lại của khoản phí. Hãy tải lại và nhập lại số tiền.',
+  ALLOCATION_TOTAL_MISMATCH: 'Tổng các dòng phân bổ không khớp với tổng phiếu thu.',
+  RECEIPT_ALREADY_REVERSED: 'Phiếu này đã được hoàn tác trước đó.',
+  CAMPAIGN_NOT_ACTIVE: 'Chỉ đợt ủng hộ đang diễn ra mới nhận đóng góp.',
+  CONTRIBUTION_OUTSIDE_CAMPAIGN_PERIOD: 'Ngày nộp tiền nằm ngoài thời gian của đợt ủng hộ.',
+  CONTRIBUTION_OUTSIDE_OCCUPANCY: 'Hộ gia đình không cư trú tại căn hộ nào vào ngày nộp tiền.',
   UNAUTHENTICATED: 'Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.',
   ACCESS_DENIED: 'Bạn không có quyền thực hiện thao tác này.',
   DATA_CONFLICT: 'Dữ liệu bị trùng hoặc xung đột với dữ liệu hiện có.',

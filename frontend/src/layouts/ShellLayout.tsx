@@ -9,7 +9,7 @@ export function ShellLayout() {
     <div className="flex min-h-screen flex-col">
       <header className="flex items-center gap-6 border-b border-default px-6 py-3">
         <span className="text-lg font-semibold">BlueMoon</span>
-        <nav aria-label="Điều hướng chính" className="flex gap-6">
+        <nav aria-label="Điều hướng chính" className="flex flex-wrap gap-x-6 gap-y-2">
           <NavLink
             to="/apartments"
             className={({ isActive }) =>
@@ -65,6 +65,38 @@ export function ShellLayout() {
             }
           >
             Ủng hộ
+          </NavLink>
+          <NavLink
+            to="/billing"
+            className={({ isActive }) =>
+              isActive ? 'text-primary text-sm font-medium' : 'text-default-500 text-sm'
+            }
+          >
+            Kỳ thu
+          </NavLink>
+          <NavLink
+            to="/payment-receipts"
+            className={({ isActive }) =>
+              isActive ? 'text-primary text-sm font-medium' : 'text-default-500 text-sm'
+            }
+          >
+            Phiếu thu
+          </NavLink>
+          <NavLink
+            to="/contribution-receipts"
+            className={({ isActive }) =>
+              isActive ? 'text-primary text-sm font-medium' : 'text-default-500 text-sm'
+            }
+          >
+            Phiếu đóng góp
+          </NavLink>
+          <NavLink
+            to="/statistics"
+            className={({ isActive }) =>
+              isActive ? 'text-primary text-sm font-medium' : 'text-default-500 text-sm'
+            }
+          >
+            Thống kê
           </NavLink>
           {account?.role === 'ACCOUNT_ADMIN' ? (
             <NavLink
