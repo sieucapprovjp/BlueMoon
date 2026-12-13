@@ -3,6 +3,7 @@ package vn.bluemoon.temporaryrecord;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -145,5 +146,46 @@ class TemporaryRecordWebTest {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.error.code").value("TEMPORARY_RECORD_STATE_CONFLICT"))
         .andExpect(jsonPath("$.error.requestId").isNotEmpty());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"absences", "residences"})
+  void updateRejectsBlankTextIdentityLifecycleAndUnknownFields(String kind) throws Exception {
+    String path = "/api/v1/temporary-" + kind + "/" + UUID.randomUUID();
+    String place = kind.equals("absences") ? "destination" : "previousLocation";
+    for (String field : new String[] {"reason", place}) {
+      mvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content("{\"" + field + "\":\" \\t\"}"))
+          .andExpect(status().isUnprocessableEntity());
+    }
+    for (String field : new String[] {"personId", "householdId", "apartmentId", "status", "actualEndDate",
+        "id", "createdBy", "unexpected"}) {
+      mvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON)
+          .content("{\"reason\":\"ok\",\"" + field + "\":\"x\"}")).andExpect(status().isUnprocessableEntity());
+    }
+    verifyNoInteractions(service);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"absences", "residences"})
+  void updateReturns400ForNullsBadDatesAndMalformedIds(String kind) throws Exception {
+    String path = "/api/v1/temporary-" + kind + "/" + UUID.randomUUID();
+    for (String body : new String[] {"{\"reason\":null}", "{\"startDate\":null}", "{\"startDate\":\"2026-02-30\"}",
+        "{\"reason\":123}", "{"}) {
+      mvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+    }
+    mvc.perform(patch("/api/v1/temporary-" + kind + "/not-a-uuid").contentType(MediaType.APPLICATION_JSON)
+        .content("{\"reason\":\"ok\"}")).andExpect(status().isBadRequest());
+    verifyNoInteractions(service);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"absences", "residences"})
+  void updateAcceptsAPartialBodyAndRequiresAuthentication(String kind) throws Exception {
+    String path = "/api/v1/temporary-" + kind + "/" + UUID.randomUUID();
+    org.mockito.Mockito.when(service.update(any(), any(), any()))
+        .thenThrow(TemporaryRecordException.stateConflict());
+    mvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content("{\"expectedEndDate\":\"2026-11-30\"}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("TEMPORARY_RECORD_STATE_CONFLICT"));
   }
 }

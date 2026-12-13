@@ -3,8 +3,10 @@ import {
   EMPTY_FORM_VALUES,
   toAbsenceRequest,
   toResidenceRequest,
+  toUpdateBody,
   validateEndDate,
   validateTemporaryRecord,
+  validateTemporaryRecordEdit,
   type TemporaryRecordFormValues,
 } from './validation'
 
@@ -100,5 +102,54 @@ describe('temporary record validation', () => {
     expect(validateEndDate('', '2026-11-10')).toBeDefined()
     expect(validateEndDate('2026-11-10', '2026-11-10')).toBeDefined()
     expect(validateEndDate('2026-11-11', '2026-11-10')).toBeUndefined()
+  })
+})
+
+describe('record edit validation', () => {
+  const original = {
+    startDate: '2026-11-10',
+    expectedEndDate: '2026-11-20',
+    place: 'Đà Nẵng',
+    reason: 'Thăm gia đình',
+  }
+
+  it('applies the registration rules to the editable fields only', () => {
+    expect(
+      validateTemporaryRecordEdit(
+        'absence',
+        { ...original, expectedEndDate: '2026-11-10' },
+        original,
+      ),
+    ).toEqual({ expectedEndDate: 'Ngày kết thúc dự kiến phải sau ngày bắt đầu.' })
+    expect(
+      validateTemporaryRecordEdit('absence', { ...original, place: ' ', reason: '' }, original),
+    ).toEqual({ place: 'Vui lòng nhập nơi đến.', reason: 'Vui lòng nhập lý do.' })
+    expect(
+      validateTemporaryRecordEdit('residence', { ...original, place: '' }, original).place,
+    ).toBe('Vui lòng nhập nơi ở trước đây.')
+  })
+
+  it('refuses to save when nothing changed', () => {
+    expect(validateTemporaryRecordEdit('absence', { ...original }, original)).toEqual({
+      form: 'Chưa có thay đổi nào để lưu.',
+    })
+    expect(
+      validateTemporaryRecordEdit('absence', { ...original, reason: '  Thăm gia đình ' }, original),
+    ).toEqual({ form: 'Chưa có thay đổi nào để lưu.' })
+  })
+
+  it('sends only the changed fields under the kind-specific place name', () => {
+    const edited = { ...original, expectedEndDate: '2026-11-25', place: ' Huế ' }
+    expect(toUpdateBody('absence', edited, original)).toEqual({
+      expectedEndDate: '2026-11-25',
+      destination: 'Huế',
+    })
+    expect(toUpdateBody('residence', edited, original)).toEqual({
+      expectedEndDate: '2026-11-25',
+      previousLocation: 'Huế',
+    })
+    expect(toUpdateBody('absence', { ...original, reason: 'Khác' }, original)).toEqual({
+      reason: 'Khác',
+    })
   })
 })

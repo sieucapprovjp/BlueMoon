@@ -171,7 +171,7 @@ describe('TemporaryRecordListPage', () => {
     expect(mockedList).toHaveBeenCalledWith('absence', { page: 0, size: 20 })
   })
 
-  it('offers end and cancel only for registered records', async () => {
+  it('offers edit, end and cancel only for registered records', async () => {
     mockedList.mockResolvedValueOnce(
       flat([absence(), absence({ id: 'absence-2', status: 'ENDED', actualEndDate: '2026-11-15' })]),
     )
@@ -179,6 +179,7 @@ describe('TemporaryRecordListPage', () => {
     renderList('absence')
     await screen.findAllByText('Nguyen Van A')
 
+    expect(screen.getAllByRole('button', { name: /^Sửa khai báo tạm vắng/ })).toHaveLength(1)
     expect(screen.getAllByRole('button', { name: /^Kết thúc khai báo tạm vắng/ })).toHaveLength(1)
     expect(screen.getAllByRole('button', { name: /^Hủy khai báo tạm vắng/ })).toHaveLength(1)
     expect(screen.getAllByRole('button', { name: /^Xem chi tiết/ })).toHaveLength(2)

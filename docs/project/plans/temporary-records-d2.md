@@ -8,7 +8,7 @@ Branch `feature/d2-temporary-records-completion` is based on `origin/main` `22e6
 
 ## Implemented Behavior
 
-- Eight D1 operations: register/list/end/cancel for absence and residence, in `vn.bluemoon.temporaryrecord`.
+- Ten operations: register/list/end/cancel for absence and residence plus the later `PATCH` edit (see "Edit" below), in `vn.bluemoon.temporaryrecord`.
 - Validate required fields and nonblank text, exact ISO date strings, unknown request properties, UUID parsing, date ordering, pagination and a sort allowlist. Unknown request fields return `422`; malformed JSON, types or dates return `400`. Jackson changes are scoped to D2 request DTOs.
 - Registration creates `REGISTERED` records with database-generated UUIDv7/audit instants. Absence requires current membership on the building date (`Asia/Ho_Chi_Minh`). Residence references an existing person, household and apartment and never creates membership.
 - PostgreSQL's generated `effective_period` and temporal FKs enforce full membership/occupancy coverage, including coverage across adjacent parent periods. V2's per-person exclusion constraints prevent same-type non-cancelled overlap; touching endpoints are allowed. No additional cross-type exclusion is introduced.
@@ -60,14 +60,24 @@ Still pending: B/C interface review; end-to-end integration through actual C3/B3
 
 ## D3 Frontend
 
-Implemented in `frontend/src/features/temporary-record` (API boundary, TanStack Query hooks, filter/validation helpers, HeroUI components, Vietnamese copy) with routes `/temporary-absences`, `/temporary-absences/new`, `/temporary-residences`, `/temporary-residences/new` and shell navigation links "Tạm vắng" and "Tạm trú". It calls only the eight D1/D2 operations.
+Implemented in `frontend/src/features/temporary-record` (API boundary, TanStack Query hooks, filter/validation helpers, HeroUI components, Vietnamese copy) with routes `/temporary-absences`, `/temporary-absences/new`, `/temporary-residences`, `/temporary-residences/new` and shell navigation links "Tạm vắng" and "Tạm trú". It calls the D1/D2 operations, including the edit `PATCH`.
 
 - **List:** one page component per kind with status, person, household and date-range filters, flat pagination (`page`, `size`, `totalElements`, `totalPages`), and loading, empty, filtered-empty and error-with-retry states. Person names and apartment codes are resolved through the person and apartment modules' `getPerson`/`getApartment`; unresolved ids fall back to the raw id.
 - **Register:** cư dân is picked through the people list API (active people, name search) and the apartment through the apartment list API (active apartments, code search). Client validation mirrors the request schemas (required fields, UUID, non-blank text, `expectedEndDate` after `startDate`); backend `422`/`409`/`404` responses map to field errors or a form alert, including the overlap and state-conflict codes.
 - **Detail:** a dialog over the list item. The contract defines no detail operation, so no extra request is made.
 - **End / cancel:** only for `REGISTERED` rows. End asks for `actualEndDate` (after `startDate`); cancel uses a confirmation dialog. Both invalidate the kind's list queries.
-- **No edit:** the contract has no update operation (a record is registered, then ended or cancelled), so none was invented.
+- **Edit:** a "Sửa" button on `REGISTERED` rows opens a dialog pre-filled from the list item (there is still no detail operation), sends only the changed fields, and refuses an unchanged save. See "Edit" below.
 - **Household input:** the household is chosen with `HouseholdPicker`, backed by the C3 household list API (active households when registering, all when filtering). The detail dialog still shows the household id.
 - **Security:** the screens sit behind `RequireAuth` (A6); see `docs/architecture/frontend.md`. Both backend roles may use them, so no role-based hiding is needed.
 
 Frontend verification (Node 24): `npm run lint`, `format:check`, `typecheck`, `build` and `test` pass; 36 new Vitest cases cover the API boundary, filters, validation, list page, register form, detail, end and cancel dialogs, and routing. On 2026-12-10, with a throwaway PostgreSQL 18.7, `bash scripts/backend.sh verify` passed (59 unit/web and 61 integration tests, including 27 `TemporaryRecordIT` cases), and curl against the running backend confirmed the flat list payload, CORS for the frontend origin, and the `422`/`400`/`404` error envelopes. The browser UI has not been driven against a running backend; component behavior is covered by the Vitest suite only.
+
+## Edit (`PATCH /api/v1/temporary-absences/{id}`, `/temporary-residences/{id}`)
+
+Added on request so a registration can be corrected without cancelling it (2026-12-13).
+
+- **Contract:** `updateTemporaryAbsence` and `updateTemporaryResidence` take `TemporaryAbsenceUpdateRequest` / `TemporaryResidenceUpdateRequest` (partial, `minProperties: 1`, `additionalProperties: false`). Editable: `startDate`, `expectedEndDate`, `destination` or `previousLocation`, `reason`. The person, household, apartment and lifecycle fields are rejected with `422`; to change them, cancel and register again. This keeps the registered-person and coverage rules in one place.
+- **Rules:** only `REGISTERED` records (otherwise `409 TEMPORARY_RECORD_STATE_CONFLICT`); an empty body is `422`; an explicit `null` or a non-string is `400`; the merged `expectedEndDate` must be after `startDate`. Coverage and overlap are not re-implemented: the write goes through the same `V2` range, temporal foreign key and exclusion constraint as registration and `end`, so failures surface as `422` (gap) or `409 TEMPORARY_RECORD_OVERLAP`, and the row is unchanged. The record is locked `FOR UPDATE` first, so it serialises with `end`/`cancel`.
+- **Audit:** `updated_at` and `updated_by` (from `CurrentActor`) change; `created_*` do not.
+- **Not rechecked:** unlike registration, an absence edit does not require the person to be a member *today*; the full-period coverage constraint is the rule, because the person may legitimately have joined the household after the start date was first registered.
+- **Verification (2026-12-13):** contract tests, backend unit/web tests and 33 `TemporaryRecordIT` cases on PostgreSQL 18.7 (six new edit cases), and the frontend suite pass. The browser UI was not driven against a running backend.

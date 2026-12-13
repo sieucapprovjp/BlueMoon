@@ -658,6 +658,75 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/temporary-absences/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TemporaryRecordId'
+    patch:
+      operationId: updateTemporaryAbsence
+      summary: Edit a registered temporary absence
+      description: >-
+        Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Partial update
+        of a REGISTERED record: only the supplied fields change and at least one must be supplied. Editable
+        fields are startDate, expectedEndDate, destination and reason; the person, household and
+        lifecycle fields cannot be changed (cancel and register again instead). The resulting
+        expectedEndDate must be after startDate. The full effective period is revalidated for membership/occupancy
+        coverage and non-overlap with the same rules as registration. ENDED and CANCELLED records
+        return 409. Calendar dates use Asia/Ho_Chi_Minh.
+      tags:
+        - Temporary Absences
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemporaryAbsenceUpdateRequest'
+      responses:
+        '200':
+          description: Updated record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemporaryAbsenceResponse'
+        '400':
+          description: 'MALFORMED_REQUEST: malformed JSON, UUID, or date syntax.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid authentication.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'RESOURCE_NOT_FOUND: the temporary record does not exist.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'TEMPORARY_RECORD_STATE_CONFLICT: the record is not REGISTERED; or TEMPORARY_RECORD_OVERLAP:
+            the new period overlaps a non-cancelled period of the same type for this person.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 'VALIDATION_FAILED: no field supplied, blank text, invalid date ordering, or the new
+            effective period is not fully covered by the required membership/occupancy.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/temporary-absences/{id}/end:
     parameters:
       - $ref: '#/components/parameters/TemporaryRecordId'
@@ -896,6 +965,75 @@ paths:
         '422':
           description: 'VALIDATION_FAILED: missing/blank required fields, invalid date ordering, or
             the effective period is not fully covered by the required membership/occupancy.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/temporary-residences/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TemporaryRecordId'
+    patch:
+      operationId: updateTemporaryResidence
+      summary: Edit a registered temporary residence
+      description: >-
+        Requires a bearer access token for ACCOUNT_ADMIN or STAFF (FR-AUTH-014, A6). Partial update
+        of a REGISTERED record: only the supplied fields change and at least one must be supplied. Editable
+        fields are startDate, expectedEndDate, previousLocation and reason; the person, household, apartment and
+        lifecycle fields cannot be changed (cancel and register again instead). The resulting
+        expectedEndDate must be after startDate. The full effective period is revalidated for membership/occupancy
+        coverage and non-overlap with the same rules as registration. ENDED and CANCELLED records
+        return 409. Calendar dates use Asia/Ho_Chi_Minh.
+      tags:
+        - Temporary Residences
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemporaryResidenceUpdateRequest'
+      responses:
+        '200':
+          description: Updated record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemporaryResidenceResponse'
+        '400':
+          description: 'MALFORMED_REQUEST: malformed JSON, UUID, or date syntax.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid authentication.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Authenticated caller is not an authorized ACCOUNT_ADMIN or STAFF.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'RESOURCE_NOT_FOUND: the temporary record does not exist.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'TEMPORARY_RECORD_STATE_CONFLICT: the record is not REGISTERED; or TEMPORARY_RECORD_OVERLAP:
+            the new period overlaps a non-cancelled period of the same type for this person.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 'VALIDATION_FAILED: no field supplied, blank text, invalid date ordering, or the new
+            effective period is not fully covered by the required membership/occupancy.'
           content:
             application/json:
               schema:
@@ -3750,6 +3888,25 @@ components:
       additionalProperties: false
       description: expectedEndDate must be after startDate. Lifecycle and audit fields are assigned by
         the server.
+    TemporaryAbsenceUpdateRequest:
+      examples:
+        - expectedEndDate: '2026-11-25'
+          destination: Huế
+      type: object
+      minProperties: 1
+      properties:
+        startDate:
+          $ref: '#/components/schemas/TemporaryRecordDate'
+        expectedEndDate:
+          $ref: '#/components/schemas/TemporaryRecordDate'
+        destination:
+          $ref: '#/components/schemas/TemporaryRecordNonblankText'
+        reason:
+          $ref: '#/components/schemas/TemporaryRecordNonblankText'
+      additionalProperties: false
+      description: Partial update; supply at least one property. Omitted properties keep their stored value.
+        Identity fields and lifecycle/audit fields are rejected. The merged expectedEndDate must be
+        after startDate (422).
     TemporaryAbsenceResponse:
       examples:
         - personId: 019ac400-0000-7000-8000-000000000001
@@ -3845,6 +4002,25 @@ components:
       additionalProperties: false
       description: expectedEndDate must be after startDate. Lifecycle and audit fields are assigned by
         the server.
+    TemporaryResidenceUpdateRequest:
+      examples:
+        - expectedEndDate: '2026-11-25'
+          previousLocation: Hà Nội
+      type: object
+      minProperties: 1
+      properties:
+        startDate:
+          $ref: '#/components/schemas/TemporaryRecordDate'
+        expectedEndDate:
+          $ref: '#/components/schemas/TemporaryRecordDate'
+        previousLocation:
+          $ref: '#/components/schemas/TemporaryRecordNonblankText'
+        reason:
+          $ref: '#/components/schemas/TemporaryRecordNonblankText'
+      additionalProperties: false
+      description: Partial update; supply at least one property. Omitted properties keep their stored value.
+        Identity fields and lifecycle/audit fields are rejected. The merged expectedEndDate must be
+        after startDate (422).
     TemporaryResidenceResponse:
       examples:
         - personId: 019ac400-0000-7000-8000-000000000001

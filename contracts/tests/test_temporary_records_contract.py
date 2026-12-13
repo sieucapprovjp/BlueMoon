@@ -144,6 +144,25 @@ class TemporaryRecordsContractTest(unittest.TestCase):
                 with self.subTest(kind=kind, payload=payload):
                     self.assertTrue(self.errors(f"Temporary{kind}RegistrationRequest", payload))
 
+    def test_update_is_a_partial_patch_for_registered_records(self):
+        for plural, kind, place in [
+            ("absences", "Absence", "destination"),
+            ("residences", "Residence", "previousLocation"),
+        ]:
+            operation = self.spec["paths"][f"/api/v1/temporary-{plural}/{{id}}"]["patch"]
+            self.assertEqual(f"updateTemporary{kind}", operation["operationId"])
+            self.assertEqual([{"bearerAuth": []}], operation["security"])
+            for status in ["200", "400", "401", "403", "404", "409", "422"]:
+                self.assertIn(status, operation["responses"])
+            schema = f"Temporary{kind}UpdateRequest"
+            self.assertFalse(self.errors(schema, {"reason": "Đổi lịch"}))
+            self.assertFalse(self.errors(schema, {"expectedEndDate": "2026-11-25", place: "Huế"}))
+            self.assertTrue(self.errors(schema, {}), "at least one field is required")
+            self.assertTrue(self.errors(schema, {"reason": "  "}), "blank text is rejected")
+            for forbidden in ["personId", "householdId", "apartmentId", "status", "id", "actualEndDate"]:
+                with self.subTest(kind=kind, field=forbidden):
+                    self.assertTrue(self.errors(schema, {"reason": "x", forbidden: "x"}))
+
     def test_end_request_requires_date_and_rejects_status_override(self):
         self.assertFalse(self.errors("TemporaryRecordEndRequest", {"actualEndDate": "2026-11-15"}))
         for payload in [{}, {"actualEndDate": None}, {"actualEndDate": "yesterday"},

@@ -5,10 +5,11 @@ import {
   endTemporaryRecord,
   listTemporaryRecords,
   registerTemporaryRecord,
+  updateTemporaryRecord,
 } from './temporaryRecords'
 
 vi.mock('@/lib/api/client', () => ({
-  apiClient: { get: vi.fn(), post: vi.fn() },
+  apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
 }))
 
 const mockedClient = vi.mocked(apiClient)
@@ -78,5 +79,19 @@ describe('temporary record api', () => {
       actualEndDate: '2026-11-15',
     })
     expect(mockedClient.post).toHaveBeenNthCalledWith(2, '/api/v1/temporary-absences/r-2/cancel')
+  })
+
+  it('patches only the supplied fields on the record resource', async () => {
+    mockedClient.patch.mockResolvedValueOnce({ data: { id: 'a-1' } })
+    await updateTemporaryRecord('absence', 'a-1', { reason: 'Đổi lịch' })
+    expect(mockedClient.patch).toHaveBeenCalledWith('/api/v1/temporary-absences/a-1', {
+      reason: 'Đổi lịch',
+    })
+
+    mockedClient.patch.mockResolvedValueOnce({ data: { id: 'r-1' } })
+    await updateTemporaryRecord('residence', 'r-1', { previousLocation: 'Hà Nội' })
+    expect(mockedClient.patch).toHaveBeenLastCalledWith('/api/v1/temporary-residences/r-1', {
+      previousLocation: 'Hà Nội',
+    })
   })
 })

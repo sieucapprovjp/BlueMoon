@@ -2,6 +2,7 @@ import { Chip, Table } from '@heroui/react'
 import { KIND_COPY, STATUS_COLORS, STATUS_LABELS, formatDate } from '../format'
 import type { TemporaryRecord, TemporaryRecordKind } from '../types/temporaryRecord'
 import { CancelRecordDialog } from './CancelRecordDialog'
+import { EditRecordDialog } from './EditRecordDialog'
 import { EndRecordDialog } from './EndRecordDialog'
 import { TemporaryRecordDetailDialog } from './TemporaryRecordDetailDialog'
 
@@ -66,6 +67,7 @@ export function TemporaryRecordTable({
                       />
                       {record.status === 'REGISTERED' ? (
                         <>
+                          <EditRecordDialog kind={kind} record={record} personName={personName} />
                           <EndRecordDialog kind={kind} record={record} personName={personName} />
                           <CancelRecordDialog kind={kind} record={record} personName={personName} />
                         </>

@@ -1,7 +1,9 @@
 import { UUID_PATTERN } from './filters'
 import type {
   TemporaryAbsenceRequest,
+  TemporaryRecord,
   TemporaryRecordKind,
+  TemporaryRecordUpdateFields,
   TemporaryResidenceRequest,
 } from './types/temporaryRecord'
 
@@ -100,4 +102,77 @@ export function validateEndDate(actualEndDate: string, startDate: string): strin
   if (!isCalendarDate(actualEndDate)) return 'Vui lòng chọn ngày kết thúc thực tế.'
   if (actualEndDate <= startDate) return 'Ngày kết thúc thực tế phải sau ngày bắt đầu.'
   return undefined
+}
+
+export interface TemporaryRecordEditValues {
+  startDate: string
+  expectedEndDate: string
+  /** Absence `destination` or residence `previousLocation`. */
+  place: string
+  reason: string
+}
+
+export type TemporaryRecordEditErrors = Partial<Record<keyof TemporaryRecordEditValues, string>> & {
+  form?: string
+}
+
+export function editValuesOf(record: TemporaryRecord): TemporaryRecordEditValues {
+  return {
+    startDate: record.startDate,
+    expectedEndDate: record.expectedEndDate,
+    place: 'destination' in record ? record.destination : record.previousLocation,
+    reason: record.reason,
+  }
+}
+
+/** Same field rules as registration, limited to the editable fields. */
+export function validateTemporaryRecordEdit(
+  kind: TemporaryRecordKind,
+  values: TemporaryRecordEditValues,
+  original: TemporaryRecordEditValues,
+): TemporaryRecordEditErrors {
+  const all = validateTemporaryRecord(kind, {
+    ...EMPTY_FORM_VALUES,
+    // Fixed on an existing record; placeholders keep the shared rules from reporting them.
+    personId: 'fixed',
+    householdId: '00000000-0000-0000-0000-000000000000',
+    apartmentId: 'fixed',
+    ...values,
+  })
+  const result: TemporaryRecordEditErrors = {}
+  for (const field of ['startDate', 'expectedEndDate', 'place', 'reason'] as const) {
+    if (all[field]) result[field] = all[field]
+  }
+  if (
+    Object.keys(result).length === 0 &&
+    Object.keys(changedFields(values, original)).length === 0
+  ) {
+    result.form = 'Chưa có thay đổi nào để lưu.'
+  }
+  return result
+}
+
+function changedFields(
+  values: TemporaryRecordEditValues,
+  original: TemporaryRecordEditValues,
+): Partial<TemporaryRecordEditValues> {
+  const changed: Partial<TemporaryRecordEditValues> = {}
+  if (values.startDate !== original.startDate) changed.startDate = values.startDate
+  if (values.expectedEndDate !== original.expectedEndDate) {
+    changed.expectedEndDate = values.expectedEndDate
+  }
+  if (values.place.trim() !== original.place) changed.place = values.place.trim()
+  if (values.reason.trim() !== original.reason) changed.reason = values.reason.trim()
+  return changed
+}
+
+/** Sends only the fields the user changed. Call after `validateTemporaryRecordEdit` found no errors. */
+export function toUpdateBody(
+  kind: TemporaryRecordKind,
+  values: TemporaryRecordEditValues,
+  original: TemporaryRecordEditValues,
+): TemporaryRecordUpdateFields & { destination?: string; previousLocation?: string } {
+  const { place, ...rest } = changedFields(values, original)
+  if (place === undefined) return rest
+  return kind === 'absence' ? { ...rest, destination: place } : { ...rest, previousLocation: place }
 }

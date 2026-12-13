@@ -2,6 +2,7 @@ package vn.bluemoon.temporaryrecord;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.http.HttpMethod.PATCH;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDate;
@@ -24,6 +25,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpEntity;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -218,6 +220,59 @@ class TemporaryRecordIT {
     assertThat(jdbc.queryForObject("SELECT status FROM " + table(kind) + " WHERE id = ?", String.class,
         UUID.fromString(record.get("id").asText()))).isEqualTo("REGISTERED");
     assertThat(end(kind, record, start.plusDays(4)).getStatusCode().value()).isEqualTo(200);
+  }
+
+  private ResponseEntity<JsonNode> edit(String kind, JsonNode record, Map<String, Object> changes) {
+    return http.exchange(path(kind) + "/" + record.get("id").asText(), PATCH, new HttpEntity<>(changes), JsonNode.class);
+  }
+
+  @ParameterizedTest @ValueSource(strings = {"absences", "residences"})
+  void editChangesOnlySuppliedFieldsAndKeepsIdentityAndStatus(String kind) {
+    JsonNode record = register(kind, start, start.plusDays(10));
+    String place = kind.equals("absences") ? "destination" : "previousLocation";
+    var response = edit(kind, record, Map.of("expectedEndDate", start.plusDays(12).toString(), place, "Huế"));
+    assertThat(response.getStatusCode().value()).as(response.toString()).isEqualTo(200);
+    JsonNode edited = response.getBody();
+    assertThat(edited.get("expectedEndDate").asText()).isEqualTo(start.plusDays(12).toString());
+    assertThat(edited.get(place).asText()).isEqualTo("Huế");
+    assertThat(edited.get("reason").asText()).isEqualTo("Thăm gia đình");
+    assertThat(edited.get("startDate").asText()).isEqualTo(start.toString());
+    for (String field : new String[] {"id", "personId", "householdId", "status", "createdAt"}) {
+      assertThat(edited.get(field)).isEqualTo(record.get(field));
+    }
+    assertThat(edited.get("updatedAt").asText()).isNotEqualTo(record.get("updatedAt").asText());
+  }
+
+  @ParameterizedTest @ValueSource(strings = {"absences", "residences"})
+  void editRevalidatesOrderingOverlapAndCoverageWithoutPartialChange(String kind) {
+    JsonNode record = register(kind, start, start.plusDays(5));
+    error(edit(kind, record, Map.of()), 422, "VALIDATION_FAILED");
+    error(edit(kind, record, Map.of("startDate", start.plusDays(5).toString())), 422, "VALIDATION_FAILED");
+    // Membership/occupancy ends at today+100, so a longer period leaves a gap (checked before any neighbour exists).
+    error(edit(kind, record, Map.of("expectedEndDate", today.plusDays(101).toString(), "reason", "Changed")),
+        422, "VALIDATION_FAILED");
+    register(kind, start.plusDays(10), start.plusDays(15));
+    error(edit(kind, record, Map.of("expectedEndDate", start.plusDays(11).toString())), 409, "TEMPORARY_RECORD_OVERLAP");
+    var stored = jdbc.queryForMap("SELECT expected_end_date, reason FROM " + table(kind) + " WHERE id = ?",
+        UUID.fromString(record.get("id").asText()));
+    assertThat(stored.get("expected_end_date").toString()).isEqualTo(start.plusDays(5).toString());
+    assertThat(stored.get("reason")).isEqualTo("Thăm gia đình");
+    // Adjacent is allowed: the new end may touch the next period's start.
+    assertThat(edit(kind, record, Map.of("expectedEndDate", start.plusDays(10).toString())).getStatusCode().value())
+        .isEqualTo(200);
+  }
+
+  @ParameterizedTest @ValueSource(strings = {"absences", "residences"})
+  void onlyRegisteredRecordsCanBeEditedAndUnknownIdsReturn404(String kind) {
+    JsonNode ended = register(kind, start, start.plusDays(5));
+    assertThat(end(kind, ended, start.plusDays(2)).getStatusCode().value()).isEqualTo(200);
+    error(edit(kind, ended, Map.of("reason", "Late")), 409, "TEMPORARY_RECORD_STATE_CONFLICT");
+    JsonNode cancelled = register(kind, start.plusDays(20), start.plusDays(25));
+    assertThat(cancel(kind, cancelled).getStatusCode().value()).isEqualTo(200);
+    error(edit(kind, cancelled, Map.of("reason", "Late")), 409, "TEMPORARY_RECORD_STATE_CONFLICT");
+    var missing = http.exchange(path(kind) + "/" + UUID.randomUUID(), PATCH, new HttpEntity<>(Map.of("reason", "x")),
+        JsonNode.class);
+    error(missing, 404, "RESOURCE_NOT_FOUND");
   }
 
   @ParameterizedTest @ValueSource(strings = {"absences", "residences"})
