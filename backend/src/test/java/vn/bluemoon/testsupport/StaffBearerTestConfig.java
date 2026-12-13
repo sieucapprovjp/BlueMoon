@@ -1,6 +1,7 @@
 package vn.bluemoon.testsupport;
 
 import java.time.Instant;
+import java.nio.ByteBuffer;
 import java.util.UUID;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.web.client.RestTemplateCustomizer;
@@ -23,7 +24,16 @@ public class StaffBearerTestConfig {
           VALUES ('it-staff@example.invalid', 'IT Staff', 'STAFF', 'ACTIVE', 'not-a-real-hash', CURRENT_TIMESTAMP)
           ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email RETURNING id
           """, UUID.class);
-      request.getHeaders().setBearerAuth(jwt.issueAccessToken(accountId, "STAFF", UUID.randomUUID(), Instant.now()));
+      UUID sessionId = UUID.randomUUID();
+      UUID tokenHashPart = UUID.randomUUID();
+      byte[] tokenHash = ByteBuffer.allocate(32)
+          .putLong(sessionId.getMostSignificantBits()).putLong(sessionId.getLeastSignificantBits())
+          .putLong(tokenHashPart.getMostSignificantBits()).putLong(tokenHashPart.getLeastSignificantBits()).array();
+      jdbc.update("""
+          INSERT INTO refresh_session (account_id, token_family_id, token_hash, issued_at, expires_at)
+          VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '30 days')
+          """, accountId, sessionId, tokenHash);
+      request.getHeaders().setBearerAuth(jwt.issueAccessToken(accountId, "STAFF", sessionId, Instant.now()));
       return execution.execute(request, body);
     });
   }

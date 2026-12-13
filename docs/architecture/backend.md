@@ -2,7 +2,7 @@
 
 ## Status
 
-The backend foundation is initialized. It provides a health endpoint, shared HTTP errors, request IDs, a default-deny security guard, local CORS, and PostgreSQL/Flyway configuration. The `account` entities and the ADR-006 initial-administrator bootstrap, activation-token lifecycle, and post-commit email-adapter event are implemented. Staff accounts, password setup, login, and activation email delivery are not implemented yet.
+The backend foundation and Lane A authentication lifecycle are implemented. The service provides health and account-bootstrap flows, staff issuance and email activation, login with rotating refresh sessions, profile/password/reset operations, audited account disable/restore, JWT route guards, and default-deny security. Bearer requests verify both the active account and its unrevoked refresh-session family. E1/E2 actor columns remain nullable and are not yet populated with the authenticated account; see the [Lane A handoff](../project/plans/household-c3-a6.md).
 
 ## Stack
 
@@ -11,7 +11,8 @@ The backend foundation is initialized. It provides a health endpoint, shared HTT
 - Spring Web
 - Spring Data JPA
 - Spring Validation
-- Spring Security; JJWT 0.13.0 will be added when token behavior is approved and implemented
+- Spring Security
+- JJWT 0.13.0
 - Flyway
 - PostgreSQL 18
 - springdoc-openapi 2.9.1 with Swagger UI

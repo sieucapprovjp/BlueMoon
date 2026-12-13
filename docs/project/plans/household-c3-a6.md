@@ -20,7 +20,7 @@ This work was done on behalf of other lanes so D2 could be completed end to end.
 
 SMTP delivery and the remaining lane A operations were done in follow-up branches (`feature/a-smtp-activation-email`, `feature/a-account-lifecycle`, stacked in that order). They add: staff issuing, replacement link, disable/restore, profile, password change, password reset (migration `V6`), the `activationEmailSent` field, and the activation link `/activate?accountId=<uuid>&token=<token>`.
 
-Known limits that stay open: an access token keeps working until it expires (30 minutes) even after its account is disabled, because the JWT filter does not read the database; and the E1/E2 actor columns (`V4`/`V5`) are still not written with the authenticated account.
+Known limit that stays open: the E1/E2 actor columns (`V4`/`V5`) are not yet written with the authenticated account. The A4 follow-up now validates the account and refresh-session family for each bearer request, so disabled accounts and revoked sessions lose access immediately.
 
 ## C3/C4: What Was Implemented
 

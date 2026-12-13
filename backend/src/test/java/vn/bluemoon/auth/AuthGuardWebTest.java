@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
@@ -38,10 +39,16 @@ class AuthGuardWebTest {
   @Autowired MockMvc mvc;
   @Autowired JwtService jwt;
   @MockitoBean AuthService authService;
+  @MockitoBean AccessTokenSessionVerifier accessTokenSessions;
   @MockitoBean AccountActivationService activation;
   @MockitoBean AccountRepository accounts;
   @MockitoBean AccountSelfService self;
   @MockitoBean PersonService people;
+
+  @BeforeEach
+  void allowTokensWithActiveSessions() {
+    when(accessTokenSessions.isActive(any())).thenReturn(true);
+  }
 
   private String bearer(String role) {
     return "Bearer " + jwt.issueAccessToken(UUID.randomUUID(), role, UUID.randomUUID(), Instant.now());
@@ -67,6 +74,14 @@ class AuthGuardWebTest {
   void unknownRolesAreForbidden() throws Exception {
     mvc.perform(get("/api/v1/people").header("Authorization", bearer("GUEST"))).andExpect(status().isForbidden())
         .andExpect(jsonPath("$.error.code").value("ACCESS_DENIED"));
+  }
+
+  @Test
+  void revokedOrDisabledSessionsCannotUseAnOtherwiseValidAccessToken() throws Exception {
+    when(accessTokenSessions.isActive(any())).thenReturn(false);
+    mvc.perform(get("/api/v1/people").header("Authorization", bearer(Account.ROLE_STAFF)))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
   }
 
   @Test

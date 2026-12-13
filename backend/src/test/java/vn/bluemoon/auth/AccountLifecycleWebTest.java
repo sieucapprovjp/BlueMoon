@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
@@ -52,8 +53,14 @@ class AccountLifecycleWebTest {
   @MockitoBean PasswordResetService resets;
   @MockitoBean PasswordResetMailer mailer;
   @MockitoBean AuthService authService;
+  @MockitoBean AccessTokenSessionVerifier accessTokenSessions;
   @MockitoBean AccountSelfService self;
   @MockitoBean AccountRepository accounts;
+
+  @BeforeEach
+  void allowTokensWithActiveSessions() {
+    when(accessTokenSessions.isActive(any())).thenReturn(true);
+  }
 
   private String bearer(String role) {
     return "Bearer " + jwt.issueAccessToken(UUID.randomUUID(), role, UUID.randomUUID(), Instant.now());

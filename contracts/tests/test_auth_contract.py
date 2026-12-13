@@ -94,6 +94,27 @@ class AuthContractTest(unittest.TestCase):
                 else:
                     self.assertEqual([{"bearerAuth": []}], operation["security"])
 
+    def test_every_nonpublic_operation_requires_a_bearer_token(self):
+        public = {
+            ("/health", "get"),
+            ("/api/v1/accounts/{id}/activate", "post"),
+            ("/api/v1/auth", "post"),
+            ("/api/v1/auth/refresh", "post"),
+            ("/api/v1/auth/request-reset", "post"),
+            ("/api/v1/auth/reset", "post"),
+        }
+        http_methods = {"get", "post", "put", "patch", "delete", "head", "options"}
+        for path, path_item in self.spec["paths"].items():
+            for method, operation in path_item.items():
+                if method not in http_methods:
+                    continue
+                with self.subTest(path=path, method=method):
+                    if (path, method) in public:
+                        self.assertEqual([], operation.get("security"))
+                    else:
+                        self.assertEqual([{"bearerAuth": []}], operation.get("security"))
+                    self.assertNotIn("x-target-security", operation)
+
     def test_error_responses_for_state_changes(self):
         for path, method, operation_id in [
             ("/api/v1/accounts", "post", "issueStaffAccount"),

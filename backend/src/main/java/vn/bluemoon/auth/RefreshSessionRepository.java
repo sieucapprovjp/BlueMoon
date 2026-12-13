@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import vn.bluemoon.account.entity.Account;
 
 public interface RefreshSessionRepository extends JpaRepository<RefreshSession, UUID> {
 
@@ -18,6 +19,17 @@ public interface RefreshSessionRepository extends JpaRepository<RefreshSession, 
 
   @Query("SELECT s FROM RefreshSession s WHERE s.tokenFamilyId = :familyId AND s.revokedAt IS NULL")
   List<RefreshSession> findActiveByFamily(@Param("familyId") UUID familyId);
+
+  @Query("""
+      SELECT CASE WHEN COUNT(s) > 0 THEN TRUE ELSE FALSE END
+      FROM RefreshSession s, Account a
+      WHERE a.id = :accountId AND a.status = :activeStatus
+        AND s.accountId = a.id AND s.tokenFamilyId = :familyId
+        AND s.revokedAt IS NULL AND s.expiresAt > :now
+      """)
+  boolean existsActiveByAccountAndFamily(@Param("accountId") UUID accountId,
+      @Param("familyId") UUID tokenFamilyId, @Param("activeStatus") String activeStatus,
+      @Param("now") Instant now);
 
   @Modifying
   @Query("UPDATE RefreshSession s SET s.revokedAt = :at, s.revocationReason = :reason "

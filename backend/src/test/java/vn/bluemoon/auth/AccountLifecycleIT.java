@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -44,6 +45,7 @@ class AccountLifecycleIT {
 
   private String adminBearer;
   private UUID createdAdminId;
+  private UUID adminSessionId;
 
   @BeforeEach
   void signInAsTheAdministrator() {
@@ -58,12 +60,25 @@ class AccountLifecycleIT {
           """, UUID.class);
       createdAdminId = adminId; // removed afterwards so BootstrapIT still sees the store it expects
     }
-    adminBearer = "Bearer " + jwt.issueAccessToken(adminId, "ACCOUNT_ADMIN", UUID.randomUUID(), Instant.now());
+    adminSessionId = UUID.randomUUID();
+    UUID tokenHashPart = UUID.randomUUID();
+    byte[] tokenHash = ByteBuffer.allocate(32)
+        .putLong(adminSessionId.getMostSignificantBits()).putLong(adminSessionId.getLeastSignificantBits())
+        .putLong(tokenHashPart.getMostSignificantBits()).putLong(tokenHashPart.getLeastSignificantBits()).array();
+    jdbc.update("""
+        INSERT INTO refresh_session (account_id, token_family_id, token_hash, issued_at, expires_at)
+        VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '30 days')
+        """, adminId, adminSessionId, tokenHash);
+    adminBearer = "Bearer " + jwt.issueAccessToken(adminId, "ACCOUNT_ADMIN", adminSessionId, Instant.now());
     when(delivery.send(anyString(), anyString(), anyString())).thenReturn(true);
   }
 
   @AfterEach
   void cleanUp() {
+    if (adminSessionId != null) {
+      jdbc.update("DELETE FROM refresh_session WHERE token_family_id = ?", adminSessionId);
+      adminSessionId = null;
+    }
     List<UUID> ids = jdbc.query("SELECT id FROM account WHERE email = ?", (rs, n) -> (UUID) rs.getObject(1), STAFF_EMAIL);
     for (UUID id : ids) {
       jdbc.update("DELETE FROM refresh_session WHERE account_id = ?", id);
@@ -129,6 +144,7 @@ class AccountLifecycleIT {
     Map<String, Object> first = login("FirstPassw0rd");
     Map<String, Object> second = login("FirstPassw0rd");
     String staffBearer = "Bearer " + first.get("accessToken");
+    String otherDeviceBearer = "Bearer " + second.get("accessToken");
 
     // Staff cannot use administrator operations.
     assertThat(call(HttpMethod.GET, "/api/v1/accounts", staffBearer, null).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
@@ -147,6 +163,9 @@ class AccountLifecycleIT {
     // The other session is revoked, the current one keeps working, and only the new password signs in.
     assertThat(call(HttpMethod.POST, "/api/v1/auth/refresh", null, Map.of("refreshToken", second.get("refreshToken")))
         .getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    assertThat(call(HttpMethod.GET, "/api/v1/me", otherDeviceBearer, null).getStatusCode())
+        .isEqualTo(HttpStatus.UNAUTHORIZED);
+    assertThat(call(HttpMethod.GET, "/api/v1/me", staffBearer, null).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(call(HttpMethod.POST, "/api/v1/auth/refresh", null, Map.of("refreshToken", first.get("refreshToken")))
         .getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(call(HttpMethod.POST, "/api/v1/auth", null, Map.of("email", STAFF_EMAIL, "password", "FirstPassw0rd"))
@@ -171,6 +190,8 @@ class AccountLifecycleIT {
         .getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     assertThat(call(HttpMethod.POST, "/api/v1/auth/refresh", null, Map.of("refreshToken", session.get("refreshToken")))
         .getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    assertThat(call(HttpMethod.GET, "/api/v1/me", "Bearer " + session.get("accessToken"), null).getStatusCode())
+        .isEqualTo(HttpStatus.UNAUTHORIZED);
     assertThat(jdbc.queryForObject("SELECT count(*) FROM account_status_event WHERE account_id = ?::uuid AND reason = ?",
         Integer.class, id, "Left the board")).isEqualTo(1);
 
