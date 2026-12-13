@@ -9,13 +9,15 @@ Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication,
 - [ ] [All] Agree on the first-release scope and acceptance criteria.
 - [ ] Continue the contract-first workflow: each lane defines its API resources in `contracts/openapi.yaml` before implementation (next: cross-lane review of the drafted contracts).
 - [ ] [B] Review the B1 ownership and occupancy contract in [`contracts/openapi.yaml`](../../contracts/openapi.yaml).
-- [ ] [B/C] Verify ownership and occupancy through the real C3 household creation, membership, and closure APIs when C3 is implemented. The B3 backend currently uses the documented V2 reference-service boundary and isolated test fixtures.
+- [x] [B/C] Verify ownership and occupancy through the real C3 household creation, membership, and closure APIs (2026-12-13): `CrossLaneFlowIT` runs the full B–C–D–E story on PostgreSQL. See the [final review](plans/final-review-2026-12-13.md).
 - [ ] [D] Define the temporary absence/residence API and decide the FR-RES-007 authority export format with the project leader; implement after membership and occupancy exist.
 - [ ] [E] Implement payment receipts, allocations, reversals, contribution receipts, and statistics after charges exist (ADR-008).
 - [ ] [A] Define the authentication API contract (issue, activate, login, refresh, logout, profile, password change, password reset) in `contracts/openapi.yaml` before implementing authentication (ADR-004 through ADR-006, ADR-009, ADR-012).
 - [ ] [A] Implement the idempotent, concurrency-safe initial administrator bootstrap after the account schema and email delivery are approved: backend-only enable/email settings, empty-store guard, pending `ACCOUNT_ADMIN`, post-commit activation email, safe logging, and explicit pending-admin recovery (ADR-006; FR-AUTH-006). Bootstrap, activation tokens, and the operator recovery option are implemented in PR #17; activation email delivery (SMTP) is done in the lane A branches listed under Done.
 - [ ] [All] Verify the completed foundation setup on another team member's machine using `docs/development/onboarding_checklist.md`.
 - [ ] [B] Add an apartment retirement history (retire/restore audit trail) when billing or reporting needs it; v1 clears `retired_at` on restore (ADR-011).
+- [ ] [B] Decide how the first owner of a new apartment is entered. The API has no initial-owner operation, so billing is blocked with `APARTMENT_WITHOUT_OWNER` until ownership is imported (see the [final review](plans/final-review-2026-12-13.md)).
+- [ ] [Leader] Decide the FR-RES-007 export format and enter the real operating fee rates; neither is implemented or guessed.
 
 ## In Progress
 
@@ -79,3 +81,4 @@ The overall D backlog item remains open for cross-lane contract review, the lead
 - [x] Add PostgreSQL 18 Compose configuration, Flyway wiring, and schema validation without unapproved domain tables.
 - [x] Add backend verification to CI and document Windows/macOS/Linux local commands.
 - [x] Verify milestone 2: Maven `verify` passed on Java 17 with 12 web tests and 1 integration test against a temporary PostgreSQL 18.6 instance; executable JAR built.
+- [x] [A/E] Final review and hardening (2026-12-13): E1/E2 now write the signed-in account into their audit columns, access tokens of accounts that are no longer active are rejected, Flyway numbering checked (V1–V6 contiguous), and the cross-lane integration test added. See the [final review](plans/final-review-2026-12-13.md).
