@@ -68,6 +68,12 @@ export interface OwnerTransferRequest {
   changeNote?: string
 }
 
+export interface InitialOwnerRequest {
+  ownerId: string
+  startDate: string
+  changeNote?: string
+}
+
 export interface OccupancyRequest {
   householdId: string
   occupancyType: OccupancyType

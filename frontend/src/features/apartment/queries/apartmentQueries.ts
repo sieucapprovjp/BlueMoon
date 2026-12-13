@@ -7,6 +7,7 @@ import {
   retireApartment,
   updateApartment,
   listOwnershipHistory,
+  assignInitialOwner,
   transferOwner,
   startOccupancy,
   endOccupancy,
@@ -14,6 +15,7 @@ import {
 import type {
   ApartmentListQuery,
   ApartmentRequest,
+  InitialOwnerRequest,
   OwnerTransferRequest,
   OccupancyRequest,
 } from '../types/apartment'
@@ -91,6 +93,14 @@ export function useTransferOwner(id: string) {
   const invalidate = useInvalidateApartments()
   return useMutation({
     mutationFn: (body: OwnerTransferRequest) => transferOwner(id, body),
+    onSuccess: () => invalidate(),
+  })
+}
+
+export function useAssignInitialOwner(id: string) {
+  const invalidate = useInvalidateApartments()
+  return useMutation({
+    mutationFn: (body: InitialOwnerRequest) => assignInitialOwner(id, body),
     onSuccess: () => invalidate(),
   })
 }

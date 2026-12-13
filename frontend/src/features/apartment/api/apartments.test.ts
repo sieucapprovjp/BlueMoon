@@ -8,6 +8,7 @@ import {
   retireApartment,
   updateApartment,
   listOwnershipHistory,
+  assignInitialOwner,
   transferOwner,
   startOccupancy,
   endOccupancy,
@@ -115,6 +116,11 @@ describe('apartment relationship API', () => {
       '/api/v1/apartments/apt-1/owner-transfer',
       owner,
     )
+    await assignInitialOwner('apt-1', { ownerId: 'owner-id', startDate: '2026-12-01' })
+    expect(mockedClient.post).toHaveBeenLastCalledWith('/api/v1/apartments/apt-1/initial-owner', {
+      ownerId: 'owner-id',
+      startDate: '2026-12-01',
+    })
     await startOccupancy('apt-1', occupancy)
     expect(mockedClient.post).toHaveBeenLastCalledWith(
       '/api/v1/apartments/apt-1/occupancy',
