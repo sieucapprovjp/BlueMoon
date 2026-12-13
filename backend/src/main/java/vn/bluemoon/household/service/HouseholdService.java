@@ -21,6 +21,7 @@ import vn.bluemoon.household.dto.HouseholdDetailResponse;
 import vn.bluemoon.household.dto.HouseholdFilter;
 import vn.bluemoon.household.dto.HouseholdHeadTermResponse;
 import vn.bluemoon.household.dto.HouseholdHeadTransferRequest;
+import vn.bluemoon.household.dto.HouseholdListResponse;
 import vn.bluemoon.household.dto.HouseholdMemberAddRequest;
 import vn.bluemoon.household.dto.HouseholdMemberEndRequest;
 import vn.bluemoon.household.dto.HouseholdMemberListResponse;
@@ -30,9 +31,9 @@ import vn.bluemoon.household.repository.HouseholdRelationshipRepository;
 import vn.bluemoon.household.repository.HouseholdRepository;
 import vn.bluemoon.person.entity.Person;
 import vn.bluemoon.person.repository.PersonRepository;
+import vn.bluemoon.person.service.SearchNameNormalizer;
 import vn.bluemoon.temporaryrecord.reference.HouseholdReferenceService;
 import vn.bluemoon.common.dto.PageMetadata;
-import vn.bluemoon.household.dto.HouseholdMemberListResponse;
 
 @Service
 public class HouseholdService {
@@ -58,7 +59,19 @@ public class HouseholdService {
 
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public Page<Household> list(HouseholdFilter filter, Pageable pageable) {
-    return households.findAll(buildSpec(filter), pageable);
+    LocalDate date = businessDate();
+    String normalizedQ = null;
+    if (filter.q() != null && !filter.q().isBlank()) {
+      normalizedQ = SearchNameNormalizer.normalize(filter.q());
+      if (normalizedQ.isEmpty()) {
+        // input only combining marks -> match nothing
+        normalizedQ = "\u0000-never-matches";
+      }
+    }
+    List<UUID> matchingIds = relationships.matchingHouseholdIds(
+        normalizedQ, filter.apartmentId(), filter.headPersonId(),
+        filter.memberPersonId(), date);
+    return households.findAll(buildSpec(filter, matchingIds), pageable);
   }
 
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -319,7 +332,7 @@ public class HouseholdService {
     return HouseholdDetailResponse.from(household, head, occupancy, active, members);
   }
 
-  private Specification<Household> buildSpec(HouseholdFilter filter) {
+    private Specification<Household> buildSpec(HouseholdFilter filter, List<UUID> matchingIds) {
     return (root, query, cb) -> {
       List<Predicate> predicates = new ArrayList<>();
       if (filter.status() != null) {
@@ -331,8 +344,11 @@ public class HouseholdService {
           throw new HouseholdValidationException("Unsupported status filter: " + filter.status());
         }
       }
-      // q, apartmentId, headPersonId, memberPersonId chưa được implement trong slice này.
-      // Sẽ được bổ sung khi có yêu cầu filter chính thức từ contract test.
+      if (matchingIds != null) {
+        predicates.add(matchingIds.isEmpty()
+            ? cb.disjunction()
+            : root.get("id").in(matchingIds));
+      }
       return cb.and(predicates.toArray(new Predicate[0]));
     };
   }
@@ -365,5 +381,38 @@ public class HouseholdService {
 
     PageMetadata metadata = new PageMetadata(page, size, total, totalPages);
     return new HouseholdMemberListResponse(items, metadata);
+  }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+  public HouseholdListResponse listDetails(HouseholdFilter filter, Pageable pageable) {
+    LocalDate date = businessDate();
+    String normalizedQ = null;
+    if (filter.q() != null && !filter.q().isBlank()) {
+      normalizedQ = SearchNameNormalizer.normalize(filter.q());
+      if (normalizedQ.isEmpty()) normalizedQ = "\u0000-never-matches";
+    }
+    List<UUID> matchingIds = relationships.matchingHouseholdIds(
+        normalizedQ, filter.apartmentId(), filter.headPersonId(),
+        filter.memberPersonId(), date);
+    Page<Household> page = households.findAll(buildSpec(filter, matchingIds), pageable);
+
+    List<UUID> ids = page.getContent().stream().map(Household::getId).toList();
+    var heads = relationships.currentHeadsBatch(ids, date);
+    var occupancies = relationships.currentOccupanciesBatch(ids, date);
+    var membersByHousehold = relationships.membershipsBatch(ids);
+
+    List<HouseholdDetailResponse> items = page.getContent().stream()
+        .map(h -> {
+          List<HouseholdMemberResponse> members =
+              membersByHousehold.getOrDefault(h.getId(), List.of());
+          long active = members.stream().filter(m -> m.endDate() == null).count();
+          return HouseholdDetailResponse.from(
+              h, heads.get(h.getId()), occupancies.get(h.getId()), active, members);
+        })
+        .toList();
+
+    PageMetadata metadata = new PageMetadata(
+        page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
+    return new HouseholdListResponse(items, metadata);
   }
 }

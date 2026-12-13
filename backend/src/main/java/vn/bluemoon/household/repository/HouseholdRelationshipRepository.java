@@ -250,6 +250,99 @@ public class HouseholdRelationshipRepository {
     return count == null ? 0L : count;
   }
 
+  /**
+   * Returns household IDs matching the given filters evaluated on the business date.
+   * Each non-null filter is combined with AND. Returns null if no filter is supplied
+   * (caller should skip the IN predicate entirely).
+   */
+  public List<UUID> matchingHouseholdIds(
+      String normalizedQ,
+      UUID apartmentId,
+      UUID headPersonId,
+      UUID memberPersonId,
+      LocalDate date) {
+    if (normalizedQ == null && apartmentId == null && headPersonId == null && memberPersonId == null) {
+      return null;
+    }
+
+    StringBuilder sql = new StringBuilder("SELECT DISTINCT h.id FROM household h");
+    List<Object> args = new java.util.ArrayList<>();
+
+    if (normalizedQ != null) {
+      // match current head full name (search_name) OR current occupied apartment code
+      sql.append("""
+           WHERE (
+             EXISTS (
+               SELECT 1 FROM household_head_term ht
+                 JOIN person p ON p.id = ht.person_id
+                WHERE ht.household_id = h.id
+                  AND ht.valid_period @> CAST(? AS date)
+                  AND p.search_name LIKE ? ESCAPE '\\'
+             )
+             OR EXISTS (
+               SELECT 1 FROM household_occupancy o
+                 JOIN apartment a ON a.id = o.apartment_id
+                WHERE o.household_id = h.id
+                  AND o.valid_period @> CAST(? AS date)
+                  AND LOWER(a.code) LIKE ? ESCAPE '\\'
+             )
+           )
+          """);
+      String like = "%" + escapeLike(normalizedQ) + "%";
+      args.add(date);
+      args.add(like);
+      args.add(date);
+      args.add(like);
+    } else {
+      sql.append(" WHERE 1=1");
+    }
+
+    if (apartmentId != null) {
+      sql.append("""
+           AND EXISTS (
+             SELECT 1 FROM household_occupancy o
+              WHERE o.household_id = h.id
+                AND o.apartment_id = ?
+                AND o.valid_period @> CAST(? AS date)
+           )
+          """);
+      args.add(apartmentId);
+      args.add(date);
+    }
+
+    if (headPersonId != null) {
+      sql.append("""
+           AND EXISTS (
+             SELECT 1 FROM household_head_term ht
+              WHERE ht.household_id = h.id
+                AND ht.person_id = ?
+                AND ht.valid_period @> CAST(? AS date)
+           )
+          """);
+      args.add(headPersonId);
+      args.add(date);
+    }
+
+    if (memberPersonId != null) {
+      sql.append("""
+           AND EXISTS (
+             SELECT 1 FROM household_membership m
+              WHERE m.household_id = h.id
+                AND m.person_id = ?
+                AND m.valid_period @> CAST(? AS date)
+           )
+          """);
+      args.add(memberPersonId);
+      args.add(date);
+    }
+
+    return jdbc.queryForList(sql.toString(), UUID.class, args.toArray());
+  }
+
+  private static String escapeLike(String raw) {
+    return raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+  }
+
   private HouseholdMemberResponse member(ResultSet rs, int row) throws SQLException {
     return new HouseholdMemberResponse(
         rs.getObject("id", UUID.class),
@@ -271,5 +364,74 @@ public class HouseholdRelationshipRepository {
         rs.getObject("start_date", LocalDate.class),
         rs.getObject("end_date", LocalDate.class),
         rs.getObject("created_at", java.time.OffsetDateTime.class).toInstant());
+  }
+
+    /** Batch load current heads for a list of household IDs on the given date. */
+  public java.util.Map<UUID, HouseholdDetailResponse.HeadSummary> currentHeadsBatch(
+      List<UUID> householdIds, LocalDate date) {
+    if (householdIds.isEmpty()) return java.util.Map.of();
+    return namedJdbc.query("""
+            SELECT ht.household_id, ht.id, ht.person_id, p.full_name,
+                   lower(ht.valid_period) AS start_date
+              FROM household_head_term ht JOIN person p ON p.id = ht.person_id
+             WHERE ht.household_id IN (:ids) AND ht.valid_period @> CAST(:date AS date)
+            """,
+        Map.of("ids", householdIds, "date", date),
+        rs -> {
+          java.util.Map<UUID, HouseholdDetailResponse.HeadSummary> result = new java.util.HashMap<>();
+          while (rs.next()) {
+            result.put(rs.getObject("household_id", UUID.class),
+                new HouseholdDetailResponse.HeadSummary(
+                    rs.getObject("id", UUID.class),
+                    rs.getObject("person_id", UUID.class),
+                    rs.getString("full_name"),
+                    rs.getObject("start_date", LocalDate.class)));
+          }
+          return result;
+        });
+  }
+
+  /** Batch load current occupancies for a list of household IDs on the given date. */
+  public java.util.Map<UUID, HouseholdDetailResponse.OccupancySummary> currentOccupanciesBatch(
+      List<UUID> householdIds, LocalDate date) {
+    if (householdIds.isEmpty()) return java.util.Map.of();
+    return namedJdbc.query("""
+            SELECT o.household_id, o.id, o.apartment_id, a.code, o.occupancy_type,
+                   lower(o.valid_period) AS start_date
+              FROM household_occupancy o JOIN apartment a ON a.id = o.apartment_id
+             WHERE o.household_id IN (:ids) AND o.valid_period @> CAST(:date AS date)
+            """,
+        Map.of("ids", householdIds, "date", date),
+        rs -> {
+          java.util.Map<UUID, HouseholdDetailResponse.OccupancySummary> result = new java.util.HashMap<>();
+          while (rs.next()) {
+            result.put(rs.getObject("household_id", UUID.class),
+                new HouseholdDetailResponse.OccupancySummary(
+                    rs.getObject("id", UUID.class),
+                    rs.getObject("apartment_id", UUID.class),
+                    rs.getString("code"),
+                    rs.getString("occupancy_type"),
+                    rs.getObject("start_date", LocalDate.class)));
+          }
+          return result;
+        });
+  }
+
+  /** Batch load all memberships for a list of household IDs. */
+  public java.util.Map<UUID, List<HouseholdMemberResponse>> membershipsBatch(List<UUID> householdIds) {
+    if (householdIds.isEmpty()) return java.util.Map.of();
+    return namedJdbc.query("SELECT " + MEMBERSHIP_COLUMNS
+            + " FROM household_membership m JOIN person p ON p.id = m.person_id"
+            + " WHERE m.household_id IN (:ids)"
+            + " ORDER BY lower(m.valid_period) DESC, m.id ASC",
+        Map.of("ids", householdIds),
+        rs -> {
+          java.util.Map<UUID, List<HouseholdMemberResponse>> result = new java.util.HashMap<>();
+          while (rs.next()) {
+            UUID hh = rs.getObject("household_id", UUID.class);
+            result.computeIfAbsent(hh, k -> new java.util.ArrayList<>()).add(member(rs, 0));
+          }
+          return result;
+        });
   }
 }

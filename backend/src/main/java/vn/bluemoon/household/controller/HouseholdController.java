@@ -6,7 +6,6 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
@@ -17,7 +16,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import vn.bluemoon.common.dto.PageMetadata;
 import vn.bluemoon.household.dto.ClosedHouseholdMemberResponse;
 import vn.bluemoon.household.dto.HouseholdCloseRequest;
 import vn.bluemoon.household.dto.HouseholdCreateRequest;
@@ -31,9 +29,7 @@ import vn.bluemoon.household.dto.HouseholdMemberEndRequest;
 import vn.bluemoon.household.dto.HouseholdMemberFilter;
 import vn.bluemoon.household.dto.HouseholdMemberListResponse;
 import vn.bluemoon.household.dto.HouseholdMemberResponse;
-import vn.bluemoon.household.entity.Household;
 import vn.bluemoon.household.service.HouseholdService;
-import vn.bluemoon.household.dto.HouseholdMemberListResponse;
 
 @RestController
 @RequestMapping("/api/v1/households")
@@ -52,13 +48,8 @@ public class HouseholdController {
       @ParameterObject HouseholdFilter filter,
       @ParameterObject @PageableDefault(size = 20) Pageable pageable
   ) {
-    Page<Household> page = service.list(filter, pageable);
-    List<HouseholdDetailResponse> items = page.getContent().stream()
-        .map(h -> service.getById(h.getId()))
-        .toList();
-    PageMetadata metadata = new PageMetadata(
-        page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
-    return ResponseEntity.ok(new HouseholdListResponse(items, metadata));
+    HouseholdListResponse response = service.listDetails(filter, pageable);
+    return ResponseEntity.ok(response);
   }
 
   @PostMapping
