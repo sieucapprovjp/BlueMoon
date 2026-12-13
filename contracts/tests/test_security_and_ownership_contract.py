@@ -47,6 +47,21 @@ class SecurityAndOwnershipContractTest(unittest.TestCase):
         schema = self.spec["components"]["schemas"]["ApartmentInitialOwnerRequest"]
         self.assertEqual(["ownerId", "startDate"], schema["required"])
 
+    def test_authority_exports_are_get_only_csv_downloads(self):
+        expected = {
+            "/api/v1/households/export": "exportResidents",
+            "/api/v1/temporary-absences/export": "exportTemporaryAbsences",
+            "/api/v1/temporary-residences/export": "exportTemporaryResidences",
+        }
+        for path, operation_id in expected.items():
+            item = self.spec["paths"][path]
+            self.assertEqual({"get"}, set(item), path)
+            operation = item["get"]
+            self.assertEqual(operation_id, operation["operationId"])
+            self.assertEqual([{"bearerAuth": []}], operation["security"])
+            self.assertIn("text/csv", operation["responses"]["200"]["content"])
+            self.assertIn("422", operation["responses"])
+
 
 if __name__ == "__main__":
     unittest.main()
