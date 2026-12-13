@@ -12,13 +12,19 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Authenticates Bearer access tokens; invalid or absent tokens leave the request anonymous. */
+/**
+ * Authenticates Bearer access tokens; invalid or absent tokens, and tokens of accounts that are no longer
+ * {@code ACTIVE}, leave the request anonymous.
+ */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
   private static final String BEARER = "Bearer ";
   private final JwtService jwtService;
+  private final ActiveAccountChecker activeAccounts;
 
-  public JwtAuthenticationFilter(JwtService jwtService) {
+  /** {@code activeAccounts} may be null only in slice tests that have no database. */
+  public JwtAuthenticationFilter(JwtService jwtService, ActiveAccountChecker activeAccounts) {
     this.jwtService = jwtService;
+    this.activeAccounts = activeAccounts;
   }
 
   @Override
@@ -26,11 +32,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
       throws ServletException, IOException {
     String header = request.getHeader(HttpHeaders.AUTHORIZATION);
     if (header != null && header.startsWith(BEARER)) {
-      jwtService.verify(header.substring(BEARER.length()).trim()).ifPresent(account -> {
-        var authentication = new UsernamePasswordAuthenticationToken(account, null,
-            List.of(new SimpleGrantedAuthority("ROLE_" + account.role())));
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-      });
+      jwtService.verify(header.substring(BEARER.length()).trim())
+          .filter(account -> activeAccounts == null || activeAccounts.isActive(account.accountId()))
+          .ifPresent(account -> {
+            var authentication = new UsernamePasswordAuthenticationToken(account, null,
+                List.of(new SimpleGrantedAuthority("ROLE_" + account.role())));
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+          });
     }
     chain.doFilter(request, response);
   }

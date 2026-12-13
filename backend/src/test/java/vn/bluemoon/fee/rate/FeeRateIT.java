@@ -47,6 +47,10 @@ class FeeRateIT {
         "effectiveFrom", month(1),
         "effectiveTo", month(7)));
     assertThat(closed).isNotNull();
+    // A6: the audit columns carry the signed-in account instead of staying NULL.
+    assertThat(jdbc.queryForObject(
+        "SELECT created_by = (SELECT id FROM account WHERE email = 'it-staff@example.invalid') AND updated_by = (SELECT id FROM account WHERE email = 'it-staff@example.invalid') FROM fee_rate WHERE id = ?",
+        Boolean.class, closed)).isTrue();
 
     ResponseEntity<JsonNode> list = http.getForEntity(
         "/api/v1/fee-rates?feeCode=SERVICE_FEE&effectiveMonth=" + month(2)

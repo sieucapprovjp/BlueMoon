@@ -67,6 +67,9 @@ class CampaignIT {
     ResponseEntity<JsonNode> closed = post("/api/v1/contribution-campaigns/" + id + "/close");
     assertThat(closed.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(closed.getBody().get("status").asText()).isEqualTo("CLOSED");
+    assertThat(jdbc.queryForObject(
+        "SELECT created_by = (SELECT id FROM account WHERE email = 'it-staff@example.invalid') AND updated_by = (SELECT id FROM account WHERE email = 'it-staff@example.invalid') FROM contribution_campaign WHERE id = ?",
+        Boolean.class, id)).isTrue();
     assertThat(post("/api/v1/contribution-campaigns/" + id + "/cancel").getStatusCode())
         .isEqualTo(HttpStatus.CONFLICT);
 

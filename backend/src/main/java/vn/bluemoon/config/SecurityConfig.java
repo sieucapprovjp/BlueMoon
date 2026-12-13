@@ -22,6 +22,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import vn.bluemoon.account.entity.Account;
+import vn.bluemoon.auth.ActiveAccountChecker;
 import vn.bluemoon.auth.JwtAuthenticationFilter;
 import vn.bluemoon.auth.JwtService;
 import vn.bluemoon.common.exception.ApiError;
@@ -31,9 +32,10 @@ public class SecurityConfig {
   @Bean
   SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper mapper,
       CorsConfigurationSource corsConfigurationSource, ObjectProvider<JwtService> jwtService,
+      ObjectProvider<ActiveAccountChecker> activeAccounts,
       @Value("${springdoc.api-docs.enabled:false}") boolean docsEnabled) throws Exception {
     // Slice tests without the auth beans install no JWT filter and rely on mock users; requests stay denied.
-    jwtService.ifAvailable(jwt -> http.addFilterBefore(new JwtAuthenticationFilter(jwt),
+    jwtService.ifAvailable(jwt -> http.addFilterBefore(new JwtAuthenticationFilter(jwt, activeAccounts.getIfAvailable()),
         UsernamePasswordAuthenticationFilter.class));
     http.cors(cors -> cors.configurationSource(corsConfigurationSource))
         .csrf(AbstractHttpConfigurer::disable)

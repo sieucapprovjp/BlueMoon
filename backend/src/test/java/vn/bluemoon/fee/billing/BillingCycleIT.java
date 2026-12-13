@@ -71,6 +71,12 @@ class BillingCycleIT {
     cycles.add(cycleId);
     assertThat(confirmed.getBody().get("chargeCount").asLong()).isEqualTo(2);
     assertThat(confirmed.getBody().get("totalAmountDue").asLong()).isEqualTo(476201);
+    assertThat(jdbc.queryForObject(
+        "SELECT confirmed_by = (SELECT id FROM account WHERE email = 'it-staff@example.invalid') FROM billing_cycle WHERE id = ?",
+        Boolean.class, cycleId)).isTrue();
+    assertThat(jdbc.queryForObject(
+        "SELECT count(*) FROM mandatory_charge WHERE billing_cycle_id = ? AND created_by = (SELECT id FROM account WHERE email = 'it-staff@example.invalid')",
+        Long.class, cycleId)).isEqualTo(2);
 
     ResponseEntity<JsonNode> repeated = confirm(month, dueDate.plusDays(1));
     assertThat(repeated.getStatusCode()).isEqualTo(HttpStatus.OK);

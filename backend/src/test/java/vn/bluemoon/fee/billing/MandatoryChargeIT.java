@@ -72,6 +72,9 @@ class MandatoryChargeIT {
     assertThat(voided.getBody().get("lifecycleStatus").asText()).isEqualTo("VOID");
     assertThat(voided.getBody().get("voidReason").asText()).isEqualTo("Wrong owner snapshot");
     assertThat(voided.getBody().get("voidedAt").asText()).isNotBlank();
+    assertThat(jdbc.queryForObject(
+        "SELECT voided_by = (SELECT id FROM account WHERE email = 'it-staff@example.invalid') FROM mandatory_charge WHERE id = ?",
+        Boolean.class, setup.serviceChargeId())).isTrue();
 
     ResponseEntity<JsonNode> again = post("/api/v1/mandatory-charges/"
         + setup.serviceChargeId() + "/void", Map.of("reason", "Again"));
@@ -87,6 +90,9 @@ class MandatoryChargeIT {
         .isEqualTo(setup.serviceChargeId().toString());
     assertThat(replacement.getBody().get("amountDue").asLong()).isEqualTo(125501);
     UUID replacementId = UUID.fromString(replacement.getBody().get("id").asText());
+    assertThat(jdbc.queryForObject(
+        "SELECT created_by = (SELECT id FROM account WHERE email = 'it-staff@example.invalid') FROM mandatory_charge WHERE id = ?",
+        Boolean.class, replacementId)).isTrue();
 
     ResponseEntity<JsonNode> replacedAgain = post("/api/v1/mandatory-charges/"
         + setup.serviceChargeId() + "/replacement", null);

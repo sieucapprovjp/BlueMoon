@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import vn.bluemoon.common.security.CurrentActor;
 import vn.bluemoon.fee.billing.MandatoryChargeLifecycleStatus;
 import vn.bluemoon.fee.billing.MandatoryChargePaymentStatus;
 import vn.bluemoon.fee.billing.dto.MandatoryChargeResponse;
@@ -135,10 +136,10 @@ public class MandatoryChargeRepository {
         UPDATE mandatory_charge
         SET lifecycle_status = 'VOID',
             voided_at = CURRENT_TIMESTAMP,
-            voided_by = NULL,
+            voided_by = ?,
             void_reason = ?
         WHERE id = ?
-        """, reason, id);
+        """, CurrentActor.accountIdOrNull(), reason, id);
   }
 
   public UUID insert(UUID billingCycleId, UUID apartmentId, UUID ownerPersonId, UUID feeRateId,
@@ -147,11 +148,13 @@ public class MandatoryChargeRepository {
     return jdbc.queryForObject("""
         INSERT INTO mandatory_charge
           (billing_cycle_id, apartment_id, owner_person_id, fee_rate_id, fee_code,
-           area_square_meters, rate_vnd_per_square_meter, amount_due, replaces_charge_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           area_square_meters, rate_vnd_per_square_meter, amount_due, replaces_charge_id,
+           created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         RETURNING id
         """, UUID.class, billingCycleId, apartmentId, ownerPersonId, feeRateId, feeCode.name(),
-        areaSquareMeters, rateVndPerSquareMeter, amountDue, replacesChargeId);
+        areaSquareMeters, rateVndPerSquareMeter, amountDue, replacesChargeId,
+        CurrentActor.accountIdOrNull());
   }
 
   private String where(LocalDate billingMonth, FeeCode feeCode,

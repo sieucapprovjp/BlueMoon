@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import vn.bluemoon.common.security.CurrentActor;
 import vn.bluemoon.fee.billing.dto.BillingCycleResponse;
 import vn.bluemoon.fee.billing.dto.BillingRateSnapshot;
 import vn.bluemoon.fee.rate.FeeCode;
@@ -72,11 +73,12 @@ public class BillingCycleRepository {
   /** Returns empty when the month was confirmed concurrently, so the caller can re-read it. */
   public Optional<UUID> insertIfAbsent(LocalDate month, LocalDate dueDate) {
     return jdbc.query("""
-        INSERT INTO billing_cycle (billing_month, due_date)
-        VALUES (?, ?)
+        INSERT INTO billing_cycle (billing_month, due_date, confirmed_by)
+        VALUES (?, ?, ?)
         ON CONFLICT (billing_month) DO NOTHING
         RETURNING id
-        """, (rs, row) -> rs.getObject("id", UUID.class), month, dueDate)
+        """, (rs, row) -> rs.getObject("id", UUID.class), month, dueDate,
+        CurrentActor.accountIdOrNull())
         .stream().findFirst();
   }
 
