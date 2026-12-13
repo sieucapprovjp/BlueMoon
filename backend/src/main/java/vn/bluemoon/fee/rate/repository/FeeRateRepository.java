@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import vn.bluemoon.common.security.CurrentActor;
 import vn.bluemoon.fee.rate.FeeCode;
 import vn.bluemoon.fee.rate.dto.FeeRateResponse;
 
@@ -71,10 +72,13 @@ public class FeeRateRepository {
         .addValue("code", feeCode.name())
         .addValue("rate", rate)
         .addValue("from", effectiveFrom, Types.DATE)
-        .addValue("to", effectiveTo, Types.DATE);
+        .addValue("to", effectiveTo, Types.DATE)
+        .addValue("actor", CurrentActor.accountIdOrNull());
     return named.queryForObject("""
-        INSERT INTO fee_rate (fee_code, rate_vnd_per_square_meter, valid_months)
-        VALUES (:code, :rate, daterange(CAST(:from AS date), CAST(:to AS date), '[)'))
+        INSERT INTO fee_rate (fee_code, rate_vnd_per_square_meter, valid_months,
+                              created_by, updated_by)
+        VALUES (:code, :rate, daterange(CAST(:from AS date), CAST(:to AS date), '[)'),
+                :actor, :actor)
         RETURNING id
         """, params, UUID.class);
   }
@@ -83,9 +87,10 @@ public class FeeRateRepository {
     jdbc.update("""
         UPDATE fee_rate
         SET valid_months = daterange(lower(valid_months), ?, '[)'),
-            updated_at = CURRENT_TIMESTAMP
+            updated_at = CURRENT_TIMESTAMP,
+            updated_by = ?
         WHERE id = ?
-        """, effectiveTo, id);
+        """, effectiveTo, CurrentActor.accountIdOrNull(), id);
   }
 
   private String where(FeeCode feeCode, LocalDate effectiveMonth, MapSqlParameterSource params) {

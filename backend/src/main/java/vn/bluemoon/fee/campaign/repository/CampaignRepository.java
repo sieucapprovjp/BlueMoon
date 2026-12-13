@@ -15,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import vn.bluemoon.common.security.CurrentActor;
 import vn.bluemoon.fee.campaign.CampaignStatus;
 import vn.bluemoon.fee.campaign.dto.CampaignResponse;
 
@@ -76,12 +77,14 @@ public class CampaignRepository {
         .addValue("start", startDate, Types.DATE)
         .addValue("end", endDate, Types.DATE)
         .addValue("target", targetAmount, Types.BIGINT)
-        .addValue("suggested", suggestedAmount, Types.BIGINT);
+        .addValue("suggested", suggestedAmount, Types.BIGINT)
+        .addValue("actor", CurrentActor.accountIdOrNull());
     return named.queryForObject("""
         INSERT INTO contribution_campaign
-          (name, description, start_date, end_date, target_amount, suggested_amount, status)
+          (name, description, start_date, end_date, target_amount, suggested_amount, status,
+           created_by, updated_by)
         VALUES (:name, :description, CAST(:start AS date), CAST(:end AS date),
-                :target, :suggested, 'DRAFT')
+                :target, :suggested, 'DRAFT', :actor, :actor)
         RETURNING id
         """, params, UUID.class);
   }
@@ -95,7 +98,8 @@ public class CampaignRepository {
         .addValue("start", startDate, Types.DATE)
         .addValue("end", endDate, Types.DATE)
         .addValue("target", targetAmount, Types.BIGINT)
-        .addValue("suggested", suggestedAmount, Types.BIGINT);
+        .addValue("suggested", suggestedAmount, Types.BIGINT)
+        .addValue("actor", CurrentActor.accountIdOrNull());
     named.update("""
         UPDATE contribution_campaign
         SET name = :name,
@@ -104,7 +108,8 @@ public class CampaignRepository {
             end_date = CAST(:end AS date),
             target_amount = :target,
             suggested_amount = :suggested,
-            updated_at = CURRENT_TIMESTAMP
+            updated_at = CURRENT_TIMESTAMP,
+            updated_by = :actor
         WHERE id = :id
         """, params);
   }
@@ -112,9 +117,9 @@ public class CampaignRepository {
   public void updateStatus(UUID id, CampaignStatus status) {
     jdbc.update("""
         UPDATE contribution_campaign
-        SET status = ?, updated_at = CURRENT_TIMESTAMP
+        SET status = ?, updated_at = CURRENT_TIMESTAMP, updated_by = ?
         WHERE id = ?
-        """, status.name(), id);
+        """, status.name(), CurrentActor.accountIdOrNull(), id);
   }
 
   public boolean hasNonReversedReceipt(UUID campaignId) {
