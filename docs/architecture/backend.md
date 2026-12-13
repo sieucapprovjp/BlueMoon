@@ -2,7 +2,7 @@
 
 ## Status
 
-The backend foundation is initialized. It provides a health endpoint, shared HTTP errors, request IDs, a default-deny security guard, local CORS, and PostgreSQL/Flyway configuration. The `account` entities and the ADR-006 initial-administrator bootstrap, activation-token lifecycle, and post-commit email-adapter event are implemented. Staff accounts, password setup, login, and activation email delivery are not implemented yet.
+The backend foundation is initialized. It provides a health endpoint, shared HTTP errors, request IDs, a default-deny security guard, local CORS, and PostgreSQL/Flyway configuration. The `account` entities and the ADR-006 initial-administrator bootstrap, activation-token lifecycle, and post-commit email-adapter event are implemented. Staff accounts, activation, login, refresh, password change and reset, SMTP delivery, and every population and fee operation in the contract are implemented.
 
 ## Stack
 
