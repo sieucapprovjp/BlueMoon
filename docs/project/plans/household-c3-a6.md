@@ -16,9 +16,11 @@ This work was done on behalf of other lanes so D2 could be completed end to end.
 - Contract: 36 operations moved from `security: []` plus `x-target-security` to `bearerAuth`; contract tests assert it.
 - Frontend: `features/auth` (login, activation, token store, interceptors, `RequireAuth`) and a signed-in account with sign-out in the shell. Storage decision is in [`frontend.md`](../../architecture/frontend.md).
 
-### Not Implemented (Still Lane A)
+### Remaining Lane A Work (separate branches)
 
-Staff issuing, disable/restore, replacement activation link, profile, password change and password reset. SMTP delivery, which was missing here (the old logging stub sent nothing and its link omitted the account id), is handled in the follow-up SMTP branch; the link format the frontend reads is `/activate?accountId=<uuid>&token=<token>`.
+SMTP delivery and the remaining lane A operations were done in follow-up branches (`feature/a-smtp-activation-email`, `feature/a-account-lifecycle`, stacked in that order). They add: staff issuing, replacement link, disable/restore, profile, password change, password reset (migration `V6`), the `activationEmailSent` field, and the activation link `/activate?accountId=<uuid>&token=<token>`.
+
+Known limits that stay open: an access token keeps working until it expires (30 minutes) even after its account is disabled, because the JWT filter does not read the database; and the E1/E2 actor columns (`V4`/`V5`) are still not written with the authenticated account.
 
 ## C3/C4: What Was Implemented
 

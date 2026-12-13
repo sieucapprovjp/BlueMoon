@@ -2,7 +2,7 @@
 
 ## Status
 
-The v1.0 logical schema approved under ADR-007 through ADR-009 is implemented by Flyway migrations `V1` through `V5`. The migrations create all 22 approved tables, required extensions, temporal constraints, indexes, and receipt-number sequences. `V4` relaxes the actor columns of the two E1 fee-configuration tables, and `V5` relaxes the billing-cycle and mandatory-charge actor columns plus the void-actor check, until A6 supplies authenticated accounts. `DatabaseSchemaIT` verifies sequential upgrade and core integrity behavior against PostgreSQL 18 when the integration-test environment is available.
+The v1.0 logical schema approved under ADR-007 through ADR-009 is implemented by Flyway migrations `V1` through `V6`. The migrations create the 22 approved tables plus the password-reset token table, required extensions, temporal constraints, indexes, and receipt-number sequences. `V4` relaxes the actor columns of the two E1 fee-configuration tables, and `V5` relaxes the billing-cycle and mandatory-charge actor columns plus the void-actor check, until A6 supplies authenticated accounts. `DatabaseSchemaIT` verifies sequential upgrade and core integrity behavior against PostgreSQL 18 when the integration-test environment is available.
 
 No JPA entity, repository, product API, default administrator, fee rate, or other seed data is included in this database milestone.
 
@@ -36,7 +36,7 @@ PostgreSQL 18 temporal constraints use `WITHOUT OVERLAPS` for temporal unique ke
 
 | Feature | Entities |
 | --- | --- |
-| Account | `account`, `account_activation_token`, `refresh_session`, `account_status_event` |
+| Account | `account`, `account_activation_token`, `account_password_reset_token`, `refresh_session`, `account_status_event` |
 | Apartment and population | `person`, `apartment`, `apartment_ownership`, `household`, `household_occupancy`, `household_membership`, `household_head_term`, `temporary_absence`, `temporary_residence` |
 | Fee collection | `fee_rate`, `billing_cycle`, `mandatory_charge`, `payment_receipt`, `payment_allocation`, `payment_receipt_reversal`, `contribution_campaign`, `contribution_receipt`, `contribution_receipt_reversal` |
 
@@ -273,6 +273,22 @@ Checks/indexes: normalized email check; password/activation/status consistency c
 | `created_by` | `uuid` | Yes | FK to issuing admin; null for bootstrap/operator recovery |
 
 Checks/indexes: `expires_at = issued_at + interval '24 hours'`; used and invalidated are mutually exclusive; one unresolved token per account via a partial unique index on rows with `used_at` and `invalidated_at` null; indexes on `account_id` and `expires_at`.
+
+### `account_password_reset_token`
+
+Added by `V6` for FR-AUTH-015 and ADR-012. Same shape as `account_activation_token` without replacement chaining or an issuing actor, because a reset is requested anonymously.
+
+| Field | Type | Null | Constraints / meaning |
+| --- | --- | --- | --- |
+| `id` | `uuid` | No | Primary key |
+| `account_id` | `uuid` | No | FK to an `ACTIVE` `account` at request time |
+| `token_hash` | `bytea` | No | Unique cryptographic token hash |
+| `issued_at` | `timestamptz` | No | Issuance instant |
+| `expires_at` | `timestamptz` | No | Exactly 24 hours after issue |
+| `used_at` | `timestamptz` | Yes | Successful password-reset instant |
+| `invalidated_at` | `timestamptz` | Yes | Set when a newer request supersedes the link |
+
+Checks/indexes: `expires_at = issued_at + interval '24 hours'`; used and invalidated are mutually exclusive; one unresolved token per account via a partial unique index; indexes on `account_id` and `expires_at`.
 
 ### `refresh_session`
 
@@ -652,3 +668,4 @@ Flyway migrations are immutable after they have been shared. New changes require
 | `V3` | Fee collection schema and receipt sequences | Database integration | merged |
 | `V4` | Relax E1 fee-configuration actor columns until A6 | Lane E | merged |
 | `V5` | Relax E2 billing actor columns and void-actor check until A6 | Lane E | merged |
+| `V6` | Password-reset token table (FR-AUTH-015) | Lane A | reserved (PR `feature/a-account-lifecycle`) |

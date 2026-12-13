@@ -24,4 +24,11 @@ class AuthLinkBuilderTest {
     assertThat(links.activationLink(ACCOUNT, "a b&c"))
         .isEqualTo("https://app.example.test/activate?accountId=" + ACCOUNT + "&token=a+b%26c");
   }
+
+  @Test
+  void resetLinkCarriesOnlyTheEncodedToken() {
+    AuthLinkBuilder links = new AuthLinkBuilder("http://localhost:5173");
+
+    assertThat(links.resetLink("a b")).isEqualTo("http://localhost:5173/reset-password?token=a+b");
+  }
 }

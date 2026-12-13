@@ -1,5 +1,5 @@
 import { Button } from '@heroui/react'
-import { NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet } from 'react-router'
 import { useAuth } from '@/features/auth/useAuth'
 
 // Shared application shell with the signed-in account and sign-out action (A5/A6).
@@ -66,9 +66,24 @@ export function ShellLayout() {
           >
             Ủng hộ
           </NavLink>
+          {account?.role === 'ACCOUNT_ADMIN' ? (
+            <NavLink
+              to="/accounts"
+              className={({ isActive }) =>
+                isActive ? 'text-primary text-sm font-medium' : 'text-default-500 text-sm'
+              }
+            >
+              Tài khoản
+            </NavLink>
+          ) : null}
         </nav>
         <div className="ml-auto flex items-center gap-3">
-          <span className="text-default-500 text-sm">{account?.fullName}</span>
+          <Link
+            to="/account"
+            className="text-default-500 text-sm underline-offset-2 hover:underline"
+          >
+            {account?.fullName}
+          </Link>
           <Button size="sm" variant="secondary" onPress={() => void signOut()}>
             Đăng xuất
           </Button>

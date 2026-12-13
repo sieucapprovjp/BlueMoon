@@ -40,6 +40,7 @@ class AuthGuardWebTest {
   @MockitoBean AuthService authService;
   @MockitoBean AccountActivationService activation;
   @MockitoBean AccountRepository accounts;
+  @MockitoBean AccountSelfService self;
   @MockitoBean PersonService people;
 
   private String bearer(String role) {
@@ -94,11 +95,5 @@ class AuthGuardWebTest {
     mvc.perform(get("/api/v1/me")).andExpect(status().isUnauthorized());
     mvc.perform(post("/api/v1/auth/logout").header("Authorization", bearer(Account.ROLE_STAFF)))
         .andExpect(status().isNoContent());
-  }
-
-  @Test
-  void accountManagementStaysDeniedUntilLaneAImplementsIt() throws Exception {
-    mvc.perform(post("/api/v1/accounts").header("Authorization", bearer(Account.ROLE_ADMIN)))
-        .andExpect(status().isForbidden());
   }
 }

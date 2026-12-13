@@ -1,4 +1,5 @@
 import { Navigate, type RouteObject } from 'react-router'
+import { accountRoutes } from '@/features/account/routes'
 import { apartmentRoutes } from '@/features/apartment/routes'
 import { RequireAuth } from '@/features/auth/components/RequireAuth'
 import { publicAuthRoutes } from '@/features/auth/routes'
@@ -26,6 +27,7 @@ export function createRootRoutes(): RouteObject[] {
             ...apartmentRoutes,
             ...personRoutes,
             ...householdRoutes,
+            ...accountRoutes,
             ...temporaryRecordRoutes,
             ...feeRateRoutes,
             ...campaignRoutes,

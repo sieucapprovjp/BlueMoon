@@ -61,7 +61,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [])
 
   const value = useMemo(
-    () => ({ status, account, signIn, signOut }),
+    () => ({ status, account, signIn, signOut, updateAccount: setAccount }),
     [status, account, signIn, signOut],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
