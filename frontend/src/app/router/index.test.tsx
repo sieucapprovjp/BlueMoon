@@ -51,6 +51,7 @@ const signedIn: AuthState = {
   },
   signIn: vi.fn(),
   signOut: vi.fn(),
+  updateAccount: vi.fn(),
 }
 
 function renderRouted(initialEntry: string, auth: AuthState = signedIn) {

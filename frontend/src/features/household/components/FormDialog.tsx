@@ -67,7 +67,7 @@ export function FormDialog({
         <Modal.Container>
           <Modal.Dialog aria-label={title}>
             <Modal.CloseTrigger />
-            <Form onSubmit={(event) => void handleSubmit(event)}>
+            <Form validationBehavior="aria" onSubmit={(event) => void handleSubmit(event)}>
               <Modal.Header>
                 <Modal.Heading>{title}</Modal.Heading>
               </Modal.Header>

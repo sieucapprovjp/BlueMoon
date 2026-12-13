@@ -50,15 +50,18 @@ public class SecurityConfig {
           }
           // A4/A6: public authentication entry points (credentials or single-use tokens are the proof).
           auth.requestMatchers(HttpMethod.POST, "/api/v1/auth", "/api/v1/auth/refresh",
-              "/api/v1/accounts/*/activate").permitAll();
-          auth.requestMatchers("/api/v1/auth/logout", "/api/v1/me").authenticated();
+              "/api/v1/auth/request-reset", "/api/v1/auth/reset", "/api/v1/accounts/*/activate").permitAll();
+          auth.requestMatchers("/api/v1/auth/logout", "/api/v1/auth/change-password", "/api/v1/me")
+              .authenticated();
+          // FR-AUTH-014: only the account administrator issues, disables or restores staff accounts.
+          auth.requestMatchers("/api/v1/accounts", "/api/v1/accounts/*/send-replacement-activation-link",
+              "/api/v1/accounts/*/disable", "/api/v1/accounts/*/restore").hasRole(Account.ROLE_ADMIN);
           // A6 (FR-AUTH-014): ACCOUNT_ADMIN and STAFF may use every v1.0 feature lane.
           auth.requestMatchers("/api/v1/apartments/**", "/api/v1/people/**", "/api/v1/households/**",
               "/api/v1/temporary-absences/**", "/api/v1/temporary-residences/**",
               "/api/v1/fee-rates/**", "/api/v1/contribution-campaigns/**",
               "/api/v1/billing-cycles/**", "/api/v1/mandatory-charges/**")
               .hasAnyRole(Account.ROLE_ADMIN, Account.ROLE_STAFF);
-          // Account-management operations (issue, disable, restore) remain denied until lane A implements them.
           auth.anyRequest().denyAll();
         })
         .exceptionHandling(errors -> errors

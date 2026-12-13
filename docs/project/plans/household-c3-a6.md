@@ -16,9 +16,11 @@ This work was done on behalf of other lanes so D2 could be completed end to end.
 - Contract: 36 operations moved from `security: []` plus `x-target-security` to `bearerAuth`; contract tests assert it.
 - Frontend: `features/auth` (login, activation, token store, interceptors, `RequireAuth`) and a signed-in account with sign-out in the shell. Storage decision is in [`frontend.md`](../../architecture/frontend.md).
 
-### Not Implemented (Still Lane A)
+### Remaining Lane A Work (separate branches)
 
-Staff issuing, disable/restore, replacement activation link, profile, password change, password reset, and SMTP delivery. `LoggingActivationEmailAdapter` returns `false` and its activation URL omits the account id, so **no activation token can be obtained yet**. The frontend expects the link format `/activate?accountId=<uuid>&token=<token>`; the SMTP work must build exactly that.
+SMTP delivery and the remaining lane A operations were done in follow-up branches (`feature/a-smtp-activation-email`, `feature/a-account-lifecycle`, stacked in that order). They add: staff issuing, replacement link, disable/restore, profile, password change, password reset (migration `V6`), the `activationEmailSent` field, and the activation link `/activate?accountId=<uuid>&token=<token>`.
+
+Known limits that stay open: an access token keeps working until it expires (30 minutes) even after its account is disabled, because the JWT filter does not read the database; and the E1/E2 actor columns (`V4`/`V5`) are still not written with the authenticated account.
 
 ## C3/C4: What Was Implemented
 
@@ -31,4 +33,4 @@ Frontend `features/household`: list with search and status filter, create (head 
 1. **Contract inconsistency:** for `addHouseholdMember` with `endPriorMembership`, the description says `409` when the prior membership starts on or after the new start date, but the response catalog says `422`. The implementation returns `422`. The contract owner should pick one.
 2. **Integration tests:** on 2026-12-13 `bash scripts/backend.sh verify` ran against a throwaway PostgreSQL 18.7 and passed: 163 unit/web tests and 102 integration tests (1 skipped, `BootstrapIT`), including `HouseholdIT`. CI should repeat this.
 3. **Not exercised in a browser:** frontend behavior is covered by Vitest only.
-4. **Export (FR-RES-007)** was deliberately not built: it awaits the leader's decision. Editing temporary records was added later in `feature/d2-temporary-record-edit`.
+4. **Export (FR-RES-007)** remains unbuilt pending the leader's decision. Editing temporary records was added later in `feature/d2-temporary-record-edit`.

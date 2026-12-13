@@ -30,3 +30,25 @@ export function validateActivation(newPassword: string, confirmPassword: string)
   if (newPassword !== confirmPassword) errors.confirmPassword = 'Mật khẩu nhập lại không khớp.'
   return errors
 }
+
+export interface EmailError {
+  email?: string
+}
+
+export function validateEmail(email: string): EmailError {
+  return email.trim() ? {} : { email: 'Vui lòng nhập email.' }
+}
+
+export interface ChangePasswordErrors extends ActivationErrors {
+  currentPassword?: string
+}
+
+export function validateChangePassword(
+  currentPassword: string,
+  newPassword: string,
+  confirmPassword: string,
+): ChangePasswordErrors {
+  const errors: ChangePasswordErrors = validateActivation(newPassword, confirmPassword)
+  if (!currentPassword) errors.currentPassword = 'Vui lòng nhập mật khẩu hiện tại.'
+  return errors
+}

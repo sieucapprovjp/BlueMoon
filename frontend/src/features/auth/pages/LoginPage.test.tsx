@@ -11,6 +11,7 @@ function renderLogin(auth: Partial<AuthState> = {}) {
     account: null,
     signIn: vi.fn().mockResolvedValue(undefined),
     signOut: vi.fn(),
+    updateAccount: vi.fn(),
     ...auth,
   }
   const router = createMemoryRouter(

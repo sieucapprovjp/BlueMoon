@@ -114,12 +114,4 @@ class ActivationTokenServiceTest {
     valid.setExpiresAt(Instant.now().minus(1, ChronoUnit.MINUTES));
     assertThat(activationTokenService.isValidToken(rawToken, accountId)).isFalse();
   }
-
-  @Test
-  void loggingEmailAdapterBuildsFrontendActivationUrlWithoutTrailingSlash() {
-    LoggingActivationEmailAdapter adapter = new LoggingActivationEmailAdapter("http://localhost:5173/");
-    String url = adapter.buildActivationUrl("abc+123=");
-    assertThat(url).isEqualTo("http://localhost:5173/activate?token=abc%2B123%3D");
-    adapter.sendActivationEmail(UUID.randomUUID(), "admin@bluemoon.vn", "abc+123=");
-  }
 }

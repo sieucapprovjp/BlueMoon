@@ -283,5 +283,19 @@ class HouseholdsContractTest(unittest.TestCase):
             self.assertTrue(self.errors(schema, {**populated, "items": [{}]}))
 
 
+    def test_prior_membership_date_ordering_is_422_not_409(self):
+        operation = self.spec["paths"]["/api/v1/households/{id}/members"]["post"]
+        description = " ".join(operation["description"].split())
+        self.assertIn("returns 422 VALIDATION_FAILED", description)
+        self.assertNotIn("the prior startDate, or historical", description)
+        self.assertIn(
+            "prior open membership startDate is not before startDate",
+            operation["responses"]["422"]["description"],
+        )
+        self.assertNotIn(
+            "startDate", operation["responses"]["409"]["description"]
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
