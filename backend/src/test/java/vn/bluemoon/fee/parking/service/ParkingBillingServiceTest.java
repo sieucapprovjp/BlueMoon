@@ -124,12 +124,18 @@ class ParkingBillingServiceTest {
   }
 
   @Test
-  void anApartmentWithoutAnOwnerBlocksPreviewAndConfirmation() {
+  void anApartmentWithoutAnOwnerIsPreviewedWithAWarningButBlocksConfirmation() {
     when(reference.billableOn(MONTH)).thenReturn(List.of(
         billable("59A111111", VehicleType.MOTORCYCLE, true),
         billable("59A222222", VehicleType.MOTORCYCLE, false)));
+    stubMotorcycleRate();
 
-    assertThat(thrown(() -> service().preview(MONTH)).code()).isEqualTo("APARTMENT_WITHOUT_OWNER");
+    ParkingChargePreviewResponse preview = service().preview(MONTH);
+    assertThat(preview.items()).hasSize(2);
+    assertThat(preview.vehicleCount()).isEqualTo(2);
+    assertThat(preview.items()).filteredOn(row -> row.ownerPersonId() == null).hasSize(1);
+    assertThat(preview.warnings()).hasSize(1);
+    assertThat(preview.warnings().get(0).code().name()).isEqualTo("APARTMENT_WITHOUT_OWNER");
 
     when(charges.findCycleByMonth(MONTH)).thenReturn(Optional.of(cycle(false)));
     when(charges.findCycleById(CYCLE)).thenReturn(Optional.of(cycle(false)));

@@ -16,6 +16,7 @@ import { ErrorBanner, LoadingRows } from '@/components/ui/QueryState'
 import { toApiError } from '@/lib/api/errors'
 import { formatVnd } from '@/lib/format/currency'
 import { formatMonth } from '@/lib/format/date'
+import { WARNING_LABELS } from '@/features/billing/format'
 import { VEHICLE_TYPE_LABELS } from '@/features/vehicle/format'
 import { useConfirmParkingCharges, useParkingPreview } from '../queries/parkingFeeQueries'
 import type { ParkingConfirmation } from '../types/parkingFee'
@@ -34,6 +35,7 @@ export function ParkingChargeWizardPage() {
   const confirm = useConfirmParkingCharges()
   const monthError = validateConfirmMonth(monthInput)
   const previewError = preview.error ? toApiError(preview.error) : null
+  const warnings = preview.data?.warnings ?? []
 
   function startPreview() {
     setShowErrors(true)
@@ -145,6 +147,25 @@ export function ParkingChargeWizardPage() {
             <p className="text-xl font-semibold">{formatVnd(preview.data.totalAmountDue)}</p>
             <p className="text-default-500 text-sm">{preview.data.vehicleCount} xe</p>
           </div>
+          {warnings.length > 0 ? (
+            <Alert status="warning">
+              <Alert.Content>
+                <Alert.Title>Có căn hộ chưa có chủ sở hữu</Alert.Title>
+                <Alert.Description>
+                  <ul className="list-disc pl-5">
+                    {warnings.map((warning) => (
+                      <li key={`${warning.code}-${warning.apartmentId ?? warning.apartmentCode}`}>
+                        {WARNING_LABELS[warning.code] ?? warning.code}
+                        {warning.apartmentCode ? `: ${warning.apartmentCode}` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                  Các xe này vẫn được tính trong bản xem trước, nhưng chỉ chốt được sau khi gán chủ
+                  sở hữu cho các căn hộ trên.
+                </Alert.Description>
+              </Alert.Content>
+            </Alert>
+          ) : null}
           {preview.data.items.length === 0 ? (
             <p className="text-default-500">Không có xe nào còn đăng ký vào ngày đầu tháng này.</p>
           ) : null}
@@ -156,6 +177,7 @@ export function ParkingChargeWizardPage() {
                   <Table.Content aria-label="Xe trong kỳ thu phí gửi xe">
                     <Table.Header>
                       <Table.Column isRowHeader>Căn hộ</Table.Column>
+                      <Table.Column>Chủ sở hữu</Table.Column>
                       <Table.Column>Biển số</Table.Column>
                       <Table.Column>Loại xe</Table.Column>
                       <Table.Column>Đơn giá</Table.Column>
@@ -165,6 +187,9 @@ export function ParkingChargeWizardPage() {
                       {preview.data.items.slice(0, LINE_PREVIEW_LIMIT).map((line) => (
                         <Table.Row key={line.vehicleRegistrationId} id={line.vehicleRegistrationId}>
                           <Table.Cell>{line.apartmentCode}</Table.Cell>
+                          <Table.Cell>
+                            {line.ownerPersonId ? 'Có' : 'Chưa có chủ sở hữu'}
+                          </Table.Cell>
                           <Table.Cell>{line.plateNumber}</Table.Cell>
                           <Table.Cell>{VEHICLE_TYPE_LABELS[line.vehicleType]}</Table.Cell>
                           <Table.Cell>{formatVnd(line.rateVndPerVehicle)}</Table.Cell>
@@ -193,7 +218,11 @@ export function ParkingChargeWizardPage() {
           ) : null}
 
           <div className="flex gap-2">
-            <Button variant="primary" isDisabled={confirm.isPending} onPress={submit}>
+            <Button
+              variant="primary"
+              isDisabled={confirm.isPending || warnings.length > 0}
+              onPress={submit}
+            >
               {confirm.isPending ? 'Đang chốt…' : 'Chốt phí gửi xe'}
             </Button>
             <Link to="/parking-charges" className={buttonVariants({ variant: 'ghost' })}>

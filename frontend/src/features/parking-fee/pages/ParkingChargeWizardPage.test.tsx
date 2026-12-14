@@ -21,6 +21,7 @@ const PREVIEW: ParkingPreview = {
   billingMonth: '2027-02-01',
   vehicleCount: 2,
   totalAmountDue: 140000,
+  warnings: [],
   items: [
     {
       apartmentId: 'apartment-1',
@@ -124,15 +125,36 @@ describe('ParkingChargeWizardPage', () => {
     expect(screen.getByText(/không có khoản nào bị tính hai lần/)).toBeInTheDocument()
   })
 
-  it('offers no confirmation while an apartment has no owner to bill', async () => {
-    vi.mocked(previewParkingCharges).mockRejectedValueOnce(apiError(409, 'APARTMENT_WITHOUT_OWNER'))
+  it('previews an apartment without an owner with a warning and disables confirmation', async () => {
+    const [owned, withOwner] = PREVIEW.items
+    const ownerless = { ...withOwner!, ownerPersonId: undefined }
+    vi.mocked(previewParkingCharges).mockResolvedValueOnce({
+      ...PREVIEW,
+      items: [owned!, ownerless],
+      warnings: [
+        { code: 'APARTMENT_WITHOUT_OWNER', apartmentId: 'apartment-2', apartmentCode: 'A-0102' },
+      ],
+    })
     renderPage()
     await startPreview()
 
-    expect(await screen.findByText('Không tính được phí gửi xe')).toBeInTheDocument()
-    expect(screen.getByText(/chưa có chủ sở hữu/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Chốt phí gửi xe' })).toBeNull()
+    expect(await screen.findByText('Có căn hộ chưa có chủ sở hữu')).toBeInTheDocument()
+    expect(
+      screen.getByText(/Căn hộ chưa có chủ sở hữu vào ngày đầu tháng: A-0102/),
+    ).toBeInTheDocument()
+    expect(screen.getByText('59B167890')).toBeInTheDocument()
+    expect(screen.getByText('140.000 đ')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Chốt phí gửi xe' })).toBeDisabled()
     expect(confirmParkingCharges).not.toHaveBeenCalled()
+  })
+
+  it('shows the server message when confirmation is still rejected for a missing owner', async () => {
+    vi.mocked(confirmParkingCharges).mockRejectedValueOnce(apiError(409, 'APARTMENT_WITHOUT_OWNER'))
+    renderPage()
+    await startPreview()
+    await userEvent.click(await screen.findByRole('button', { name: 'Chốt phí gửi xe' }))
+
+    expect(await screen.findByText(/chưa có chủ sở hữu/)).toBeInTheDocument()
   })
 
   it('explains a missing rate returned by the server', async () => {
@@ -164,6 +186,7 @@ describe('ParkingChargeWizardPage', () => {
       vehicleCount: 0,
       totalAmountDue: 0,
       items: [],
+      warnings: [],
     })
     renderPage()
     await startPreview()

@@ -4504,7 +4504,7 @@ paths:
     post:
       operationId: previewParkingCharges
       summary: Preview parking charges for a month
-      description: Computes charges for registrations active on the first day using the rate and apartment owner valid that day. Preview is not persisted and does not require the mandatory billing cycle to exist.
+      description: Computes charges for registrations active on the first day using the rate and apartment owner valid that day. Preview is not persisted and does not require the mandatory billing cycle to exist. An apartment without an owner on that day does not fail the preview; its vehicles are listed without ownerPersonId and reported in warnings.
       tags: [Parking Charges]
       security:
         - bearerAuth: []
@@ -8090,7 +8090,8 @@ components:
     ParkingChargePreviewRow:
       type: object
       additionalProperties: false
-      required: [apartmentId, apartmentCode, ownerPersonId, vehicleId, vehicleRegistrationId, plateNumber, vehicleType, feeCode, rateVndPerVehicle, amountDue]
+      required: [apartmentId, apartmentCode, vehicleId, vehicleRegistrationId, plateNumber, vehicleType, feeCode, rateVndPerVehicle, amountDue]
+      description: One billable registration; ownerPersonId is omitted when the apartment has no owner on the first calendar day, and the same apartment is then reported in the response warnings.
       properties:
         apartmentId:
           $ref: "#/components/schemas/ResourceId"
@@ -8119,7 +8120,7 @@ components:
     ParkingChargePreviewResponse:
       type: object
       additionalProperties: false
-      required: [billingMonth, items, vehicleCount, totalAmountDue]
+      required: [billingMonth, items, vehicleCount, totalAmountDue, warnings]
       properties:
         billingMonth:
           $ref: "#/components/schemas/FeeMonth"
@@ -8134,6 +8135,11 @@ components:
           type: integer
           format: int64
           minimum: 0
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/BillingPreviewWarning"
+          description: One APARTMENT_WITHOUT_OWNER warning per apartment whose billable vehicles have no owner on the first day. Those vehicles are still listed and totalled; confirmation returns 409 APARTMENT_WITHOUT_OWNER until an owner exists.
     ParkingChargeResponse:
       type: object
       additionalProperties: false

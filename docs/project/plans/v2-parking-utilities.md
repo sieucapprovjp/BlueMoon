@@ -281,7 +281,7 @@ Required coverage:
 | Migrations | `V8` (six tables, allocation extension) and `V9` (`billing_cycle.parking_confirmed_at/by`) implemented | Applied V1–V9 in sequence; `DatabaseSchemaIT` upgrade V7 → V8 → V9 |
 | Backend | `fee/parking`, `fee/utility`, family-aware `fee/collection`, `fee/statistics` by `serviceMonth`, `GET /resident/charges` | `mvnw verify`: 300 unit/web and 159 PostgreSQL 18 integration tests pass (1 `BootstrapIT` skip), including `VehicleIT`, `ParkingBillingIT`, `UtilityChargeIT`, `ResidentPortalV2IT`, `DatabaseSchemaIT` and `ParkingUtilityFlowIT` |
 | Frontend | Reworked to the `main` contract (vehicles, parking, utility, receipt picker, resident charges section); statistics panels from `main` reused | Lint, format, typecheck and build clean; 316 Vitest tests pass (Node 24) |
-| Not done | Browser E2E; preview-time owner warnings (PRD §9.7 mentions them, the contract has no field, so preview fails with `409 APARTMENT_WITHOUT_OWNER`) | Reported for leader review |
+| Leader decision (2026-12-14) | Parking preview never fails for an ownerless apartment: its vehicles are listed without `ownerPersonId` and `warnings` (the mandatory-preview `BillingPreviewWarning` shape) reports `APARTMENT_WITHOUT_OWNER`; confirmation and replacement still return `409` because a charge needs an owner | Implemented in contract, backend, frontend and tests |
 
 Integration tests assume an isolated scratch database and `APP_FEE_DEFAULT_RATES_ENABLED=false`.
 
