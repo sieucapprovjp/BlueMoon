@@ -349,58 +349,57 @@ Implementation verification must cover these cases through the real frontend/bac
 
 ### 9.9 Version 2.0 Business Rules, Acceptance Criteria, And Exceptions
 
-Mechanics beyond ADR-016 through ADR-018 are specified in ADR-020. Every criterion below is
-verified by at least one automated test named in [`tasks.md`](../project/tasks.md).
+The rules below refine FR-V2-001 through FR-V2-011 and ADR-016 through ADR-018. Each criterion is
+verified by the automated tests listed in [`tasks.md`](../project/tasks.md); `AC-V2-xx` identifiers
+are referenced from those tests.
 
 **Business rules**
 
 | ID | Rule |
 | --- | --- |
-| BR-V2-01 | A plate is trimmed, uppercased, stripped of whitespace, `-` and `.`, and must then match `[0-9A-Z]{4,12}`. One vehicle exists per normalized plate. |
-| BR-V2-02 | A vehicle has at most one registration covering any date. A registration needs an open household with an occupancy covering its start date. A household has no vehicle cap. |
-| BR-V2-03 | A registration is billable for a month when it covers the first day of that month. Registering after the first day, or ending on or before the next first day, never prorates, refunds, or reduces a month. |
-| BR-V2-04 | The parking amount equals the `vehicle_fee_rate` valid on the first day of the month for the vehicle's fee code (`MOTORCYCLE_PARKING` or `CAR_PARKING`). Rates are configured data: 70,000 VND (motorcycle) and 1,200,000 VND (car, confirmed 2026-12-14) are entered through the rate screen and are never hardcoded or seeded. |
-| BR-V2-05 | A parking charge is owed by the apartment owner on the first day of the month; the registrant household is shown for reference only. |
-| BR-V2-06 | Parking confirmation requires the month's mandatory billing cycle to exist, never creates one, and is idempotent per month. |
-| BR-V2-07 | A utility notice is unique per apartment, utility type, service month, and provider (case-insensitive). It creates exactly one charge owed by the apartment owner on the posting date, independent of billing-cycle confirmation. |
-| BR-V2-08 | Meter readings are optional, both-or-neither, non-decreasing, and allowed only for `ELECTRICITY` and `WATER`. They never change the notice amount. |
-| BR-V2-09 | Parking and utility charges are corrected only by void plus replacement. A charge with a non-reversed allocation cannot be voided. |
-| BR-V2-10 | A receipt may allocate to mandatory, parking, and utility charges together, never to contribution campaigns. Allocations never exceed a charge's outstanding amount. |
-| BR-V2-11 | Statistics and portal values are computed from transactional records; voided charges and reversed receipts contribute nothing. |
+| BR-V2-01 | A plate is stored uppercase with whitespace removed (maximum 32 characters). The server normalizes; the client only previews. A plate may be registered to only one household at any date. |
+| BR-V2-02 | A registration needs an open household whose occupancy covers its start date; it ends no later than that occupancy ends. A household has no vehicle cap. |
+| BR-V2-03 | A registration is billable for a month when it covers the first day of that month. Registering later or ending earlier never prorates, refunds, or reduces a month. |
+| BR-V2-04 | The parking amount equals the `vehicle_fee_rate` valid on the first day of the month for the vehicle's fee code. Rates are staff-entered data (motorcycle 70,000 VND and car 1,200,000 VND per vehicle per month, confirmed 2026-12-14); no amount is held in code or seeded. |
+| BR-V2-05 | A parking charge is owed by the apartment owner on the first day of the month; the registrant household is not liable. |
+| BR-V2-06 | Parking confirmation requires the month's mandatory billing cycle, never creates one, records its own confirmation marker on that cycle, and is idempotent per month even when the month has no billable vehicle. |
+| BR-V2-07 | A utility notice is unique per apartment, utility type, service month, and provider while active. It creates exactly one charge for exactly the notice amount, owed by the apartment owner, independent of billing-cycle confirmation. |
+| BR-V2-08 | Meter readings are whole numbers, required for `ELECTRICITY` and `WATER`, forbidden for `INTERNET`, and `readingTo` is not below `readingFrom`. They never change the notice amount. |
+| BR-V2-09 | Parking and utility charges are corrected only by an atomic replace (void plus replacement); a charge with a non-reversed allocation cannot be voided or replaced. |
+| BR-V2-10 | A receipt may allocate to mandatory, parking, and utility charges together, never to contribution campaigns; allocations never exceed a charge's outstanding amount. |
+| BR-V2-11 | Statistics and the resident charge view are computed from transactional records; voided charges and reversed receipts contribute nothing. |
 
 **Acceptance criteria**
 
 | ID | Requirement | Criterion (verifiable) |
 | --- | --- | --- |
-| AC-V2-01 | FR-V2-005 | `POST /vehicles` with plate `59a1-123.45`, type `MOTORCYCLE`, an open household and a start date inside its occupancy returns `201`, plate `59A112345`, and an open registration. |
-| AC-V2-02 | FR-V2-005 | Registering a plate that already has a registration overlapping the requested period, for the same or another household, returns `409 VEHICLE_ALREADY_REGISTERED`. After the registration ends, another household can register the same plate from the end date. |
-| AC-V2-03 | FR-V2-005 | A household without an occupancy covering `startDate`, or a closed household, returns `422 VALIDATION_FAILED` on `householdId` or `startDate`. A household can register two or more vehicles. |
-| AC-V2-04 | FR-V2-005 | Deregistering with `endDate` after `startDate` closes the period at that exclusive date, keeps the vehicle readable, and a second deregistration returns `409 VEHICLE_REGISTRATION_ENDED`. |
-| AC-V2-05 | FR-V2-005 | Changing a vehicle's type after a parking charge exists returns `409 VEHICLE_TYPE_LOCKED`; changing to a plate used by another vehicle returns `409 VEHICLE_ALREADY_REGISTERED`. |
-| AC-V2-06 | FR-V2-005 | `GET /vehicles` filters by `householdId`, `apartmentId`, `vehicleType`, `status` (`ACTIVE` or `ENDED`), `plate` contains, and `activeOn`, with `Page`/`Size`/`Sort` and `422` for an unsupported sort or size. |
-| AC-V2-07 | FR-V2-002 | Creating a `MOTORCYCLE_PARKING` rate of 70,000 VND from a month boundary returns `201`; a fresh database has no rate; an overlapping period for the same code returns `409 VEHICLE_FEE_RATE_OVERLAP`; a non-first-of-month date or a non-positive amount returns `422`. |
-| AC-V2-08 | FR-V2-003 | The same operation accepts a `CAR_PARKING` rate configured by staff, with no value fixed in code. A month with only motorcycles is previewed and confirmed without any car rate; a month with a billable car and no car rate returns `409 PARKING_RATE_MISSING` naming `CAR_PARKING`. |
-| AC-V2-09 | FR-V2-007 | Preview for a month returns each registration covering the first day with apartment, owner, fee code, rate and amount, totals per fee code, and warnings for unresolved registrations, and persists nothing. |
-| AC-V2-10 | FR-V2-007 | Confirm for a month creates one active charge per billable registration with amount equal to the rate snapshot; a registration starting on the 2nd is not charged that month; one ending on the 20th is charged the full month. |
-| AC-V2-11 | FR-V2-007 | A second confirm for the same month, sequential or concurrent, returns the same charges and creates no duplicate (`201` first, `200` afterwards). Confirm without the month's billing cycle returns `409 BILLING_CYCLE_NOT_CONFIRMED`. |
-| AC-V2-12 | FR-V2-007 | Confirm with a billable registration whose apartment has no owner (`APARTMENT_WITHOUT_OWNER`) or whose household has no occupancy (`HOUSEHOLD_WITHOUT_OCCUPANCY`) returns `409` and creates nothing. |
-| AC-V2-13 | FR-V2-007 | Voiding a parking charge requires a reason, returns `409 CHARGE_HAS_EFFECTIVE_ALLOCATION` while a non-reversed allocation exists, and succeeds after the receipt is reversed. Replacement creates one active charge linked through `replacesChargeId`; a second replacement returns `409 CHARGE_ALREADY_REPLACED`. |
-| AC-V2-14 | FR-V2-004, FR-V2-008 | `POST /utility-notices` for an owned apartment, `ELECTRICITY`, a first-of-month service month, a provider, a positive amount and a due date creates an active notice and exactly one active charge owed by the current owner, even when no billing cycle exists for that month. |
-| AC-V2-15 | FR-V2-008 | A second notice for the same apartment, type, month, and provider (differing only in case or surrounding spaces) returns `409 UTILITY_NOTICE_DUPLICATE` and creates no charge; a different provider for the same month succeeds. |
-| AC-V2-16 | FR-V2-008 | Invalid input returns `422`: amount not positive, service month not a first day, due date before the service month, readings on `INTERNET`, only one reading, or `readingTo` below `readingFrom`. An ownerless apartment returns `409 APARTMENT_WITHOUT_OWNER`; an unknown or retired apartment returns `422`. |
-| AC-V2-17 | FR-V2-008 | Voiding a notice requires a reason, voids its charge, returns `409 CHARGE_HAS_EFFECTIVE_ALLOCATION` while the charge has a non-reversed allocation, and a replacement notice with `replacesNoticeId` links both notice and charge; replacing a non-void or already replaced notice returns `409`. |
-| AC-V2-18 | FR-V2-009 | One `POST /payment-receipts` with lines for a mandatory, a parking, and a utility charge, whose sum equals `totalAmount`, returns `201` with each line's `chargeFamily`; every family's paid amount and payment status update. |
-| AC-V2-19 | FR-V2-009 | A line with zero or two charge ids returns `422`; a line above the outstanding amount returns `409 ALLOCATION_EXCEEDS_OUTSTANDING`; a voided charge returns `409 CHARGE_NOT_PAYABLE`; a request that only uses `mandatoryChargeId` behaves exactly as in v1.0. |
-| AC-V2-20 | FR-V2-009 | Reversing a mixed receipt reopens the outstanding amount of every family and counts nothing in any statistic. |
-| AC-V2-21 | FR-V2-010 | `GET /statistics/parking-fees` returns, per month and fee code, `chargeCount`, `amountDue`, `netCollected`, `outstanding`, and `collectionRate`; `GET /statistics/utility-charges` does the same per service month and utility type; voided charges and reversed receipts are excluded. |
-| AC-V2-22 | FR-V2-011 | `GET /resident/portal` returns `parkingCharges` and `utilityCharges` only for apartments the household occupied in the charge month, with amounts and settlement status (the portal labels them informational), and never another household's charges. |
-| AC-V2-23 | All | Every new operation declares `bearerAuth`; it returns `401` without a token, `403` for a resident token, and works for `ACCOUNT_ADMIN` and `STAFF`. |
-| AC-V2-24 | Regression | Every v1.0 operation, contract test, and migration `V1`–`V7` behavior is unchanged; `V8` upgrades a populated `V7` database without data loss. |
+| AC-V2-01 | FR-V2-005 | `POST /vehicles` with plate `59a1 123.45`, type `MOTORCYCLE`, an open household and a start date inside its occupancy returns `201`, plate `59A1123.45`, and one open registration (`effectiveTo` null) in `registrations`. |
+| AC-V2-02 | FR-V2-005 | Registering a plate that already has an overlapping registration returns `409 VEHICLE_ALREADY_REGISTERED`; after the registration ends, another household can register the same plate. |
+| AC-V2-03 | FR-V2-005 | A household without an occupancy covering `startDate` returns `422 OCCUPANCY_COVERAGE_REQUIRED`; an unknown household returns `404`; a household can register several vehicles. |
+| AC-V2-04 | FR-V2-005 | `POST /vehicles/{id}/deregister` with `effectiveTo` after the start closes the period, keeps the vehicle readable, and editing or deregistering an ended registration returns `409 VEHICLE_NOT_ACTIVE`. |
+| AC-V2-05 | FR-V2-005 | `GET /vehicles` filters by `householdId`, `apartmentId`, `vehicleType`, and `activeOn`, with `Page`/`Size`/`Sort`, and returns `422` for an unsupported sort or size. |
+| AC-V2-06 | FR-V2-002, FR-V2-006 | A rate is created from a month boundary (`201`); a fresh database holds none; an overlapping period for the same fee code returns `409 VEHICLE_FEE_RATE_OVERLAP`; closing a closed rate returns `409 VEHICLE_FEE_RATE_ALREADY_CLOSED`. |
+| AC-V2-07 | FR-V2-003 | A `CAR_PARKING` rate is configured through the same operation with no value fixed in code. A billable vehicle whose fee code has no rate for the month returns `409 VEHICLE_FEE_RATE_MISSING` and creates nothing. |
+| AC-V2-08 | FR-V2-007 | `POST /parking-charges/preview` returns each registration covering the first day with apartment, owner, vehicle, rate and amount, plus `vehicleCount` and `totalAmountDue`, and persists nothing. An ownerless apartment returns `409 APARTMENT_WITHOUT_OWNER`. |
+| AC-V2-09 | FR-V2-007 | `POST /parking-charges/confirm` creates one active charge per billable registration with a rate snapshot (`201`); a registration starting on the 2nd is not charged that month and one ending on the 20th is charged in full. |
+| AC-V2-10 | FR-V2-007 | A second confirm for the same month, sequential or concurrent, returns `200` with the same charges and creates none; a month without a billable vehicle is still marked confirmed. Confirm without the month's billing cycle returns `409 BILLING_CYCLE_MISSING`. |
+| AC-V2-11 | FR-V2-007 | `POST /parking-charges/{id}/void` requires a reason; a charge with a non-reversed allocation returns `409 PARKING_CHARGE_STATE_CONFLICT`. `POST /{id}/replace` voids an active charge and creates one linked replacement atomically; repeating it returns `200` with the same replacement. |
+| AC-V2-12 | FR-V2-004, FR-V2-008 | `POST /utility-notices` for an owned apartment with a provider, a positive `amount` and the readings required by its type creates one active notice and one active charge for the same amount (`201`), even when no billing cycle exists for that month. |
+| AC-V2-13 | FR-V2-008 | Repeating the identical notice returns `200` and creates nothing; the same key with a different payload returns `409 UTILITY_NOTICE_DUPLICATE`; a different provider for the same month succeeds. |
+| AC-V2-14 | FR-V2-008 | Invalid input returns `422` (non-positive amount, service month not a first day, readings missing for `ELECTRICITY`/`WATER` or present for `INTERNET`, `readingTo` below `readingFrom`, retired apartment); an ownerless apartment returns `409 APARTMENT_WITHOUT_OWNER`; an unknown apartment returns `404`. |
+| AC-V2-15 | FR-V2-008 | `POST /utility-notices/{id}/void` requires a reason and voids the charge. `POST /{id}/replace` keeps the business key, takes a reason, voids an active predecessor with its charge atomically, is idempotent for the same payload, and returns `409 UTILITY_NOTICE_STATE_CONFLICT` for a different payload or an allocated charge. |
+| AC-V2-16 | FR-V2-009 | One `POST /payment-receipts` with lines for a mandatory, a parking, and a utility charge whose sum equals `totalAmount` returns `201`; each allocation reports its `chargeFamily`, `serviceMonth`, and family context (`vehicleFeeCode`, or `utilityType` and `provider`). |
+| AC-V2-17 | FR-V2-009 | A line with zero or several charge ids returns `422`; a line above the outstanding amount returns `409 ALLOCATION_EXCEEDS_OUTSTANDING`; a voided charge returns `409 CHARGE_NOT_PAYABLE`; a request using only `mandatoryChargeId` behaves as in v1.0. |
+| AC-V2-18 | FR-V2-009 | Reversing a mixed receipt reopens the outstanding amount of every family and counts nothing in any statistic. |
+| AC-V2-19 | FR-V2-010 | `GET /statistics/parking-fees` and `/utility-charges` return per `serviceMonth` and fee code or utility type the amounts due, net collected, outstanding, and collection rate, excluding voided charges and reversed receipts. |
+| AC-V2-20 | FR-V2-011 | `GET /resident/charges` returns the household's parking and utility charges read-only (`informational`), only for apartments the household occupied in the charge month, and never another household's; `GET /resident/portal` keeps its v1.0 shape. |
+| AC-V2-21 | All | Every new operation declares `bearerAuth`; it returns `401` without a token, `403` for a resident token (except `/resident/charges`, which requires one), and works for `ACCOUNT_ADMIN` and `STAFF`. |
+| AC-V2-22 | Regression | Every v1.0 operation, contract test, and migration `V1`–`V7` behavior is unchanged; `V8` and `V9` upgrade a populated `V7` database without data loss. |
 
 **Exceptions and edge cases**
 
 - A household that moves apartment keeps its open registrations; the next month's charge follows the new apartment and its owner.
-- A registration whose household has no occupancy on the first day blocks confirmation until staff fix the data or deregister the vehicle.
+- A registration ends when its household's occupancy ends, so a vehicle is never billed to a household that no longer lives in an apartment.
 - Correcting a rate after confirmation requires void and replacement of that month's parking charges; the snapshot is never rewritten.
 - A utility notice that arrives after its month's cycle was confirmed is still posted immediately.
 - An owner change after posting does not move an existing charge; correction is void and replacement.

@@ -44,7 +44,7 @@ PostgreSQL 18 temporal constraints use `WITHOUT OVERLAPS` for temporal unique ke
 
 There is intentionally no `population_change` table: population changes are derived from temporal occupancy, membership, and head histories.
 
-No parking, vehicle, electricity, water, or internet entity exists in v1.0. The approved v2.0 release adds `vehicle`, `vehicle_registration`, `vehicle_fee_rate`, `parking_charge`, `utility_notice`, and `utility_charge`, and extends `payment_allocation` (ADR-016 through ADR-018; migration `V8`, reserved). See the [v2.0 plan](../project/plans/v2-parking-utilities.md).
+No parking, vehicle, electricity, water, or internet entity exists in v1.0. The approved v2.0 release adds `vehicle`, `vehicle_registration`, `vehicle_fee_rate`, `parking_charge`, `utility_notice`, and `utility_charge`, and extends `payment_allocation` (ADR-016 through ADR-018; migrations `V8` and `V9`). See the [v2.0 plan](../project/plans/v2-parking-utilities.md).
 
 ## Entity Relationship Diagram
 
@@ -599,7 +599,7 @@ Indexes: unique `receipt_number`, btree `paid_at`, `payer_person_id`, `collected
 
 Constraints/indexes: unique `(payment_receipt_id, mandatory_charge_id)`; btree on charge; receipt allocation sum equals receipt total; effective allocations across receipts cannot exceed `amount_due`. Cross-row totals are enforced by locked backend transaction and integration tests, not an invalid cross-table `CHECK`.
 
-#### Planned V8 extension (ADR-018)
+#### V8 extension (ADR-018)
 
 V8 adds `charge_family` and nullable `parking_charge_id`/`utility_charge_id` foreign keys to
 `payment_allocation`, and makes `mandatory_charge_id` nullable. Backfill existing rows with
@@ -610,7 +610,7 @@ and add equivalent unique constraints for `parking_charge_id` and `utility_charg
 same charge cannot appear twice on one receipt. Contribution receipts remain in their separate
 table and cannot share these allocations.
 
-### Planned V8 vehicle and charge tables (ADR-016/017)
+### V8 vehicle and charge tables (ADR-016/017)
 
 #### `vehicle`
 
@@ -868,4 +868,5 @@ Flyway migrations are immutable after they have been shared. New changes require
 | `V5` | Relax E2 billing actor columns and void-actor check until A6 | Lane E | merged |
 | `V6` | Password-reset token table (FR-AUTH-015) | Lane A | merged |
 | `V7` | Household-representative account tables (ADR-019) | Lane A/C | merged |
-| `V8` | Parking and utility charge schema (ADR-016 through ADR-018) | Lane F/G | reserved for the approved v2.0 release; implementation may start after Wave 1 contract self-review and passing tests under the approved v2-only exception |
+| `V8` | Parking and utility charge schema (ADR-016 through ADR-018) | Lane F/G | implemented on `feature/v2-fee-management`; applied V1–V9 sequentially to a scratch database and covered by `DatabaseSchemaIT`; awaiting review |
+| `V9` | Parking confirmation marker on `billing_cycle` (`parking_confirmed_at/by`) | Lane F | implemented on `feature/v2-fee-management`; covered by `DatabaseSchemaIT` and `ParkingBillingIT`; awaiting review |

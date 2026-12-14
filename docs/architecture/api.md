@@ -48,19 +48,19 @@ OpenAPI operations must declare their security requirements explicitly. Public e
 
 ## v2.0 Route Families
 
-Authoritative definitions are in [`contracts/openapi.yaml`](../../contracts/openapi.yaml); rules from ADR-016 through ADR-018 and ADR-020:
+Authoritative definitions are in [`contracts/openapi.yaml`](../../contracts/openapi.yaml); rules from ADR-016 through ADR-018:
 
 | Family | Routes | Notes |
 | --- | --- | --- |
-| Vehicles | `/api/v1/vehicles`, `/{id}`, `/{id}/deregister` | Plates are normalized server-side; history is kept, never deleted. |
+| Vehicles | `/api/v1/vehicles`, `/{id}`, `/{id}/deregister` | Plates are normalized server-side; a vehicle returns its `registrations` history; nothing is deleted. |
 | Parking rates | `/api/v1/vehicle-fee-rates`, `/{id}/close` | Effective-dated per fee code; no seeded value. |
-| Parking charges | `/api/v1/parking-charges` (+ `/preview`, `/{id}/void`, `/{id}/replacement`) | `POST` confirms a month: `201` when created, `200` when already confirmed. Preview is never persisted. |
-| Utility | `/api/v1/utility-notices` (+ `/{id}/void`), `/api/v1/utility-charges` | A notice creates its charge immediately; correction is void then replace with `replacesNoticeId`. |
-| Receipts | `POST /api/v1/payment-receipts` | Each allocation sets exactly one of `mandatoryChargeId`, `parkingChargeId`, `utilityChargeId`. Responses add `chargeFamily` and `chargeCode`. |
-| Statistics | `/api/v1/statistics/parking-fees`, `/utility-charges` | Computed from non-reversed receipts. |
-| Resident portal | `GET /api/v1/resident/portal` | Adds read-only `parkingCharges` and `utilityCharges`. |
+| Parking charges | `/api/v1/parking-charges` (+ `/preview`, `/confirm`, `/{id}/void`, `/{id}/replace`) | `POST /preview` is never persisted; `POST /confirm` is `201` when created and `200` when the month was already confirmed; replace is atomic and idempotent. |
+| Utility | `/api/v1/utility-notices` (+ `/{id}/void`, `/{id}/replace`), `/api/v1/utility-charges` | A notice creates its charge immediately; `POST` is `201` or an idempotent `200`; correction uses `/replace` with a reason. |
+| Receipts | `POST /api/v1/payment-receipts` | Each allocation sets exactly one of `mandatoryChargeId`, `parkingChargeId`, `utilityChargeId`; responses report `chargeFamily`, `serviceMonth` and family context. |
+| Statistics | `/api/v1/statistics/parking-fees`, `/utility-charges` | Computed from non-reversed receipts, grouped by `serviceMonth`. |
+| Resident | `GET /api/v1/resident/charges` | Read-only parking and utility charges of the household; `GET /api/v1/resident/portal` keeps its v1.0 shape. |
 
-Every v2.0 route requires `ACCOUNT_ADMIN` or `STAFF`; the portal requires a resident token. All v1.0 request and response fields keep their meaning (allocations default to `MANDATORY`).
+Every v2.0 staff route requires `ACCOUNT_ADMIN` or `STAFF`; `/resident/charges` requires a resident token. All v1.0 request and response fields keep their meaning (allocations default to `MANDATORY`).
 
 ## Responses
 
