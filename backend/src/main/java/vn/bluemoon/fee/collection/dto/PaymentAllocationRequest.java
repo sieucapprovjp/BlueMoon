@@ -8,9 +8,16 @@ import java.util.UUID;
 import vn.bluemoon.fee.common.StrictFeeRequest;
 import vn.bluemoon.fee.common.StrictLongDeserializer;
 
+/**
+ * One positive amount applied to one charge. Exactly one of the three charge ids identifies it
+ * (ADR-018, ADR-020); the service rejects zero or several with a 422.
+ */
 public class PaymentAllocationRequest extends StrictFeeRequest {
-  @NotNull
   private UUID mandatoryChargeId;
+
+  private UUID parkingChargeId;
+
+  private UUID utilityChargeId;
 
   @NotNull
   @Min(1)
@@ -24,6 +31,22 @@ public class PaymentAllocationRequest extends StrictFeeRequest {
 
   public void setMandatoryChargeId(UUID mandatoryChargeId) {
     this.mandatoryChargeId = mandatoryChargeId;
+  }
+
+  public UUID getParkingChargeId() {
+    return parkingChargeId;
+  }
+
+  public void setParkingChargeId(UUID parkingChargeId) {
+    this.parkingChargeId = parkingChargeId;
+  }
+
+  public UUID getUtilityChargeId() {
+    return utilityChargeId;
+  }
+
+  public void setUtilityChargeId(UUID utilityChargeId) {
+    this.utilityChargeId = utilityChargeId;
   }
 
   public Long getAmount() {

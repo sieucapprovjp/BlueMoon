@@ -31,6 +31,7 @@ import vn.bluemoon.fee.statistics.dto.ContributionStatisticsRow;
 import vn.bluemoon.fee.statistics.dto.MandatoryFeeStatisticsResponse;
 import vn.bluemoon.fee.statistics.dto.MandatoryFeeStatisticsRow;
 import vn.bluemoon.fee.statistics.dto.MandatoryFeeStatisticsTotals;
+import vn.bluemoon.fee.statistics.service.FamilyStatisticsService;
 import vn.bluemoon.fee.statistics.service.FeeStatisticsService;
 
 @WithMockUser(roles = "STAFF")
@@ -41,6 +42,7 @@ import vn.bluemoon.fee.statistics.service.FeeStatisticsService;
 class FeeStatisticsWebTest {
   @Autowired MockMvc mvc;
   @MockitoBean FeeStatisticsService service;
+  @MockitoBean FamilyStatisticsService families;
 
   @Test
   void returnsMandatoryStatisticsWithNullRateWhenNothingIsDue() throws Exception {

@@ -66,6 +66,54 @@ public class ResidentPortalRepository {
         ORDER BY b.billing_month DESC, c.fee_code
         """, (rs, row) -> fee(rs), residentAccountId);
 
+    List<ResidentPortalResponse.ParkingCharge> parkingCharges = jdbc.query("""
+        SELECT to_char(b.billing_month, 'YYYY-MM') AS billing_month, b.due_date, c.plate_number,
+               c.fee_code, c.amount_due,
+               COALESCE(SUM(pa.amount) FILTER (WHERE pr.id IS NOT NULL AND rev.id IS NULL), 0)::bigint
+                 AS amount_collected
+        FROM resident_account ra
+        JOIN household_occupancy occ ON occ.household_id = ra.household_id
+        JOIN parking_charge c ON c.apartment_id = occ.apartment_id AND c.lifecycle_status = 'ACTIVE'
+        JOIN billing_cycle b ON b.id = c.billing_cycle_id AND occ.valid_period @> b.billing_month
+        LEFT JOIN payment_allocation pa ON pa.parking_charge_id = c.id
+        LEFT JOIN payment_receipt pr ON pr.id = pa.payment_receipt_id
+        LEFT JOIN payment_receipt_reversal rev ON rev.payment_receipt_id = pr.id
+        WHERE ra.id = ?
+        GROUP BY c.id, b.billing_month, b.due_date, c.plate_number, c.fee_code, c.amount_due
+        ORDER BY b.billing_month DESC, c.plate_number, c.id
+        """, (rs, row) -> {
+          long due = rs.getLong("amount_due");
+          long collected = rs.getLong("amount_collected");
+          LocalDate dueDate = rs.getDate("due_date").toLocalDate();
+          return new ResidentPortalResponse.ParkingCharge(rs.getString("billing_month"), dueDate,
+              rs.getString("plate_number"), rs.getString("fee_code"), due, collected,
+              Math.max(0, due - collected), settlement(due, collected, dueDate));
+        }, residentAccountId);
+
+    List<ResidentPortalResponse.UtilityCharge> utilityCharges = jdbc.query("""
+        SELECT to_char(n.service_month, 'YYYY-MM') AS service_month, n.due_date, n.utility_type,
+               n.provider, c.amount_due,
+               COALESCE(SUM(pa.amount) FILTER (WHERE pr.id IS NOT NULL AND rev.id IS NULL), 0)::bigint
+                 AS amount_collected
+        FROM resident_account ra
+        JOIN household_occupancy occ ON occ.household_id = ra.household_id
+        JOIN utility_charge c ON c.apartment_id = occ.apartment_id AND c.lifecycle_status = 'ACTIVE'
+        JOIN utility_notice n ON n.id = c.utility_notice_id AND occ.valid_period @> n.service_month
+        LEFT JOIN payment_allocation pa ON pa.utility_charge_id = c.id
+        LEFT JOIN payment_receipt pr ON pr.id = pa.payment_receipt_id
+        LEFT JOIN payment_receipt_reversal rev ON rev.payment_receipt_id = pr.id
+        WHERE ra.id = ?
+        GROUP BY c.id, n.service_month, n.due_date, n.utility_type, n.provider, c.amount_due
+        ORDER BY n.service_month DESC, n.utility_type, c.id
+        """, (rs, row) -> {
+          long due = rs.getLong("amount_due");
+          long collected = rs.getLong("amount_collected");
+          LocalDate dueDate = rs.getDate("due_date").toLocalDate();
+          return new ResidentPortalResponse.UtilityCharge(rs.getString("service_month"), dueDate,
+              rs.getString("utility_type"), rs.getString("provider"), due, collected,
+              Math.max(0, due - collected), settlement(due, collected, dueDate));
+        }, residentAccountId);
+
     List<ResidentPortalResponse.Contribution> contributions = jdbc.query("""
         SELECT cr.receipt_number, cc.name AS campaign_name, cr.amount, cr.paid_at
         FROM resident_account ra
@@ -80,7 +128,7 @@ public class ResidentPortalRepository {
         residentAccountId);
 
     return new ResidentPortalResponse(household.id(), household.headName(), household.apartmentCode(),
-        household.occupancyType(), members, fees, contributions);
+        household.occupancyType(), members, fees, parkingCharges, utilityCharges, contributions);
   }
 
   private static ResidentPortalResponse.MandatoryFee fee(ResultSet rs) throws SQLException {
@@ -92,6 +140,13 @@ public class ResidentPortalRepository {
         : collected > 0 ? "PARTIALLY_PAID" : "UNPAID";
     return new ResidentPortalResponse.MandatoryFee(rs.getString("billing_month"),
         rs.getDate("due_date").toLocalDate(), rs.getString("fee_code"), due, collected, outstanding, status);
+  }
+
+  private static String settlement(long due, long collected, LocalDate dueDate) {
+    long outstanding = Math.max(0, due - collected);
+    return outstanding == 0 ? "PAID"
+        : dueDate.isBefore(LocalDate.now(BUILDING_ZONE)) ? "OVERDUE"
+        : collected > 0 ? "PARTIALLY_PAID" : "UNPAID";
   }
 
   private record HouseholdRow(UUID id, String headName, String apartmentCode, String occupancyType) {}

@@ -12,6 +12,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.bluemoon.fee.statistics.dto.ContributionStatisticsResponse;
 import vn.bluemoon.fee.statistics.dto.MandatoryFeeStatisticsResponse;
+import vn.bluemoon.fee.statistics.dto.ParkingFeeStatisticsResponse;
+import vn.bluemoon.fee.statistics.dto.UtilityChargeStatisticsResponse;
+import vn.bluemoon.fee.statistics.service.FamilyStatisticsService;
 import vn.bluemoon.fee.statistics.service.FeeStatisticsService;
 
 @RestController
@@ -19,9 +22,11 @@ import vn.bluemoon.fee.statistics.service.FeeStatisticsService;
 @Tag(name = "Statistics")
 public class FeeStatisticsController {
   private final FeeStatisticsService service;
+  private final FamilyStatisticsService families;
 
-  public FeeStatisticsController(FeeStatisticsService service) {
+  public FeeStatisticsController(FeeStatisticsService service, FamilyStatisticsService families) {
     this.service = service;
+    this.families = families;
   }
 
   @GetMapping("/mandatory-fees")
@@ -40,5 +45,23 @@ public class FeeStatisticsController {
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate paidTo,
       @RequestParam(required = false) UUID campaignId) {
     return ResponseEntity.ok(service.contributions(paidFrom, paidTo, campaignId));
+  }
+
+  @GetMapping("/parking-fees")
+  @Operation(operationId = "getParkingFeeStatistics", summary = "Parking-fee collection statistics")
+  public ResponseEntity<ParkingFeeStatisticsResponse> parkingFees(
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate monthFrom,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate monthTo,
+      @RequestParam(required = false) String feeCode) {
+    return ResponseEntity.ok(families.parking(monthFrom, monthTo, feeCode));
+  }
+
+  @GetMapping("/utility-charges")
+  @Operation(operationId = "getUtilityChargeStatistics", summary = "Utility-charge collection statistics")
+  public ResponseEntity<UtilityChargeStatisticsResponse> utilityCharges(
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate monthFrom,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate monthTo,
+      @RequestParam(required = false) String utilityType) {
+    return ResponseEntity.ok(families.utility(monthFrom, monthTo, utilityType));
   }
 }

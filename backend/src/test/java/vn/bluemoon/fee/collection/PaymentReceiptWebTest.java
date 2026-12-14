@@ -27,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import vn.bluemoon.common.exception.ApiExceptionHandler;
 import vn.bluemoon.config.RequestIdFilter;
 import vn.bluemoon.config.SecurityConfig;
+import vn.bluemoon.fee.collection.ChargeFamily;
 import vn.bluemoon.fee.collection.controller.PaymentReceiptController;
 import vn.bluemoon.fee.collection.dto.PaymentAllocationResponse;
 import vn.bluemoon.fee.collection.dto.PaymentReceiptListResponse;
@@ -51,8 +52,9 @@ class PaymentReceiptWebTest {
     return new PaymentReceiptResponse(UUID.randomUUID(), "PAY-0000000001", 125501,
         Instant.parse("2027-01-05T03:00:00Z"), PaymentMethod.CASH, null, "Nguyễn Văn An", null,
         UUID.randomUUID(), null, ReceiptStatus.EFFECTIVE,
-        List.of(new PaymentAllocationResponse(UUID.randomUUID(), CHARGE, UUID.randomUUID(),
-            "A-0101", LocalDate.of(2027, 1, 1), FeeCode.SERVICE_FEE, 125501)),
+        List.of(new PaymentAllocationResponse(UUID.randomUUID(), ChargeFamily.MANDATORY,
+            "SERVICE_FEE", CHARGE, null, null, UUID.randomUUID(), "A-0101", LocalDate.of(2027, 1, 1),
+            FeeCode.SERVICE_FEE, 125501)),
         null, Instant.parse("2027-01-05T03:00:01Z"));
   }
 
@@ -74,6 +76,31 @@ class PaymentReceiptWebTest {
         .andExpect(jsonPath("$.status").value("EFFECTIVE"))
         .andExpect(jsonPath("$.allocations[0].apartmentCode").value("A-0101"))
         .andExpect(jsonPath("$.reversal").doesNotExist());
+  }
+
+  @Test
+  void acceptsParkingAndUtilityAllocationsAndOmitsAbsentIds() throws Exception {
+    UUID parking = UUID.randomUUID();
+    PaymentReceiptResponse response = new PaymentReceiptResponse(UUID.randomUUID(), "PAY-0000000002",
+        70000, Instant.parse("2027-01-05T03:00:00Z"), PaymentMethod.CASH, null, "Nguyễn Văn An", null,
+        UUID.randomUUID(), null, ReceiptStatus.EFFECTIVE,
+        List.of(new PaymentAllocationResponse(UUID.randomUUID(), ChargeFamily.PARKING,
+            "MOTORCYCLE_PARKING", null, parking, null, UUID.randomUUID(), "A-0101",
+            LocalDate.of(2027, 1, 1), null, 70000)),
+        null, Instant.parse("2027-01-05T03:00:01Z"));
+    when(service.create(any())).thenReturn(response);
+
+    mvc.perform(post("/api/v1/payment-receipts").contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"totalAmount":70000,"paymentMethod":"CASH","payerName":"Nguyễn Văn An",
+                 "allocations":[{"parkingChargeId":"%s","amount":70000}]}
+                """.formatted(parking)))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.allocations[0].chargeFamily").value("PARKING"))
+        .andExpect(jsonPath("$.allocations[0].chargeCode").value("MOTORCYCLE_PARKING"))
+        .andExpect(jsonPath("$.allocations[0].parkingChargeId").value(parking.toString()))
+        .andExpect(jsonPath("$.allocations[0].mandatoryChargeId").doesNotExist())
+        .andExpect(jsonPath("$.allocations[0].feeCode").doesNotExist());
   }
 
   @Test
