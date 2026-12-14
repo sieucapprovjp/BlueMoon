@@ -36,6 +36,8 @@ export default defineConfig(({ mode }) => {
       globals: false,
       setupFiles: ['./src/test/setup.ts'],
       css: false,
+      // jsdom + HeroUI interaction tests exceed the 5 s default when workers run in parallel.
+      testTimeout: 15000,
     },
   }
 })

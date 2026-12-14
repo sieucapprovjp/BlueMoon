@@ -4,10 +4,11 @@ Bluemoon is an apartment management system project. This repository contains pro
 
 ## Status
 
-- Product scope: not finalized
+- Product scope: v1.0 implemented across lanes A-E (accounts and authentication, apartments with ownership and occupancy, people and households, temporary absence/residence, fee rates, campaigns, billing, receipts, statistics, authority CSV exports); v2.0 items stay deferred (see the PRD)
 - Technology stack: finalized
-- Backend: foundation initialized; Flyway migrations define the approved v1.0 schema and the apartment vertical slice is implemented
-- Frontend: application shell plus the apartment feature slice (list, create, edit, retire, restore)
+- Backend: Spring Boot on Java 17 with Flyway `V1`-`V6` on PostgreSQL 18; 83 operations matching `contracts/openapi.yaml`
+- Frontend: React 19 + HeroUI 3 with role-guarded screens for every lane
+- Remaining work: cross-lane peer reviews and first-deployment setup, tracked in [`docs/project/tasks.md`](docs/project/tasks.md)
 
 ## Repository
 
@@ -44,4 +45,4 @@ For backend development, install JDK 17 and Docker Compose, then follow [`docs/d
 
 New team members: run [`docs/development/onboarding_checklist.md`](docs/development/onboarding_checklist.md) to verify the full stack on your machine before starting feature work.
 
-`GET http://localhost:8080/health` returns `{"status":"ok"}`. Product APIs remain closed until authentication and feature permissions are implemented. The apartment feature slice is implemented on both applications; remaining product features follow [`docs/project/team_plan.md`](docs/project/team_plan.md).
+`GET http://localhost:8080/health` returns `{"status":"ok"}`. Product APIs require a signed-in account (JWT); enable the initial-administrator bootstrap described in [`docs/development/setup.md`](docs/development/setup.md) to create the first administrator. Lane scope and ownership are described in [`docs/project/team_plan.md`](docs/project/team_plan.md).
