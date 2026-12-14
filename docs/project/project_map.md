@@ -15,7 +15,7 @@
 | `contracts/` | Machine-readable service contracts |
 | `backend/` | Backend source and tests |
 | `frontend/` | Frontend source and tests |
-| `compose.yaml` | Local PostgreSQL 18 service and persistent volume |
+| `compose.yaml` | Local PostgreSQL 18 service with a persistent volume, and Mailpit SMTP capture |
 | `scripts/` | Local backend launch, test, and verification commands |
 | `.github/` | CI and GitHub collaboration templates |
 
@@ -44,4 +44,4 @@
 
 ## Dependency Direction
 
-The module boundaries are defined in `docs/architecture/architecture.md`, with paths in `docs/architecture/frontend.md` and `docs/architecture/backend.md`. Frontend and backend communicate through the OpenAPI contract. Backend cross-feature calls go through documented services; frontend features do not import each other's internals. Both foundation applications exist; the apartment slice is implemented and remaining product features follow `docs/project/team_plan.md`.
+The module boundaries are defined in `docs/architecture/architecture.md`, with paths in `docs/architecture/frontend.md` and `docs/architecture/backend.md`. Frontend and backend communicate through the OpenAPI contract. Backend cross-feature calls go through documented services; frontend features do not import each other's internals. Both applications are implemented for v1.0 and v2.0; lanes and ownership are recorded in `docs/project/team_plan.md`.

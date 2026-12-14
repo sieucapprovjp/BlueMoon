@@ -11,7 +11,7 @@ Tests should protect important product behavior, contracts, data integrity, and 
 | Unit | Isolated business logic | Fast feedback for rules and edge cases |
 | Integration | Database, framework, or service boundaries | Verify real component interaction |
 | Contract | OpenAPI and client/server compatibility | Prevent interface drift |
-| End-to-end | Critical user journeys | Validate deployable system behavior |
+| End-to-end | Critical user journeys | Not automated yet; the cross-lane flows are covered by the backend `CrossLaneFlowIT` and `ParkingUtilityFlowIT` integration tests |
 
 ## Backend
 
@@ -58,8 +58,9 @@ GitHub Actions validates repository structure, the OpenAPI file and the contract
 | --- | --- |
 | Repository validation | Defined in `.github/workflows/ci.yml` |
 | OpenAPI and D1 payload checks | Install `contracts/requirements-test.txt` in a Python virtual environment, then run `python -m unittest discover -s contracts/tests -v` from the root; see [D1 validation](../project/plans/temporary-records-d1.md#review-and-validation) |
-| Backend tests (no DB) | `bash mvnw test` or `.\mvnw.cmd test` from `backend/` |
-| Backend build and integration tests | `bash mvnw verify` or `.\mvnw.cmd verify` from `backend/`, with PostgreSQL environment variables |
+| Backend tests (no DB) | `bash scripts/backend.sh test` or `powershell -File scripts/backend.ps1 test` from the repository root |
+| Backend build and integration tests | `bash scripts/backend.sh verify` or `powershell -File scripts/backend.ps1 verify`, with PostgreSQL running; or `bash mvnw verify` from `backend/` with the environment variables set |
 | Frontend tests | `npm run test` from `frontend/` |
-| Frontend lint | `npm run lint` from `frontend/` |
+| Frontend lint and format | `npm run lint` and `npm run format:check` from `frontend/` |
+| Frontend typecheck | `npm run typecheck` from `frontend/` |
 | Frontend build | `npm run build` from `frontend/` |

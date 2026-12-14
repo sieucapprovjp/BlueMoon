@@ -5,7 +5,7 @@
 | Field | Value |
 | --- | --- |
 | Product | BlueMoon Apartment Management and Fee Collection System |
-| Status | Accepted for v1.0 (ADR-015); v2.0 scope approved 2026-12-14 (ADR-016 through ADR-018) |
+| Status | Accepted for v1.0 (ADR-015); v2.0 scope approved 2026-12-14 (ADR-016 through ADR-018) and implemented, awaiting review |
 | Owner | Project leader (requirement decision-maker) |
 | Last reviewed | 2026-12-14 |
 | Primary source | Course assignment: BlueMoon apartment fee-management problem statement |
@@ -16,7 +16,7 @@ BlueMoon apartment building currently manages fee collection manually, with some
 
 Version 1.0 focuses on fee/contribution management, household fee collection, lookup/search, basic statistics, apartment information, resident information, population changes, temporary absence, temporary residence, authentication, and account self-management for the Management Board.
 
-Version 2.0 is planned to extend fee management with parking fees and utility/service charges collected on behalf of external providers.
+Version 2.0 extends fee management with parking fees and utility/service charges collected on behalf of external providers.
 
 ## 2. Background And Problem
 
@@ -470,7 +470,7 @@ The source does not define measurable success targets, and v1.0 accepts none (AD
 Questions 1–5 are answered. Question 5 (the v2.0 car parking fee) was answered on 2026-12-14 as part of the approved v2.0 scope (ADR-016):
 
 1. **Authentication completion — answered 2026-11-15 (ADR-012):** password policy of at least 8 characters with uppercase, lowercase, and digit; access tokens 30 minutes with 30-day sliding refresh sessions; Gmail SMTP with an app password; send-failure recovery through replacement links; and self-service password reset. The remaining API-shape details follow the lane A contract.
-2. **API and UI contracts — answered 2026-12-14 (ADR-015):** `contracts/openapi.yaml` (83 operations) is the API contract, and each lane's `frontend/src/features` module is the accepted screen workflow.
+2. **API and UI contracts — answered 2026-12-14 (ADR-015):** `contracts/openapi.yaml` is the API contract (83 operations at v1.0 acceptance; 112 with v2.0 and the resident portal), and each lane's `frontend/src/features` module is the accepted screen workflow.
 3. **Operational data — answered 2026-12-13 (ADR-014):** service fee 5,000 and management fee 7,000 VND/m²/month, effective 2027-01-01, entered by an opt-in first-deployment setting. The schema still seeds neither rate.
 4. **Authority export — answered 2026-12-13 (ADR-013):** CSV downloads of the resident roster, temporary absences and temporary residences, capped at 20,000 rows. The [D1 decision packet](../project/plans/temporary-records-d1.md) records the options considered.
 5. **v2.0 car fee — answered 2026-12-14 (ADR-016):** the intended monthly car parking fee is 1,200,000 VND/vehicle/month, not 1.2 billion VND; PRD §6.4 records the confirmed amount.

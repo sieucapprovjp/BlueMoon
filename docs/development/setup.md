@@ -2,12 +2,12 @@
 
 ## Current State
 
-The backend and PostgreSQL Compose configuration are initialized. The frontend is initialized and its commands below are executable. Authentication (login, activation, route guards) and the apartment, person, household, temporary-record, fee and billing slices are implemented; sign-in needs an activated account, so enable the initial-administrator bootstrap below and see the email-delivery note.
+The backend, the frontend and the Compose services (PostgreSQL 18 and Mailpit) are initialized, and every command below is executable. Authentication and the apartment, person, household, temporary-record, fee, billing, vehicle, parking and utility slices are implemented; sign-in needs an activated account, so enable the initial-administrator bootstrap below and see the email-delivery note.
 
 ## Repository Setup
 
-1. Clone the repository.
-2. Create a local environment file from `.env.example` if needed.
+1. Clone the repository: `git clone https://github.com/sieucapprovjp/BlueMoon.git`.
+2. Create a local environment file from `.env.example`.
 3. Do not place real secrets in tracked files.
 4. Review `docs/product/prd.md`, `docs/architecture/tech_stack.md`, and `docs/project/tasks.md` before starting implementation.
 
@@ -44,7 +44,7 @@ The root `.env.example` defines the local environment. Copy it to an untracked r
 | `APP_INITIAL_ADMIN_ENABLED` | `false`; set `true` only for the first deployment | Backend initial-administrator bootstrap (ADR-006) |
 | `APP_INITIAL_ADMIN_EMAIL` | Empty by default; required when bootstrap is enabled; normalized to lowercase | Backend initial-administrator bootstrap |
 | `APP_INITIAL_ADMIN_FULL_NAME` | `System Administrator` | Backend initial-administrator bootstrap |
-| `APP_FEE_DEFAULT_RATES_ENABLED` | `false`; set `true` only for the first deployment | Enters the ADR-014 operating rates (service 5,000, management 7,000 VND/m²/month from 2027-01-01) when a fee code has no rate yet |
+| `APP_FEE_DEFAULT_RATES_ENABLED` | `false`; set `true` only for the first deployment, never on a database used for integration tests | Enters the ADR-014 operating rates (service 5,000, management 7,000 VND/m²/month from 2027-01-01) when a fee code has no rate yet |
 | (v2.0) parking rates | Not configurable by environment | Parking rates (including the car fee) are entered by staff at `/parking-rates`; nothing is seeded. |
 | `APP_FEE_SERVICE_RATE` / `APP_FEE_MANAGEMENT_RATE` / `APP_FEE_RATES_EFFECTIVE_FROM` | `5000` / `7000` / `2027-01-01` | Override the default rates; the effective date must be a first-of-month date |
 | `APP_AUTH_JWT_SECRET` | empty | Backend JWT signing secret (>= 32 characters); blank uses an ephemeral key |
@@ -69,7 +69,7 @@ Compose and backend launchers exist. The frontend Vite configuration reads `FRON
 
 1. Install JDK 17 and set `JAVA_HOME` to its installation directory. Confirm `java -version` reports Java 17. Start Docker Desktop (Linux containers on Windows) or the Docker daemon.
 2. Copy `.env.example` to `.env` at the repository root. Set both database password values to the same local-only value.
-3. From the repository root, run `docker compose up -d --wait`. This starts only PostgreSQL and waits for its health check.
+3. From the repository root, run `docker compose up -d --wait`. This starts PostgreSQL and Mailpit and waits for the PostgreSQL health check. To start only the database, run `docker compose up -d --wait postgres`.
 4. Run `powershell -File scripts/backend.ps1 run` on Windows, or `bash scripts/backend.sh run` on macOS/Linux.
 5. Check `http://localhost:8080/health`. Expected response: `{"status":"ok"}`.
 6. With `SPRING_PROFILES_ACTIVE=local`, open `http://localhost:8080/swagger-ui/index.html`. Generated docs are at `/v3/api-docs`; the reviewed source of truth remains `contracts/openapi.yaml`.
@@ -80,7 +80,7 @@ Stop the backend with Ctrl+C. `docker compose down` stops local PostgreSQL and p
 
 Per ADR-006, the initial administrator is created by the backend only when bootstrap is explicitly enabled and the account store is empty. Set `APP_INITIAL_ADMIN_ENABLED=true` and `APP_INITIAL_ADMIN_EMAIL` in `.env` for that first run; the root launchers load both values. The backend then creates exactly one pending `ACCOUNT_ADMIN` and publishes the post-commit activation event. Leave bootstrap disabled afterwards; an existing account is never created, reset, or rotated by bootstrap.
 
-Activation emails are sent through the SMTP settings above after the transaction commits (FR-AUTH-007, ADR-012). The link has the form `<FRONTEND_ORIGIN>/activate?accountId=<uuid>&token=<token>`. With `APP_MAIL_HOST` blank nothing is sent, the bootstrap logs a warning, and the account stays pending; start Mailpit (`docker compose up -d --wait mailpit`, UI at http://localhost:8025) or set Gmail values and run operator recovery to get a fresh link. Operator recovery rotates the pending activation token on demand and never runs automatically:
+Activation emails are sent through the SMTP settings above after the transaction commits (FR-AUTH-007, ADR-012). The link has the form `<FRONTEND_ORIGIN>/activate?accountId=<uuid>&token=<token>`. With `APP_MAIL_HOST` blank nothing is sent, the bootstrap logs a warning, and the account stays pending; use Mailpit, which `docker compose up -d --wait` already starts (UI at http://localhost:8025, with `APP_MAIL_HOST=localhost`, `APP_MAIL_PORT=1025`, `APP_MAIL_STARTTLS=false`), or set Gmail values and run operator recovery to get a fresh link. Operator recovery rotates the pending activation token on demand and never runs automatically:
 
 ```text
 # From backend/ via the Maven Wrapper (env variables already supplied)
@@ -114,11 +114,12 @@ The first Maven run downloads Maven and dependencies and requires network access
 | Reformat frontend | `npm run format` from `frontend/` |
 | Typecheck frontend | `npm run typecheck` from `frontend/` |
 | Build frontend | `npm run build` from `frontend/` |
-| Start local services | `docker compose up -d --wait` from repository root |
+| Start local services (PostgreSQL and Mailpit) | `docker compose up -d --wait` from repository root |
+| Run contract tests | `python -m unittest discover -s contracts/tests -v` from repository root, after `python -m pip install -r contracts/requirements-test.txt` in a virtual environment |
 
 ## Local Services
 
-Compose runs PostgreSQL 18, bound only to `127.0.0.1`, with a health check and named volume mounted at `/var/lib/postgresql`, as required by the [official PostgreSQL 18 image](https://hub.docker.com/_/postgres). Database credentials and initialization variables apply when the volume is first created; editing `.env` does not change an existing database user's password.
+Compose runs PostgreSQL 18 and Mailpit, both bound only to `127.0.0.1`. PostgreSQL has a health check and a named volume mounted at `/var/lib/postgresql`, as required by the [official PostgreSQL 18 image](https://hub.docker.com/_/postgres). Database credentials and initialization variables apply when the volume is first created; editing `.env` does not change an existing database user's password.
 
 Do not install or use yarn, pnpm, or bun. Frontend dependency changes must update both `package.json` and `package-lock.json`.
 
@@ -131,7 +132,7 @@ Render is the deployment platform:
 - Use Render PostgreSQL for production data.
 - Configure production secrets in Render, never in tracked files.
 
-Backend build: `bash mvnw --batch-mode verify` in `backend/` (requires a configured test database), or `bash mvnw --batch-mode package` to package after the database-independent tests. Artifact: `backend/target/bluemoon-backend-0.1.0-SNAPSHOT.jar`. Start with `java -jar target/bluemoon-backend-0.1.0-SNAPSHOT.jar` from `backend/`, supplying the documented database/CORS variables and `SERVER_PORT` through Render. Do not set the `local` profile there. Render service provisioning and frontend deployment remain future work.
+Backend build: `bash mvnw --batch-mode verify` in `backend/` (requires a configured test database), or `bash mvnw --batch-mode package` to package after the database-independent tests. Artifact: `backend/target/bluemoon-backend-0.1.0-SNAPSHOT.jar`. Start with `java -jar target/bluemoon-backend-0.1.0-SNAPSHOT.jar` from `backend/`, supplying the documented database/CORS variables and `SERVER_PORT` through Render. Do not set the `local` profile there. Render service provisioning and frontend deployment are not yet documented step by step; they are configured in Render and are not part of this repository.
 
 ## Troubleshooting
 
