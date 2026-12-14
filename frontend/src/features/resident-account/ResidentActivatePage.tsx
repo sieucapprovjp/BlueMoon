@@ -1,0 +1,106 @@
+import {
+  Alert,
+  Button,
+  Description,
+  FieldError,
+  Form,
+  Input,
+  Label,
+  TextField,
+} from '@heroui/react'
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { toApiError } from '@/lib/api/errors'
+import { activateResidentAccount } from './api'
+import {
+  PASSWORD_HINT,
+  validateActivation,
+  type ActivationErrors,
+} from '@/features/auth/validation'
+
+export function ResidentActivatePage() {
+  const [params] = useSearchParams()
+  const accountId = params.get('accountId')
+  const token = params.get('token')
+  const navigate = useNavigate()
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [errors, setErrors] = useState<ActivationErrors>({})
+  const [failure, setFailure] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  if (!accountId || !token) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-4 p-6">
+        <Alert status="danger">
+          <Alert.Content>
+            <Alert.Title>Liên kết kích hoạt không hợp lệ</Alert.Title>
+            <Alert.Description>Hãy nhờ nhân viên gửi lại lời mời kích hoạt.</Alert.Description>
+          </Alert.Content>
+        </Alert>
+        <Link to="/resident/login">Về trang đăng nhập cư dân</Link>
+      </main>
+    )
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const next = validateActivation(newPassword, confirmPassword)
+    setErrors(next)
+    setFailure(null)
+    if (Object.keys(next).length > 0) return
+    setSubmitting(true)
+    try {
+      await activateResidentAccount(accountId!, token!, newPassword)
+      void navigate('/resident/login', { replace: true })
+    } catch (error) {
+      const apiError = toApiError(error)
+      if (apiError.status === 401) {
+        setFailure('Liên kết không hợp lệ, đã hết hạn hoặc đã được sử dụng.')
+      } else {
+        setFailure(apiError.message)
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 p-6">
+      <h1 className="text-2xl font-semibold">Kích hoạt tài khoản cư dân</h1>
+      <Form className="flex flex-col gap-5" validationBehavior="aria" onSubmit={handleSubmit}>
+        <TextField
+          value={newPassword}
+          onChange={setNewPassword}
+          isInvalid={Boolean(errors.newPassword)}
+          type="password"
+        >
+          <Label>Mật khẩu mới</Label>
+          <Input autoComplete="new-password" />
+          <Description>{PASSWORD_HINT}</Description>
+          <FieldError>{errors.newPassword}</FieldError>
+        </TextField>
+        <TextField
+          value={confirmPassword}
+          onChange={setConfirmPassword}
+          isInvalid={Boolean(errors.confirmPassword)}
+          type="password"
+        >
+          <Label>Nhập lại mật khẩu</Label>
+          <Input autoComplete="new-password" />
+          <FieldError>{errors.confirmPassword}</FieldError>
+        </TextField>
+        {failure ? (
+          <Alert status="danger">
+            <Alert.Content>
+              <Alert.Description>{failure}</Alert.Description>
+            </Alert.Content>
+          </Alert>
+        ) : null}
+        <Button type="submit" variant="primary" isDisabled={submitting}>
+          {submitting ? 'Đang kích hoạt…' : 'Kích hoạt'}
+        </Button>
+      </Form>
+    </main>
+  )
+}

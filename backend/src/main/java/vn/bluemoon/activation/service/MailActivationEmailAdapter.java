@@ -28,4 +28,14 @@ public class MailActivationEmailAdapter implements ActivationEmailAdapter {
         + "Nếu bạn không mong đợi email này, hãy bỏ qua nó.\n";
     return emailDelivery.send(email, SUBJECT, body);
   }
+
+  @Override
+  public boolean sendResidentActivationEmail(UUID accountId, String email, String activationToken) {
+    String body = "Xin chào,\n\n"
+        + "Bạn được mời kích hoạt tài khoản đại diện hộ gia đình BlueMoon. Mở liên kết sau để đặt mật khẩu "
+        + "và xem thông tin hộ của mình (liên kết dùng một lần, có hiệu lực 24 giờ):\n\n"
+        + links.residentActivationLink(accountId, activationToken) + "\n\n"
+        + "Nếu bạn không mong đợi email này, hãy bỏ qua nó.\n";
+    return emailDelivery.send(email, "Kích hoạt tài khoản cư dân BlueMoon", body);
+  }
 }

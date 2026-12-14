@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { householdLabel } from '@/features/household/format'
 import { useHousehold, useHouseholdList } from '@/features/household/queries/householdQueries'
 import type { Household } from '@/features/household/types/household'
-import { RemoteSelect } from './RemoteSelect'
+import { RemoteSelect } from '../RemoteSelect'
 
 interface HouseholdPickerProps {
   label?: string

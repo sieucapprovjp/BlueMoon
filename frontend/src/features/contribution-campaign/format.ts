@@ -21,17 +21,3 @@ export const STATUS_FILTER_OPTIONS: { id: 'ALL' | CampaignStatus; label: string 
   { id: 'CLOSED', label: STATUS_LABELS.CLOSED },
   { id: 'CANCELLED', label: STATUS_LABELS.CANCELLED },
 ]
-
-const VND = new Intl.NumberFormat('vi-VN')
-
-export function formatVnd(value: number | undefined): string {
-  if (value === undefined) return '—'
-  return `${VND.format(value)} đ`
-}
-
-/** Formats `YYYY-MM-DD` as `DD/MM/YYYY` without a timezone-sensitive Date. */
-export function formatDate(value: string | undefined): string {
-  if (!value) return '—'
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  return match ? `${match[3]}/${match[2]}/${match[1]}` : value
-}

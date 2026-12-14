@@ -1,14 +1,3 @@
-const PERCENT = new Intl.NumberFormat('vi-VN', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-})
-
-/** 0.875 -> "87,5%"; a null rate means nothing was due. */
-export function formatRate(rate: number | null | undefined): string {
-  if (rate === null || rate === undefined) return '—'
-  return `${PERCENT.format(rate * 100)}%`
-}
-
 /** Width of the progress bar as a clamped whole percentage. */
 export function barWidth(rate: number | null | undefined): number {
   if (rate === null || rate === undefined) return 0

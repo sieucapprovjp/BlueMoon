@@ -15,9 +15,11 @@ import {
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import type { MandatoryCharge } from '@/features/billing/types/billing'
-import { FEE_CODE_LABELS, formatMonth, formatVnd } from '@/features/fee-rate/format'
-import { PersonPicker } from '@/features/temporary-record/components/PersonPicker'
+import { FEE_CODE_LABELS } from '@/features/fee-rate/format'
+import { PersonPicker } from '@/components/pickers/PersonPicker'
 import type { ApiError } from '@/lib/api/errors'
+import { formatVnd } from '@/lib/format/currency'
+import { formatMonth } from '@/lib/format/date'
 import { METHOD_OPTIONS } from '../format'
 import type { PaymentMethod, PaymentReceiptRequest } from '../types/paymentReceipt'
 import {

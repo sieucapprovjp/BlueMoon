@@ -14,7 +14,3 @@ export const RECEIPT_STATUS_LABELS: Record<ReceiptStatus, string> = {
   EFFECTIVE: 'Hiệu lực',
   REVERSED: 'Đã hoàn tác',
 }
-
-export function formatDateTime(value: string): string {
-  return new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
-}

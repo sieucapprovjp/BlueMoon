@@ -277,6 +277,258 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/households/{householdId}/resident-account:
+    get:
+      operationId: getHouseholdResidentAccount
+      summary: Get the household representative account status
+      description: Returns the account state for the household's current head. Only ACCOUNT_ADMIN and STAFF may call this operation.
+      security:
+        - bearerAuth: []
+      tags:
+        - Resident Accounts
+      parameters:
+        - name: householdId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ResourceId'
+      responses:
+        '200':
+          description: Current representative and account state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResidentAccountStatusResponse'
+        '401':
+          description: Missing or invalid authentication.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Resident accounts cannot use staff household operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Household or current head not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/households/{householdId}/resident-account/invitation:
+    post:
+      operationId: inviteHouseholdRepresentative
+      summary: Invite the current household head to the resident portal
+      description: |
+        Creates or replaces the separate resident account for the current household head.
+        Sends a single-use 24-hour activation link to the normalized email on the head's
+        person record. Reissuing invalidates prior activation links and resident refresh
+        sessions. A head transfer requires the new head to be invited and activated.
+      security:
+        - bearerAuth: []
+      tags:
+        - Resident Accounts
+      parameters:
+        - name: householdId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ResourceId'
+      responses:
+        '201':
+          description: Resident account is pending activation; activationEmailSent reports SMTP send outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResidentAccountInvitationResponse'
+        '401':
+          description: Missing or invalid authentication.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Resident accounts cannot invite representatives.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Household not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: No current head, or the current head already has an active account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Current head does not have a usable email address.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/resident/accounts/{id}/activate:
+    post:
+      operationId: activateResidentAccount
+      summary: Activate a household representative account
+      description: Sets a password using a single-use 24-hour resident activation link.
+      security: []
+      tags:
+        - Resident Accounts
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResidentActivationRequest'
+      responses:
+        '200':
+          description: Resident account activated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResidentAccountResponse'
+        '401':
+          description: Invalid or expired activation token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resident account not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Account already activated or household head changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Password policy violation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/resident/auth:
+    post:
+      operationId: loginResident
+      summary: Login to the resident portal
+      description: Authenticates only against the separate resident account store.
+      security: []
+      tags:
+        - Resident Accounts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Resident login successful.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Invalid credentials or no longer the current household head.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/resident/auth/refresh:
+    post:
+      operationId: refreshResidentToken
+      summary: Refresh resident access token
+      security: []
+      tags:
+        - Resident Accounts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: New resident token pair.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshResponse'
+        '401':
+          description: Invalid, expired, or revoked refresh token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/resident/auth/logout:
+    post:
+      operationId: logoutResident
+      summary: Logout from the resident portal
+      security:
+        - bearerAuth: []
+      tags:
+        - Resident Accounts
+      responses:
+        '204':
+          description: Resident refresh-session family revoked.
+        '401':
+          description: Missing or invalid resident access token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Session already revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/resident/portal:
+    get:
+      operationId: getResidentPortal
+      summary: View own household and financial information
+      description: |
+        Resident-only, read-only view. The household is derived from the authenticated resident account;
+        callers cannot supply another household identifier. Returns only current member names,
+        apartment charges during the household's occupancy periods, and non-reversed contributions
+        attached to those occupancy periods. Mandatory charges are informational; liability remains
+        with the apartment owner.
+      security:
+        - bearerAuth: []
+      tags:
+        - Resident Accounts
+      responses:
+        '200':
+          description: Own household portal data.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResidentPortalResponse'
+        '401':
+          description: Missing or invalid resident authentication.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Resident account is no longer the current household head.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/auth:
     post:
       operationId: login
@@ -4507,6 +4759,142 @@ components:
         - PENDING_ACTIVATION
         - ACTIVE
         - DISABLED
+    ResidentAccountStatusResponse:
+      type: object
+      required: [householdId, representativeName, email, status]
+      properties:
+        householdId:
+          $ref: '#/components/schemas/ResourceId'
+        representativeName:
+          type: string
+        email:
+          type: string
+          format: email
+        status:
+          type: string
+          enum: [NOT_INVITED, PENDING_ACTIVATION, ACTIVE]
+      additionalProperties: false
+      description: Current household-head account state; an old head's account is not surfaced after headship changes.
+    ResidentAccountInvitationResponse:
+      type: object
+      required: [householdId, email, status, activationEmailSent]
+      properties:
+        householdId:
+          $ref: '#/components/schemas/ResourceId'
+        email:
+          type: string
+          format: email
+        status:
+          type: string
+          enum: [PENDING_ACTIVATION]
+        activationEmailSent:
+          type: boolean
+          description: Whether the SMTP provider accepted the activation message; this does not prove inbox delivery.
+      additionalProperties: false
+    ResidentActivationRequest:
+      type: object
+      required: [token, newPassword]
+      properties:
+        token:
+          type: string
+          description: Single-use resident activation token valid for 24 hours.
+        newPassword:
+          type: string
+          description: Password satisfying the ADR-012 policy.
+      additionalProperties: false
+    ResidentAccountResponse:
+      type: object
+      required: [id, email, representativeName, status, activatedAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/ResourceId'
+        email:
+          type: string
+          format: email
+        representativeName:
+          type: string
+        status:
+          type: string
+          enum: [ACTIVE]
+        activatedAt:
+          $ref: '#/components/schemas/Timestamp'
+      additionalProperties: false
+    ResidentPortalResponse:
+      type: object
+      required: [householdId, representativeName, members, mandatoryFees, contributions]
+      properties:
+        householdId:
+          $ref: '#/components/schemas/ResourceId'
+        representativeName:
+          type: string
+        apartmentCode:
+          type: [string, 'null']
+        occupancyType:
+          type: [string, 'null']
+          enum: [OWNER_OCCUPIED, TENANT, null]
+        members:
+          type: array
+          items:
+            type: object
+            required: [id, fullName, currentHead]
+            properties:
+              id:
+                $ref: '#/components/schemas/ResourceId'
+              fullName:
+                type: string
+              currentHead:
+                type: boolean
+            additionalProperties: false
+        mandatoryFees:
+          type: array
+          description: Informational apartment charges; they are not household debt.
+          items:
+            type: object
+            required: [billingMonth, dueDate, feeCode, amountDue, amountCollected, outstanding, settlementStatus]
+            properties:
+              billingMonth:
+                type: string
+                pattern: '^\d{4}-\d{2}$'
+              dueDate:
+                $ref: '#/components/schemas/TemporaryRecordDate'
+              feeCode:
+                type: string
+                enum: [SERVICE_FEE, MANAGEMENT_FEE]
+              amountDue:
+                type: integer
+                format: int64
+                minimum: 0
+              amountCollected:
+                type: integer
+                format: int64
+                minimum: 0
+              outstanding:
+                type: integer
+                format: int64
+                minimum: 0
+              settlementStatus:
+                type: string
+                enum: [PAID, OVERDUE, PARTIALLY_PAID, UNPAID]
+            additionalProperties: false
+        contributions:
+          type: array
+          items:
+            type: object
+            required: [receiptNumber, campaignName, amount, paidAt]
+            properties:
+              receiptNumber:
+                type: string
+              campaignName:
+                type: string
+              amount:
+                type: integer
+                format: int64
+                minimum: 1
+              paidAt:
+                $ref: '#/components/schemas/Timestamp'
+            additionalProperties: false
+      additionalProperties: false
+      description: Strictly household-scoped, read-only resident data; no CCCD, phone, email, or other household records.
     TemporaryRecordDate:
       type: string
       format: date

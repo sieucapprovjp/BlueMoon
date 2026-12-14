@@ -8,6 +8,7 @@ import yaml
 CONTRACT = Path(__file__).resolve().parents[1] / "openapi.yaml"
 PUBLIC = {
     "getHealth", "login", "refreshToken", "activateAccount", "requestPasswordReset", "resetPassword",
+    "activateResidentAccount", "loginResident", "refreshResidentToken",
 }
 METHODS = {"get", "post", "put", "patch", "delete"}
 
@@ -61,6 +62,26 @@ class SecurityAndOwnershipContractTest(unittest.TestCase):
             self.assertEqual([{"bearerAuth": []}], operation["security"])
             self.assertIn("text/csv", operation["responses"]["200"]["content"])
             self.assertIn("422", operation["responses"])
+
+    def test_resident_authentication_and_portal_are_separate_from_staff(self):
+        public = {
+            ("/api/v1/resident/accounts/{id}/activate", "post", "activateResidentAccount"),
+            ("/api/v1/resident/auth", "post", "loginResident"),
+            ("/api/v1/resident/auth/refresh", "post", "refreshResidentToken"),
+        }
+        for path, method, operation_id in public:
+            operation = self.spec["paths"][path][method]
+            self.assertEqual(operation_id, operation["operationId"])
+            self.assertEqual([], operation["security"])
+
+        for path, method in [
+            ("/api/v1/resident/auth/logout", "post"),
+            ("/api/v1/resident/portal", "get"),
+            ("/api/v1/households/{householdId}/resident-account", "get"),
+            ("/api/v1/households/{householdId}/resident-account/invitation", "post"),
+        ]:
+            operation = self.spec["paths"][path][method]
+            self.assertEqual([{"bearerAuth": []}], operation["security"])
 
 
 if __name__ == "__main__":

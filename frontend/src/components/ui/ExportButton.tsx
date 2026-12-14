@@ -1,7 +1,7 @@
 import { Button, Toast } from '@heroui/react'
 import { useState } from 'react'
-import { downloadFile } from '../api/download'
-import { toApiError } from '../api/errors'
+import { downloadFile } from '@/lib/api/download'
+import { toApiError } from '@/lib/api/errors'
 
 interface ExportButtonProps {
   label: string

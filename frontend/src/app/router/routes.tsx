@@ -14,12 +14,37 @@ import { statisticsRoutes } from '@/features/statistics/routes'
 import { temporaryRecordRoutes } from '@/features/temporary-record/routes'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { ShellLayout } from '@/layouts/ShellLayout'
+import {
+  ResidentAuthBoundary,
+  RequireResidentAuth,
+} from '@/features/resident-account/ResidentRoutes'
+import { ResidentActivatePage } from '@/features/resident-account/ResidentActivatePage'
+import { ResidentLayout } from '@/features/resident-account/ResidentLayout'
+import { ResidentLoginPage } from '@/features/resident-account/ResidentLoginPage'
+import { ResidentPortalPage } from '@/features/resident-account/ResidentPortalPage'
 
 // Route table composed by app/router (frontend.md). Feature owners expose
 // their own route definitions and append them here in later milestones.
 export function createRootRoutes(): RouteObject[] {
   return [
     ...publicAuthRoutes,
+    {
+      path: '/resident',
+      element: <ResidentAuthBoundary />,
+      children: [
+        { path: 'login', element: <ResidentLoginPage /> },
+        { path: 'activate', element: <ResidentActivatePage /> },
+        {
+          element: <RequireResidentAuth />,
+          children: [
+            {
+              element: <ResidentLayout />,
+              children: [{ index: true, element: <ResidentPortalPage /> }],
+            },
+          ],
+        },
+      ],
+    },
     {
       // A6: every product route requires a signed-in session.
       element: <RequireAuth />,

@@ -1,5 +1,6 @@
 import { Button, Chip, Modal } from '@heroui/react'
-import { KIND_COPY, STATUS_COLORS, STATUS_LABELS, formatDate, formatTimestamp } from '../format'
+import { formatDate, formatTimestamp } from '@/lib/format/date'
+import { KIND_COPY, STATUS_COLORS, STATUS_LABELS } from '../format'
 import type { TemporaryRecord, TemporaryRecordKind } from '../types/temporaryRecord'
 
 interface TemporaryRecordDetailDialogProps {

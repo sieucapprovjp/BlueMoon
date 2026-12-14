@@ -13,7 +13,7 @@ import {
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { toApiError } from '@/lib/api/errors'
-import { ExportButton } from '@/lib/ui/ExportButton'
+import { ExportButton } from '@/components/ui/ExportButton'
 import { HouseholdTable } from '../components/HouseholdTable'
 import { useHouseholdList } from '../queries/householdQueries'
 import type { HouseholdListQuery, HouseholdStatusFilter } from '../types/household'
@@ -47,7 +47,7 @@ export function HouseholdListPage() {
         <div>
           <h1 className="text-2xl font-semibold">Hộ gia đình</h1>
           <p className="text-default-500">
-            Quản lý hộ, thành viên và chủ hộ theo lịch sử hiệu lực.
+            Quản lý hộ, thành viên và chủ hộ; mở chi tiết hộ để mời cư dân tạo tài khoản.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

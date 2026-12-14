@@ -2,7 +2,7 @@ import { Alert, Button, EmptyState, Skeleton, buttonVariants } from '@heroui/rea
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { toApiError } from '@/lib/api/errors'
-import { ExportButton } from '@/lib/ui/ExportButton'
+import { ExportButton } from '@/components/ui/ExportButton'
 import { TemporaryRecordFiltersForm } from '../components/TemporaryRecordFiltersForm'
 import { TemporaryRecordTable } from '../components/TemporaryRecordTable'
 import {

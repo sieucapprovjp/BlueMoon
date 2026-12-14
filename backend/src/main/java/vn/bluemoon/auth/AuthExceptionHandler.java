@@ -7,8 +7,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import vn.bluemoon.common.exception.ApiError;
 
-/** Scoped to the auth controllers so other lanes' handlers stay untouched. */
-@RestControllerAdvice(basePackages = "vn.bluemoon.auth")
+/** Scoped to authentication controllers so other lanes' handlers stay untouched. */
+@RestControllerAdvice(basePackages = {"vn.bluemoon.auth", "vn.bluemoon.residentaccount"})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class AuthExceptionHandler {
   @ExceptionHandler(AuthException.class)

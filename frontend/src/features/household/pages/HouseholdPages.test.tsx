@@ -12,6 +12,7 @@ import {
 } from '../api/households'
 import { householdRoutes } from '../routes'
 import type { Household, HouseholdDetail } from '../types/household'
+import { getHouseholdResidentAccount } from '@/features/resident-account/api'
 
 vi.mock('../api/households', () => ({
   listHouseholds: vi.fn(),
@@ -24,6 +25,10 @@ vi.mock('../api/households', () => ({
   closeHousehold: vi.fn(),
 }))
 vi.mock('@/features/person/api/people', () => ({ listPeople: vi.fn(), getPerson: vi.fn() }))
+vi.mock('@/features/resident-account/api', () => ({
+  getHouseholdResidentAccount: vi.fn(),
+  inviteHouseholdRepresentative: vi.fn(),
+}))
 
 const ID = '019ac400-0000-7000-8000-000000000002'
 
@@ -78,6 +83,12 @@ beforeEach(() => {
   })
   vi.mocked(getHousehold).mockResolvedValue(detail)
   vi.mocked(listHouseholdHeadHistory).mockResolvedValue([])
+  vi.mocked(getHouseholdResidentAccount).mockResolvedValue({
+    householdId: ID,
+    representativeName: 'Tran Thi B',
+    email: 'head@example.invalid',
+    status: 'NOT_INVITED',
+  })
   vi.mocked(listPeople).mockResolvedValue({
     items: [
       {
@@ -163,6 +174,12 @@ describe('household pages', () => {
     renderRoute(householdRoutes, `/households/${ID}`)
 
     expect(await screen.findByText('Le Van C')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Tài khoản đại diện hộ' }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'Gửi lời mời tài khoản cư dân' }),
+    ).toBeInTheDocument()
     expect(screen.getByText('Chủ hộ')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Đóng hộ' }))
@@ -183,7 +200,19 @@ describe('household pages', () => {
     renderRoute(householdRoutes, `/households/${ID}`)
 
     expect(await screen.findByText('Le Van C')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Chỉ có thể mời tài khoản cư dân cho hộ đang hoạt động.'),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Đóng hộ' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Thêm thành viên' })).not.toBeInTheDocument()
+  })
+
+  it('explains why an active household without a current head cannot be invited', async () => {
+    vi.mocked(getHousehold).mockResolvedValue({ ...detail, currentHead: undefined })
+    renderRoute(householdRoutes, `/households/${ID}`)
+
+    expect(
+      await screen.findByText('Hộ chưa có chủ hộ hiện tại nên chưa thể gửi lời mời cư dân.'),
+    ).toBeInTheDocument()
   })
 })

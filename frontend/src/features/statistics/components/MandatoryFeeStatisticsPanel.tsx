@@ -10,17 +10,15 @@ import {
   TextField,
 } from '@heroui/react'
 import { useState } from 'react'
-import {
-  FEE_CODE_LABELS,
-  FEE_CODE_OPTIONS,
-  formatMonth,
-  formatVnd,
-} from '@/features/fee-rate/format'
+import { FEE_CODE_LABELS, FEE_CODE_OPTIONS } from '@/features/fee-rate/format'
 import type { FeeCode } from '@/features/fee-rate/types/feeRate'
 import { isFirstOfMonth } from '@/features/fee-rate/validation'
 import { toApiError } from '@/lib/api/errors'
-import { ErrorBanner, LoadingRows } from '@/lib/ui/QueryState'
-import { barWidth, formatRate } from '../format'
+import { formatVnd } from '@/lib/format/currency'
+import { formatMonth } from '@/lib/format/date'
+import { formatRate } from '@/lib/format/number'
+import { ErrorBanner, LoadingRows } from '@/components/ui/QueryState'
+import { barWidth } from '../format'
 import { useMandatoryFeeStatistics } from '../queries/statisticsQueries'
 import type { MandatoryFeeStatisticsQuery } from '../types/statistics'
 

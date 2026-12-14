@@ -26,9 +26,9 @@ import {
   type TemporaryRecordFormErrors,
   type TemporaryRecordFormValues,
 } from '../validation'
-import { ApartmentPicker } from './ApartmentPicker'
-import { HouseholdPicker } from './HouseholdPicker'
-import { PersonPicker } from './PersonPicker'
+import { ApartmentPicker } from '@/components/pickers/ApartmentPicker'
+import { HouseholdPicker } from '@/components/pickers/HouseholdPicker'
+import { PersonPicker } from '@/components/pickers/PersonPicker'
 
 interface TemporaryRecordFormProps {
   kind: TemporaryRecordKind

@@ -2,8 +2,8 @@ import { Button, FieldError, Form, Input, Label, ListBox, Select, TextField } fr
 import { STATUS_FILTER_OPTIONS } from '../format'
 import { validateFilters, type TemporaryRecordFilters } from '../filters'
 import type { TemporaryRecordStatusFilter } from '../types/temporaryRecord'
-import { HouseholdPicker } from './HouseholdPicker'
-import { PersonPicker } from './PersonPicker'
+import { HouseholdPicker } from '@/components/pickers/HouseholdPicker'
+import { PersonPicker } from '@/components/pickers/PersonPicker'
 
 interface TemporaryRecordFiltersFormProps {
   value: TemporaryRecordFilters

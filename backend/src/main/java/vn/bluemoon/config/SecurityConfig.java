@@ -25,6 +25,7 @@ import vn.bluemoon.account.entity.Account;
 import vn.bluemoon.auth.ActiveAccountChecker;
 import vn.bluemoon.auth.JwtAuthenticationFilter;
 import vn.bluemoon.auth.JwtService;
+import vn.bluemoon.residentaccount.ResidentAccountChecker;
 import vn.bluemoon.common.exception.ApiError;
 
 @Configuration
@@ -33,10 +34,11 @@ public class SecurityConfig {
   SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper mapper,
       CorsConfigurationSource corsConfigurationSource, ObjectProvider<JwtService> jwtService,
       ObjectProvider<ActiveAccountChecker> activeAccounts,
+      ObjectProvider<ResidentAccountChecker> activeResidents,
       @Value("${springdoc.api-docs.enabled:false}") boolean docsEnabled) throws Exception {
     // Slice tests without the auth beans install no JWT filter and rely on mock users; requests stay denied.
-    jwtService.ifAvailable(jwt -> http.addFilterBefore(new JwtAuthenticationFilter(jwt, activeAccounts.getIfAvailable()),
-        UsernamePasswordAuthenticationFilter.class));
+    jwtService.ifAvailable(jwt -> http.addFilterBefore(new JwtAuthenticationFilter(jwt,
+        activeAccounts.getIfAvailable(), activeResidents.getIfAvailable()), UsernamePasswordAuthenticationFilter.class));
     http.cors(cors -> cors.configurationSource(corsConfigurationSource))
         .csrf(AbstractHttpConfigurer::disable)
         .formLogin(AbstractHttpConfigurer::disable)
@@ -52,9 +54,13 @@ public class SecurityConfig {
           }
           // A4/A6: public authentication entry points (credentials or single-use tokens are the proof).
           auth.requestMatchers(HttpMethod.POST, "/api/v1/auth", "/api/v1/auth/refresh",
-              "/api/v1/auth/request-reset", "/api/v1/auth/reset", "/api/v1/accounts/*/activate").permitAll();
+              "/api/v1/auth/request-reset", "/api/v1/auth/reset", "/api/v1/accounts/*/activate",
+              "/api/v1/resident/auth", "/api/v1/resident/auth/refresh",
+              "/api/v1/resident/accounts/*/activate").permitAll();
           auth.requestMatchers("/api/v1/auth/logout", "/api/v1/auth/change-password", "/api/v1/me")
-              .authenticated();
+              .hasAnyRole(Account.ROLE_ADMIN, Account.ROLE_STAFF);
+          auth.requestMatchers("/api/v1/resident/auth/logout", "/api/v1/resident/portal")
+              .hasRole("RESIDENT");
           // FR-AUTH-014: only the account administrator issues, disables or restores staff accounts.
           auth.requestMatchers("/api/v1/accounts", "/api/v1/accounts/*/send-replacement-activation-link",
               "/api/v1/accounts/*/disable", "/api/v1/accounts/*/restore").hasRole(Account.ROLE_ADMIN);
@@ -66,6 +72,7 @@ public class SecurityConfig {
               "/api/v1/payment-receipts/**", "/api/v1/contribution-receipts/**",
               "/api/v1/statistics/**")
               .hasAnyRole(Account.ROLE_ADMIN, Account.ROLE_STAFF);
+          auth.requestMatchers("/api/v1/resident/**").hasRole("RESIDENT");
           auth.anyRequest().denyAll();
         })
         .exceptionHandling(errors -> errors

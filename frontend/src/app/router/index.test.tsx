@@ -98,6 +98,22 @@ describe('rootRouter', () => {
     expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument()
   })
 
+  it('groups navigation by domain and shows Tài khoản only to ACCOUNT_ADMIN', async () => {
+    const staffRender = renderRouted('/')
+    expect(await screen.findByText('Dân cư & Căn hộ')).toBeInTheDocument()
+    expect(screen.getByText('Thu phí & Tài chính')).toBeInTheDocument()
+    expect(screen.getByText('Hệ thống')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Tài khoản' })).not.toBeInTheDocument()
+    staffRender.unmount()
+
+    const admin: AuthState = {
+      ...signedIn,
+      account: { ...signedIn.account!, role: 'ACCOUNT_ADMIN' },
+    }
+    renderRouted('/', admin)
+    expect(await screen.findByRole('link', { name: 'Tài khoản' })).toBeInTheDocument()
+  })
+
   it('routes unknown paths to the 404 page', async () => {
     renderRouted('/khong-ton-tai')
     expect(await screen.findByRole('heading', { name: '404' })).toBeInTheDocument()

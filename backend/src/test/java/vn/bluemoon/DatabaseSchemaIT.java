@@ -25,6 +25,9 @@ class DatabaseSchemaIT {
       "account_password_reset_token",
       "refresh_session",
       "account_status_event",
+      "resident_account",
+      "resident_account_activation_token",
+      "resident_refresh_session",
       "person",
       "apartment",
       "apartment_ownership",
@@ -61,7 +64,7 @@ class DatabaseSchemaIT {
         String.class);
 
     assertThat(tables).containsExactlyInAnyOrderElementsOf(DOMAIN_TABLES);
-    assertThat(DOMAIN_TABLES).hasSize(23);
+    assertThat(DOMAIN_TABLES).hasSize(26);
     assertThat(jdbc.queryForList(
         "SELECT extname FROM pg_extension WHERE extname IN ('btree_gist', 'pg_trgm')", String.class))
         .containsExactlyInAnyOrder("btree_gist", "pg_trgm");
@@ -88,6 +91,7 @@ class DatabaseSchemaIT {
       assertThat(isolatedFlyway(schema, "3", false).migrate().migrationsExecuted).isEqualTo(1);
       assertThat(isolatedFlyway(schema, "4", false).migrate().migrationsExecuted).isEqualTo(1);
       assertThat(isolatedFlyway(schema, "5", false).migrate().migrationsExecuted).isEqualTo(1);
+      assertThat(isolatedFlyway(schema, "6", false).migrate().migrationsExecuted).isEqualTo(1);
       Flyway latest = isolatedFlyway(schema, null, false);
       assertThat(latest.migrate().migrationsExecuted).isEqualTo(1);
       assertThat(latest.validateWithResult().validationSuccessful).isTrue();

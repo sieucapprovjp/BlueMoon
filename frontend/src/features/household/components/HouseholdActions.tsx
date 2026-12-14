@@ -1,6 +1,6 @@
 import { FieldError, Input, Label, TextField, Toast } from '@heroui/react'
 import { useState } from 'react'
-import { PersonPicker } from '@/features/temporary-record/components/PersonPicker'
+import { PersonPicker } from '@/components/pickers/PersonPicker'
 import {
   useAddHouseholdMember,
   useCloseHousehold,

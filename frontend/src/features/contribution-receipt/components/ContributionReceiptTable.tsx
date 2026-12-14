@@ -1,11 +1,8 @@
 import { Chip, Table } from '@heroui/react'
-import { formatVnd } from '@/features/fee-rate/format'
 import { ReverseReceiptDialog } from '@/features/payment-receipt/components/ReverseReceiptDialog'
-import {
-  formatDateTime,
-  METHOD_LABELS,
-  RECEIPT_STATUS_LABELS,
-} from '@/features/payment-receipt/format'
+import { METHOD_LABELS, RECEIPT_STATUS_LABELS } from '@/features/payment-receipt/format'
+import { formatVnd } from '@/lib/format/currency'
+import { formatDateTime } from '@/lib/format/date'
 import { useReverseContributionReceipt } from '../queries/contributionReceiptQueries'
 import type { ContributionReceipt } from '../types/contributionReceipt'
 

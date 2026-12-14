@@ -5,8 +5,8 @@ import { useMandatoryCharges } from '@/features/billing/queries/billingQueries'
 import type { MandatoryCharge } from '@/features/billing/types/billing'
 import { isFirstOfMonth } from '@/features/fee-rate/validation'
 import { toApiError } from '@/lib/api/errors'
-import { PageNav } from '@/lib/ui/PageNav'
-import { ErrorBanner, LoadingRows } from '@/lib/ui/QueryState'
+import { PageNav } from '@/components/ui/PageNav'
+import { ErrorBanner, LoadingRows } from '@/components/ui/QueryState'
 
 interface ChargePickerProps {
   initialMonth?: string

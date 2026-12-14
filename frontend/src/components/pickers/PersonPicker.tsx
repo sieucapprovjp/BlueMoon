@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { usePersonList } from '@/features/person/queries/personQueries'
 import type { Person } from '@/features/person/types/person'
-import { RemoteSelect } from './RemoteSelect'
+import { RemoteSelect } from '../RemoteSelect'
 
 interface PersonPickerProps {
   label?: string

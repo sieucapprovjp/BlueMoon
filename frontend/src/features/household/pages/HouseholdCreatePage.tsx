@@ -1,7 +1,7 @@
 import { Alert, Button, FieldError, Form, Input, Label, TextField, Toast } from '@heroui/react'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { PersonPicker } from '@/features/temporary-record/components/PersonPicker'
+import { PersonPicker } from '@/components/pickers/PersonPicker'
 import { toApiError } from '@/lib/api/errors'
 import { useCreateHousehold } from '../queries/householdQueries'
 import {

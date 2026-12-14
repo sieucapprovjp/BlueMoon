@@ -1,5 +1,6 @@
 import { Table } from '@heroui/react'
-import { formatDate, formatMonth, formatVnd } from '@/features/fee-rate/format'
+import { formatVnd } from '@/lib/format/currency'
+import { formatDate, formatMonth } from '@/lib/format/date'
 import type { BillingCycle } from '../types/billing'
 
 export function CycleTable({ items }: { items: BillingCycle[] }) {

@@ -9,8 +9,8 @@ import {
   type ReceiptFilters,
 } from '@/features/payment-receipt/filters'
 import { toApiError } from '@/lib/api/errors'
-import { PageNav } from '@/lib/ui/PageNav'
-import { ErrorBanner, LoadingRows } from '@/lib/ui/QueryState'
+import { PageNav } from '@/components/ui/PageNav'
+import { ErrorBanner, LoadingRows } from '@/components/ui/QueryState'
 import { ContributionReceiptTable } from '../components/ContributionReceiptTable'
 import { useContributionReceipts } from '../queries/contributionReceiptQueries'
 

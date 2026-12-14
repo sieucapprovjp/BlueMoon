@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { barWidth, defaultYearRange, formatRate } from './format'
+import { formatRate } from '@/lib/format/number'
+import { barWidth, defaultYearRange } from './format'
 
 describe('statistics format', () => {
   it('formats rates as Vietnamese percentages and tolerates a missing rate', () => {

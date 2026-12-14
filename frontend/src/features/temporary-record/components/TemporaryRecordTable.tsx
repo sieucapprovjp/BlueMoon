@@ -1,5 +1,6 @@
 import { Chip, Table } from '@heroui/react'
-import { KIND_COPY, STATUS_COLORS, STATUS_LABELS, formatDate } from '../format'
+import { formatDate } from '@/lib/format/date'
+import { KIND_COPY, STATUS_COLORS, STATUS_LABELS } from '../format'
 import type { TemporaryRecord, TemporaryRecordKind } from '../types/temporaryRecord'
 import { CancelRecordDialog } from './CancelRecordDialog'
 import { EditRecordDialog } from './EditRecordDialog'

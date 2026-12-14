@@ -96,6 +96,10 @@ describe('AccountsPage', () => {
     renderPage('/accounts', admin)
 
     expect(await screen.findByText('pending@example.com')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Mời cư dân từ hộ gia đình' })).toHaveAttribute(
+      'href',
+      '/households',
+    )
     expect(
       screen.getByRole('button', { name: 'Gửi lại liên kết kích hoạt cho pending@example.com' }),
     ).toBeInTheDocument()

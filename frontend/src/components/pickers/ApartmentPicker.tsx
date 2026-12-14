@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApartmentList } from '@/features/apartment/queries/apartmentQueries'
 import type { Apartment } from '@/features/apartment/types/apartment'
-import { RemoteSelect } from './RemoteSelect'
+import { RemoteSelect } from '../RemoteSelect'
 
 interface ApartmentPickerProps {
   value: string

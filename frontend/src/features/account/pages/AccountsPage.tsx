@@ -1,7 +1,8 @@
-import { Alert, Button, Chip, EmptyState, Skeleton, Table } from '@heroui/react'
+import { Alert, Button, Chip, EmptyState, Skeleton, Table, buttonVariants } from '@heroui/react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { toApiError } from '@/lib/api/errors'
-import { formatTimestamp } from '@/features/temporary-record/format'
+import { formatTimestamp } from '@/lib/format/date'
 import {
   DisableDialog,
   IssueAccountDialog,
@@ -37,7 +38,12 @@ export function AccountsPage() {
             Chỉ quản trị viên cấp, vô hiệu hóa và khôi phục tài khoản nhân viên.
           </p>
         </div>
-        <IssueAccountDialog />
+        <div className="flex flex-wrap gap-2">
+          <Link to="/households" className={buttonVariants({ variant: 'secondary' })}>
+            Mời cư dân từ hộ gia đình
+          </Link>
+          <IssueAccountDialog />
+        </div>
       </header>
 
       {query.isPending ? (

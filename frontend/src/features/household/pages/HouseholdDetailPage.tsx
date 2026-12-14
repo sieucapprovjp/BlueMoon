@@ -1,7 +1,8 @@
 import { Alert, Button, Chip, Skeleton, Table } from '@heroui/react'
 import { Link, useParams } from 'react-router'
-import { formatDate } from '@/features/temporary-record/format'
 import { toApiError } from '@/lib/api/errors'
+import { formatDate } from '@/lib/format/date'
+import { ResidentAccountInvitation } from '@/features/resident-account/ResidentAccountInvitation'
 import {
   AddMemberDialog,
   CloseHouseholdDialog,
@@ -71,6 +72,21 @@ export function HouseholdDetailPage() {
           </div>
         ) : null}
       </header>
+
+      {active && household.currentHead ? (
+        <ResidentAccountInvitation householdId={household.id} />
+      ) : (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-default p-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="font-medium">Tài khoản đại diện hộ</h2>
+            <p className="text-default-500 text-sm">
+              {active
+                ? 'Hộ chưa có chủ hộ hiện tại nên chưa thể gửi lời mời cư dân.'
+                : 'Chỉ có thể mời tài khoản cư dân cho hộ đang hoạt động.'}
+            </p>
+          </div>
+        </section>
+      )}
 
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-medium">Thành viên</h2>

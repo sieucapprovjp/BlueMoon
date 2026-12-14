@@ -1,11 +1,9 @@
 import { Chip, Table } from '@heroui/react'
-import { FEE_CODE_LABELS, formatMonth, formatVnd } from '@/features/fee-rate/format'
-import {
-  formatArea,
-  LIFECYCLE_LABELS,
-  PAYMENT_STATUS_COLORS,
-  PAYMENT_STATUS_LABELS,
-} from '../format'
+import { FEE_CODE_LABELS } from '@/features/fee-rate/format'
+import { formatVnd } from '@/lib/format/currency'
+import { formatMonth } from '@/lib/format/date'
+import { formatArea } from '@/lib/format/number'
+import { LIFECYCLE_LABELS, PAYMENT_STATUS_COLORS, PAYMENT_STATUS_LABELS } from '../format'
 import type { MandatoryCharge } from '../types/billing'
 
 interface ChargeTableProps {

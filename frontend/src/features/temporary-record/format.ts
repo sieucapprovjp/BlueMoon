@@ -51,21 +51,3 @@ export const STATUS_FILTER_OPTIONS: { id: TemporaryRecordStatusFilter; label: st
   { id: 'ENDED', label: STATUS_LABELS.ENDED },
   { id: 'CANCELLED', label: STATUS_LABELS.CANCELLED },
 ]
-
-/** Formats `YYYY-MM-DD` as `DD/MM/YYYY` without going through a timezone-sensitive Date. */
-export function formatDate(value: string | undefined): string {
-  if (!value) return '—'
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  return match ? `${match[3]}/${match[2]}/${match[1]}` : value
-}
-
-export function formatTimestamp(value: string | undefined): string {
-  if (!value) return '—'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return new Intl.DateTimeFormat('vi-VN', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'Asia/Ho_Chi_Minh',
-  }).format(date)
-}

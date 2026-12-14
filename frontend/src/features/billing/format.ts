@@ -25,9 +25,3 @@ export const LIFECYCLE_LABELS: Record<ChargeLifecycleStatus, string> = {
 export const WARNING_LABELS: Record<string, string> = {
   APARTMENT_WITHOUT_OWNER: 'Căn hộ chưa có chủ sở hữu vào ngày đầu tháng',
 }
-
-const AREA = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
-
-export function formatArea(value: number): string {
-  return `${AREA.format(value)} m²`
-}

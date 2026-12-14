@@ -1,10 +1,10 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { downloadFile } from '../api/download'
+import { downloadFile } from '@/lib/api/download'
 import { ExportButton } from './ExportButton'
 
-vi.mock('../api/download', () => ({ downloadFile: vi.fn() }))
+vi.mock('@/lib/api/download', () => ({ downloadFile: vi.fn() }))
 
 beforeEach(() => vi.clearAllMocks())
 
