@@ -1,9 +1,18 @@
 import type { RouteObject } from 'react-router'
-import { ContributionReceiptCreatePage } from './pages/ContributionReceiptCreatePage'
-import { ContributionReceiptListPage } from './pages/ContributionReceiptListPage'
+import { lazyPage } from '@/lib/router/lazyPage'
 
 // Paths are relative to the shared shell layout in app/router/routes.tsx.
 export const contributionReceiptRoutes: RouteObject[] = [
-  { path: 'contribution-receipts', element: <ContributionReceiptListPage /> },
-  { path: 'contribution-receipts/new', element: <ContributionReceiptCreatePage /> },
+  {
+    path: 'contribution-receipts',
+    ...lazyPage(() =>
+      import('./pages/ContributionReceiptListPage').then((m) => m.ContributionReceiptListPage),
+    ),
+  },
+  {
+    path: 'contribution-receipts/new',
+    ...lazyPage(() =>
+      import('./pages/ContributionReceiptCreatePage').then((m) => m.ContributionReceiptCreatePage),
+    ),
+  },
 ]

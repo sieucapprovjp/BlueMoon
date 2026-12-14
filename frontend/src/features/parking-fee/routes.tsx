@@ -1,13 +1,24 @@
 import type { RouteObject } from 'react-router'
-import { ParkingChargesPage } from './pages/ParkingChargesPage'
-import { ParkingChargeWizardPage } from './pages/ParkingChargeWizardPage'
-import { ParkingRateCreatePage } from './pages/ParkingRateCreatePage'
-import { ParkingRatesPage } from './pages/ParkingRatesPage'
+import { lazyPage } from '@/lib/router/lazyPage'
 
 // Paths are relative to the shared shell layout in app/router/routes.tsx.
 export const parkingFeeRoutes: RouteObject[] = [
-  { path: 'parking-rates', element: <ParkingRatesPage /> },
-  { path: 'parking-rates/new', element: <ParkingRateCreatePage /> },
-  { path: 'parking-charges', element: <ParkingChargesPage /> },
-  { path: 'parking-charges/new', element: <ParkingChargeWizardPage /> },
+  {
+    path: 'parking-rates',
+    ...lazyPage(() => import('./pages/ParkingRatesPage').then((m) => m.ParkingRatesPage)),
+  },
+  {
+    path: 'parking-rates/new',
+    ...lazyPage(() => import('./pages/ParkingRateCreatePage').then((m) => m.ParkingRateCreatePage)),
+  },
+  {
+    path: 'parking-charges',
+    ...lazyPage(() => import('./pages/ParkingChargesPage').then((m) => m.ParkingChargesPage)),
+  },
+  {
+    path: 'parking-charges/new',
+    ...lazyPage(() =>
+      import('./pages/ParkingChargeWizardPage').then((m) => m.ParkingChargeWizardPage),
+    ),
+  },
 ]
