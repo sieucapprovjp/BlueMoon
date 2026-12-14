@@ -10,13 +10,22 @@ export interface ReceiptReversal {
   reversedBy: string
 }
 
+export type ChargeFamily = 'MANDATORY' | 'PARKING' | 'UTILITY'
+
+/** A receipt line settles exactly one charge; the family says which charge table it points to. */
 export interface PaymentAllocation {
   id: string
-  mandatoryChargeId: string
+  chargeFamily: ChargeFamily
+  /** MANDATORY: SERVICE_FEE/MANAGEMENT_FEE; PARKING: MOTORCYCLE_PARKING/CAR_PARKING; UTILITY: type. */
+  chargeCode: string
+  mandatoryChargeId?: string
+  parkingChargeId?: string
+  utilityChargeId?: string
   apartmentId: string
   apartmentCode: string
   billingMonth: string
-  feeCode: FeeCode
+  /** Present for MANDATORY allocations only. */
+  feeCode?: FeeCode
   amount: number
 }
 
@@ -50,8 +59,11 @@ export interface PaymentReceiptListQuery {
   paidTo?: string
 }
 
+/** Exactly one of the three charge ids must be set. */
 export interface PaymentAllocationRequest {
-  mandatoryChargeId: string
+  mandatoryChargeId?: string
+  parkingChargeId?: string
+  utilityChargeId?: string
   amount: number
 }
 

@@ -32,7 +32,7 @@ export function ChargePicker({ initialMonth = '', selectedIds, onAdd }: ChargePi
   const collectable = (charges.data?.items ?? []).filter((charge) => charge.outstandingAmount > 0)
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-default p-4">
+    <section className="flex flex-col gap-4">
       <h2 className="text-lg font-medium">Chọn khoản phí cần thu</h2>
       <TextField
         value={month}

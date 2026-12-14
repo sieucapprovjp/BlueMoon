@@ -58,6 +58,28 @@ const CODE_MESSAGES: Record<string, string> = {
   CAMPAIGN_NOT_ACTIVE: 'Chỉ đợt ủng hộ đang diễn ra mới nhận đóng góp.',
   CONTRIBUTION_OUTSIDE_CAMPAIGN_PERIOD: 'Ngày nộp tiền nằm ngoài thời gian của đợt ủng hộ.',
   CONTRIBUTION_OUTSIDE_OCCUPANCY: 'Hộ gia đình không cư trú tại căn hộ nào vào ngày nộp tiền.',
+  VEHICLE_ALREADY_REGISTERED:
+    'Biển số này đã được đăng ký trong khoảng thời gian trùng với một đăng ký khác.',
+  VEHICLE_TYPE_MISMATCH: 'Biển số đã thuộc một phương tiện khác loại. Hãy sửa phương tiện trước.',
+  VEHICLE_TYPE_LOCKED: 'Phương tiện đã phát sinh phí gửi xe nên không thể đổi loại.',
+  VEHICLE_REGISTRATION_ENDED: 'Phương tiện này không còn đăng ký đang hiệu lực.',
+  VEHICLE_FEE_RATE_OVERLAP:
+    'Khoảng thời gian bị trùng với mức phí gửi xe đã cấu hình cho cùng loại xe.',
+  VEHICLE_FEE_RATE_ALREADY_CLOSED: 'Mức phí gửi xe này đã được đóng.',
+  PARKING_RATE_MISSING:
+    'Chưa cấu hình mức phí gửi xe hiệu lực cho loại xe đang có trong tháng này. Hãy thêm mức phí trước.',
+  PARKING_CHARGE_DUPLICATE: 'Phương tiện này đã có phí gửi xe trong kỳ thu.',
+  BILLING_CYCLE_NOT_CONFIRMED:
+    'Hãy chốt kỳ thu phí bắt buộc của tháng này trước khi chốt phí gửi xe.',
+  HOUSEHOLD_WITHOUT_OCCUPANCY:
+    'Có phương tiện thuộc hộ không cư trú căn hộ nào vào ngày đầu tháng nên chưa thể chốt phí gửi xe.',
+  VEHICLE_NOT_BILLABLE: 'Đăng ký phương tiện không còn bao trùm ngày đầu tháng của kỳ thu.',
+  CHARGE_NOT_VOID: 'Chỉ khoản phí đã hủy mới được tạo lại.',
+  CHARGE_ALREADY_REPLACED: 'Khoản phí đã hủy này đã có khoản thay thế.',
+  UTILITY_NOTICE_DUPLICATE:
+    'Căn hộ đã có thông báo hiệu lực cùng loại, tháng và nhà cung cấp. Hãy hủy thông báo cũ trước.',
+  NOTICE_NOT_VOID: 'Chỉ thông báo đã hủy mới được thay thế.',
+  NOTICE_ALREADY_REPLACED: 'Thông báo đã hủy này đã có thông báo thay thế.',
   UNAUTHENTICATED: 'Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.',
   ACCESS_DENIED: 'Bạn không có quyền thực hiện thao tác này.',
   DATA_CONFLICT: 'Dữ liệu bị trùng hoặc xung đột với dữ liệu hiện có.',

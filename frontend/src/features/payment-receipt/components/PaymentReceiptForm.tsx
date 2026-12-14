@@ -16,12 +16,16 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import type { MandatoryCharge } from '@/features/billing/types/billing'
 import { FEE_CODE_LABELS } from '@/features/fee-rate/format'
+import { PARKING_FEE_LABELS } from '@/features/parking-fee/format'
+import type { ParkingCharge } from '@/features/parking-fee/types/parkingFee'
+import { UTILITY_TYPE_LABELS } from '@/features/utility-charge/format'
+import type { UtilityCharge } from '@/features/utility-charge/types/utilityCharge'
 import { PersonPicker } from '@/components/pickers/PersonPicker'
 import type { ApiError } from '@/lib/api/errors'
 import { formatVnd } from '@/lib/format/currency'
 import { formatMonth } from '@/lib/format/date'
-import { METHOD_OPTIONS } from '../format'
-import type { PaymentMethod, PaymentReceiptRequest } from '../types/paymentReceipt'
+import { FAMILY_OPTIONS, METHOD_OPTIONS } from '../format'
+import type { ChargeFamily, PaymentMethod, PaymentReceiptRequest } from '../types/paymentReceipt'
 import {
   EMPTY_RECEIPT_FORM,
   hasErrors,
@@ -30,8 +34,11 @@ import {
   validateReceipt,
   type ReceiptFormErrors,
   type ReceiptFormValues,
+  type ReceiptLine,
 } from '../validation'
 import { ChargePicker } from './ChargePicker'
+import { ParkingChargePicker } from './ParkingChargePicker'
+import { UtilityChargePicker } from './UtilityChargePicker'
 
 interface PaymentReceiptFormProps {
   initialMonth?: string
@@ -48,6 +55,7 @@ export function PaymentReceiptForm({
 }: PaymentReceiptFormProps) {
   const [values, setValues] = useState<ReceiptFormValues>(EMPTY_RECEIPT_FORM)
   const [errors, setErrors] = useState<ReceiptFormErrors | null>(null)
+  const [family, setFamily] = useState<ChargeFamily>('MANDATORY')
 
   const total = lineTotal(values.lines)
   const selectedIds = new Set(values.lines.map((line) => line.chargeId))
@@ -59,20 +67,41 @@ export function PaymentReceiptForm({
     setValues((current) => ({ ...current, ...changes }))
   }
 
-  function addLine(charge: MandatoryCharge) {
-    setValues((current) => ({
-      ...current,
-      lines: [
-        ...current.lines,
-        {
-          chargeId: charge.id,
-          apartmentCode: charge.apartmentCode,
-          label: `${FEE_CODE_LABELS[charge.feeCode]} ${formatMonth(charge.billingMonth)}`,
-          outstanding: charge.outstandingAmount,
-          amount: charge.outstandingAmount,
-        },
-      ],
-    }))
+  function appendLine(line: ReceiptLine) {
+    setValues((current) => ({ ...current, lines: [...current.lines, line] }))
+  }
+
+  function addMandatory(charge: MandatoryCharge) {
+    appendLine({
+      family: 'MANDATORY',
+      chargeId: charge.id,
+      apartmentCode: charge.apartmentCode,
+      label: `${FEE_CODE_LABELS[charge.feeCode]} ${formatMonth(charge.billingMonth)}`,
+      outstanding: charge.outstandingAmount,
+      amount: charge.outstandingAmount,
+    })
+  }
+
+  function addParking(charge: ParkingCharge) {
+    appendLine({
+      family: 'PARKING',
+      chargeId: charge.id,
+      apartmentCode: charge.apartmentCode,
+      label: `${PARKING_FEE_LABELS[charge.feeCode]} ${charge.plateNumber} ${formatMonth(charge.billingMonth)}`,
+      outstanding: charge.outstandingAmount,
+      amount: charge.outstandingAmount,
+    })
+  }
+
+  function addUtility(charge: UtilityCharge) {
+    appendLine({
+      family: 'UTILITY',
+      chargeId: charge.id,
+      apartmentCode: charge.apartmentCode,
+      label: `${UTILITY_TYPE_LABELS[charge.utilityType]} ${formatMonth(charge.serviceMonth)}`,
+      outstanding: charge.outstandingAmount,
+      amount: charge.outstandingAmount,
+    })
   }
 
   function patchLine(chargeId: string, amount: number | undefined) {
@@ -99,7 +128,50 @@ export function PaymentReceiptForm({
 
   return (
     <div className="flex flex-col gap-6">
-      <ChargePicker initialMonth={initialMonth} selectedIds={selectedIds} onAdd={addLine} />
+      <section className="flex flex-col gap-4 rounded-xl border border-default p-4">
+        <Select
+          className="max-w-md"
+          selectedKey={family}
+          onSelectionChange={(key) => setFamily(String(key) as ChargeFamily)}
+        >
+          <Label>Loại khoản phí</Label>
+          <Select.Trigger>
+            <Select.Value />
+            <Select.Indicator />
+          </Select.Trigger>
+          <Select.Popover>
+            <ListBox>
+              {FAMILY_OPTIONS.map((option) => (
+                <ListBox.Item key={option.id} id={option.id} textValue={option.label}>
+                  {option.label}
+                </ListBox.Item>
+              ))}
+            </ListBox>
+          </Select.Popover>
+        </Select>
+        {/* Only the chosen family's picker is mounted, so unused lists never fetch. */}
+        {family === 'MANDATORY' ? (
+          <ChargePicker
+            initialMonth={initialMonth}
+            selectedIds={selectedIds}
+            onAdd={addMandatory}
+          />
+        ) : null}
+        {family === 'PARKING' ? (
+          <ParkingChargePicker
+            initialMonth={initialMonth}
+            selectedIds={selectedIds}
+            onAdd={addParking}
+          />
+        ) : null}
+        {family === 'UTILITY' ? (
+          <UtilityChargePicker
+            initialMonth={initialMonth}
+            selectedIds={selectedIds}
+            onAdd={addUtility}
+          />
+        ) : null}
+      </section>
 
       <Form className="flex flex-col gap-5" onSubmit={handleSubmit}>
         <section className="flex w-full flex-col gap-3" aria-label="Các dòng của phiếu thu">

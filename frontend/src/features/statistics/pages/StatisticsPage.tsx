@@ -1,5 +1,7 @@
 import { ContributionStatisticsPanel } from '../components/ContributionStatisticsPanel'
 import { MandatoryFeeStatisticsPanel } from '../components/MandatoryFeeStatisticsPanel'
+import { ParkingFeeStatisticsPanel } from '../components/ParkingFeeStatisticsPanel'
+import { UtilityChargeStatisticsPanel } from '../components/UtilityChargeStatisticsPanel'
 import { defaultYearRange } from '../format'
 
 export function StatisticsPage() {
@@ -19,6 +21,8 @@ export function StatisticsPage() {
         </p>
       </header>
       <MandatoryFeeStatisticsPanel initial={defaultYearRange(year)} />
+      <ParkingFeeStatisticsPanel initial={defaultYearRange(year)} />
+      <UtilityChargeStatisticsPanel initial={defaultYearRange(year)} />
       <ContributionStatisticsPanel />
     </div>
   )

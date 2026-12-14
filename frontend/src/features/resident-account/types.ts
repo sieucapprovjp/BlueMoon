@@ -38,6 +38,26 @@ export interface ResidentPortal {
     outstanding: number
     settlementStatus: 'PAID' | 'OVERDUE' | 'PARTIALLY_PAID' | 'UNPAID'
   }>
+  parkingCharges: Array<{
+    billingMonth: string
+    dueDate: string
+    plateNumber: string
+    feeCode: 'MOTORCYCLE_PARKING' | 'CAR_PARKING'
+    amountDue: number
+    amountCollected: number
+    outstanding: number
+    settlementStatus: 'PAID' | 'OVERDUE' | 'PARTIALLY_PAID' | 'UNPAID'
+  }>
+  utilityCharges: Array<{
+    serviceMonth: string
+    dueDate: string
+    utilityType: 'ELECTRICITY' | 'WATER' | 'INTERNET'
+    provider: string
+    amountDue: number
+    amountCollected: number
+    outstanding: number
+    settlementStatus: 'PAID' | 'OVERDUE' | 'PARTIALLY_PAID' | 'UNPAID'
+  }>
   contributions: Array<{
     receiptNumber: string
     campaignName: string

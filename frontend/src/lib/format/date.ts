@@ -29,3 +29,8 @@ export function formatTimestamp(value: string | null | undefined): string {
     timeZone: 'Asia/Ho_Chi_Minh',
   }).format(date)
 }
+
+/** The building's business date (YYYY-MM-DD); the browser's UTC date could be a day behind. */
+export function businessToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(now)
+}

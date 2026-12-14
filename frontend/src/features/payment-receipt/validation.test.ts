@@ -66,3 +66,46 @@ describe('receipt validation', () => {
     expect(lineTotal(values().lines)).toBe(450700)
   })
 })
+
+describe('multi-family receipt lines', () => {
+  it('maps each line to the id field of its charge family', () => {
+    const request = toReceiptRequest(
+      values({
+        lines: [
+          { ...line('m1', 100000, 100000), family: 'MANDATORY' },
+          { ...line('p1', 70000, 70000), family: 'PARKING' },
+          { ...line('u1', 180000, 90000), family: 'UTILITY' },
+        ],
+      }),
+    )
+
+    expect(request.totalAmount).toBe(260000)
+    expect(request.allocations).toEqual([
+      { mandatoryChargeId: 'm1', amount: 100000 },
+      { parkingChargeId: 'p1', amount: 70000 },
+      { utilityChargeId: 'u1', amount: 90000 },
+    ])
+  })
+
+  it('sets exactly one charge id per allocation', () => {
+    for (const family of ['MANDATORY', 'PARKING', 'UTILITY'] as const) {
+      const [allocation] = toReceiptRequest(
+        values({ lines: [{ ...line('x', 10, 10), family }] }),
+      ).allocations
+      const ids = Object.keys(allocation!).filter((key) => key.endsWith('ChargeId'))
+      expect(ids).toHaveLength(1)
+    }
+  })
+
+  it('applies the over-collection guard to every family', () => {
+    const errors = validateReceipt(
+      values({
+        lines: [
+          { ...line('p1', 70000, 70001), family: 'PARKING' },
+          { ...line('u1', 180000, 180000), family: 'UTILITY' },
+        ],
+      }),
+    )
+    expect(Object.keys(errors.lineAmounts)).toEqual(['p1'])
+  })
+})
