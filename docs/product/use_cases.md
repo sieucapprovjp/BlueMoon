@@ -2,7 +2,7 @@
 
 ## Status
 
-This model is derived from [`prd.md`](prd.md), last reviewed on 2026-12-14. It includes staff account provisioning (ADR-004 through ADR-006), resident household-representative access (ADR-015), the approved v2.0 parking and utility scope (ADR-016 through ADR-018), the accepted v1.0 data relationships and financial rules (ADR-007 and ADR-008), and account/session persistence (ADR-009, ADR-012).
+This model is derived from [`prd.md`](prd.md), last reviewed on 2026-12-14. It includes staff account provisioning (ADR-004 through ADR-006), resident household-representative access (ADR-019), the approved v2.0 parking and utility scope (ADR-016 through ADR-018), the accepted v1.0 data relationships and financial rules (ADR-007 and ADR-008), and account/session persistence (ADR-009, ADR-012).
 
 The editable PlantUML source is [`use_case_diagram.puml`](use_case_diagram.puml).
 
@@ -55,7 +55,7 @@ above (FR-V2-009/010), and the portal goal gains read-only parking and utility v
 
 - The diagram shows user goals, not unapproved CRUD operations.
 - Login is shown as a standalone use case. Authentication is a precondition for protected management functions rather than an `include` relationship repeated across the diagram.
-- Staff registration is represented by administrator-issued accounts under ADR-004. Resident accounts are a separate identity domain under ADR-015: staff invite the current household head, public self-registration is unavailable, and a head transfer invalidates the former head's access until staff invite the new head.
+- Staff registration is represented by administrator-issued accounts under ADR-004. Resident accounts are a separate identity domain under ADR-019: staff invite the current household head, public self-registration is unavailable, and a head transfer invalidates the former head's access until staff invite the new head.
 - ADR-006 establishes the initial administrator through an operator-controlled, backend-configured bootstrap against an empty account store. It is deployment behavior rather than a public user goal, so the diagram does not add a public administrator-registration actor or use case. The account administrator's business permissions beyond issuing staff accounts remain TBD.
 - v2.0 is visually separated and connected with dashed associations so it cannot be mistaken for v1.0 scope, even though the v2.0 use cases are now approved.
 - Mandatory apartment fees shown in the resident portal are informational; liability remains with the apartment owner under ADR-008.

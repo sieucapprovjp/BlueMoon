@@ -411,27 +411,27 @@ FR-FEE-003 limits service rates to 2,500–16,500 VND/m²/month and management r
 
 A deployment can bill its first month without manual rate entry. If the building committee approves different figures, set the environment values before the first start, or close and replace the rates in the application. Because charges snapshot the rate, correcting a wrong rate after a cycle is confirmed needs void and replacement of that cycle's charges.
 
-## ADR-015: Provide A Separate Household Representative Account
+## ADR-015: Accept Version 1.0 As Final
 
 - Date: 2026-12-14
-- Status: Accepted
+- Status: Accepted (decided by the delegate of the project leader, who asked the delivery team to decide and finalize)
 
 ### Context
 
-The project owner requested a resident-facing portal distinct from the Management Board application. The existing model treats residents only as managed records, while the approved household model already identifies one current head and requires that head to have a normalized email.
+Lanes A–E, the leader decisions of ADR-013 and ADR-014, and the final-review hardening are merged. The cross-lane run (`CrossLaneFlowIT`) and the CI suites pass. Remaining open items were the unreviewed lane hand-offs, PRD open questions 2 and 5, the `TBD` non-functional targets and success metrics, and the "Draft" status of FR-AUTH-001–003.
 
 ### Decision
 
-- Keep staff identities in `account`; store resident identities in a separate `resident_account` table with separate activation tokens, refresh sessions, login routes, frontend session storage, and API authorization.
-- A household representative is the current head of that household. Staff invite the current head using the email on the resident record; public resident self-registration is unavailable. Each household may have at most one resident account.
-- Bind an invitation to the exact `household_head_term`, the head person, and the normalized email. Use the existing 24-hour, single-use activation and ADR-012 password policy. Reissuing an invitation invalidates prior activation links and resident refresh sessions.
-- A head change immediately invalidates the former head's access. The new head must be invited and activate the resident account before portal access. No resident identity can access Management Board APIs, and no staff identity can access resident-only APIs.
-- The portal is read-only and scoped to the current household: current member names, apartment fee information during the household's occupancy periods, and non-reversed contribution receipts for those periods. It does not expose member CCCD, phone, email, other households, or staff operations.
-- Mandatory apartment fees remain the apartment owner's liability under ADR-008. The resident portal labels them informationally and does not create household debt or payment actions.
+1. Version 1.0 is **accepted as final** and implemented as documented in the PRD, the OpenAPI contract (83 operations), `database_schema.md` (Flyway `V1`–`V6`) and the frontend features.
+2. The written hand-offs and cross-lane review pairs are **closed**: the cross-lane integration test, the final review and the green CI suites stand in for the per-pair sign-off. Any later finding is handled as a normal change.
+3. PRD open question 2 is answered by the contract and the frontend features. Open question 5 (the v2.0 car parking fee wording) blocked nothing in v1.0 and was answered on 2026-12-14 as part of the approved v2.0 scope (ADR-016).
+4. The performance, accessibility, reliability and success-metric rows stay without numeric targets, because the source defines none and targets must not be invented. They are revisited when the Management Board gives them after first use.
+5. FR-AUTH-001, FR-AUTH-002 and FR-AUTH-003 are implemented and become Accepted.
+6. Not required for v1.0 and tracked as follow-ups: verification of the setup on another member's machine and an apartment retirement audit trail (ADR-011). The v2.0 scope in PRD section 8.7 was approved separately on 2026-12-14 (ADR-016 through ADR-019).
 
 ### Consequences
 
-This decision supersedes ADR-004's exclusion of resident login accounts, without changing its internal provisioning rules for Management Board staff. It adds one Flyway migration and separate account/authentication APIs, requires a resident-only token principal and strict server-side household scoping, and adds a resident portal plus staff invitation control. Existing apartment owner liability, collection rules, and staff authorization remain unchanged.
+Changes to v1.0 behavior after this point need a new ADR or a PRD change. Production use still requires the first-deployment settings in `docs/development/setup.md` (initial administrator, optional default fee rates, SMTP, `APP_AUTH_JWT_SECRET`).
 
 ## ADR-016: Charge Monthly Parking Fees Against Registered Vehicles
 
@@ -515,4 +515,26 @@ ADR-008 established immutable charges, receipts, allocations, and reversals for 
 ### Consequences
 
 The change is backward compatible for existing rows (they keep `mandatory_charge_id`), but it touches the most financially sensitive table, so the migration needs `CHECK` constraints and an integration test per invariant. Statistics and the resident portal must query the three families explicitly; a shared read model keeps one receipt visible across screens.
+
+## ADR-019: Provide A Separate Household Representative Account
+
+- Date: 2026-12-14
+- Status: Accepted
+
+### Context
+
+The project owner requested a resident-facing portal distinct from the Management Board application. The existing model treats residents only as managed records, while the approved household model already identifies one current head and requires that head to have a normalized email.
+
+### Decision
+
+- Keep staff identities in `account`; store resident identities in a separate `resident_account` table with separate activation tokens, refresh sessions, login routes, frontend session storage, and API authorization.
+- A household representative is the current head of that household. Staff invite the current head using the email on the resident record; public resident self-registration is unavailable. Each household may have at most one resident account.
+- Bind an invitation to the exact `household_head_term`, the head person, and the normalized email. Use the existing 24-hour, single-use activation and ADR-012 password policy. Reissuing an invitation invalidates prior activation links and resident refresh sessions.
+- A head change immediately invalidates the former head's access. The new head must be invited and activate the resident account before portal access. No resident identity can access Management Board APIs, and no staff identity can access resident-only APIs.
+- The portal is read-only and scoped to the current household: current member names, apartment fee information during the household's occupancy periods, and non-reversed contribution receipts for those periods. It does not expose member CCCD, phone, email, other households, or staff operations.
+- Mandatory apartment fees remain the apartment owner's liability under ADR-008. The resident portal labels them informationally and does not create household debt or payment actions.
+
+### Consequences
+
+This decision supersedes ADR-004's exclusion of resident login accounts, without changing its internal provisioning rules for Management Board staff. It adds one Flyway migration and separate account/authentication APIs, requires a resident-only token principal and strict server-side household scoping, and adds a resident portal plus staff invitation control. Existing apartment owner liability, collection rules, and staff authorization remain unchanged.
 

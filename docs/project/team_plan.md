@@ -4,6 +4,8 @@
 
 Created 2026-11-14. This plan assigns the five team members to feature lanes under [ADR-003](../architecture/decisions.md): one owner per lane delivers the contract, backend, frontend, tests, and documentation, and a reviewer from another lane approves each PR. Flyway migrations `V1`–`V3` already create all 22 approved tables, so no lane needs a new migration initially. If a lane later needs DDL, reserve the next version through the migration ledger in [`database_schema.md`](../architecture/database_schema.md).
 
+**Closed 2026-12-14:** all five lanes are delivered and v1.0 is accepted as final ([ADR-015](../architecture/decisions.md)); this plan is kept as the historical record.
+
 Members are mapped to lanes as of 2026-11-15; lane B is the owner of the completed apartment slice.
 
 ## Member Assignment
@@ -121,7 +123,7 @@ Critical path: B2/B3 and D2 wait on this lane.
 | Decision | Owning lane | Blocks |
 | --- | --- | --- |
 | Password policy, token lifetimes, password recovery, email provider and send-failure handling | A — decided 2026-11-15 in [ADR-012](../architecture/decisions.md) | Nothing; A1 complete |
-| Operational fee rates before the first billing cycle | E | First `confirmBillingCycle` |
-| FR-RES-007 authority export format | D | Export implementation |
+| Operational fee rates before the first billing cycle | E — decided 2026-12-13 in [ADR-014](../architecture/decisions.md) | Nothing |
+| FR-RES-007 authority export format | D — decided 2026-12-13 in [ADR-013](../architecture/decisions.md) | Nothing |
 | Endpoint shapes and screen flows | Each lane via its contract PR | That slice's implementation |
 | v2.0 car parking fee wording | — | Decided 2026-12-14: 1,200,000 VND/vehicle/month, recorded in PRD §6.4 |

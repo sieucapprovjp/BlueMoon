@@ -56,7 +56,7 @@ git diff --check
 
 Verification on 2026-12-04 on the rebased branch (base `22e600f`): 56 backend unit/web tests pass locally on Java 17 (including the main-branch apartment/person tests and 18 D2 cases), all nine OpenAPI/payload contract tests pass, and `git diff --check` is clean. `TemporaryRecordIT` requires PostgreSQL 18, which is unavailable locally (no Docker daemon); it is verified only by the repository's CI service on the pushed branch. The earlier branch's CI runs do not count for this branch. The tests do not use or seed production data.
 
-Still pending: B/C interface review; end-to-end integration through actual C3/B3 creation/transfer/closure APIs; A6 JWT guards and actor audit; leader decision and separate export contract. D2 backend tests alone do not complete these milestones.
+**Update 2026-12-14:** every item below was completed later (C3/B3 flow in `CrossLaneFlowIT`, A6 guards and actor audit in PRs #18 and #26, CSV export in PR #27 per ADR-013) and the review is closed by ADR-015. Original note: B/C interface review; end-to-end integration through actual C3/B3 creation/transfer/closure APIs; A6 JWT guards and actor audit; leader decision and separate export contract. D2 backend tests alone do not complete these milestones.
 
 ## D3 Frontend
 

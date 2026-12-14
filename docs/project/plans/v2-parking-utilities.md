@@ -66,7 +66,7 @@ is the PRD text change itself (W0 items 2–5).
 | D5 | Mid-month proration | **No proration**: a vehicle active on the first day of the month is billed for the full month (mirrors invariant 5) |
 | D6 | Vehicle identity and limits | Plate normalized (uppercase, no spaces) and **unique system-wide while active**; `MOTORCYCLE`/`CAR`; **no per-household cap** |
 | D7 | When utility charges are posted | **On notice entry**, idempotent on `(apartment, utilityType, serviceMonth, provider)`, independent of `billing_cycle` confirmation |
-| D8 | Resident-portal visibility | **Read-only parking and utility charges** in the ADR-015 portal, extending `FR-AUTH-017`/`FR-AUTH-018` |
+| D8 | Resident-portal visibility | **Read-only parking and utility charges** in the ADR-019 portal, extending `FR-AUTH-017`/`FR-AUTH-018` |
 
 ## Scope
 
@@ -161,7 +161,7 @@ another lane (contract-first rule). All operations declare `bearerAuth` and requ
 | POST | `/api/v1/utility-charges/{id}/void` | `voidUtilityCharge` | Reasoned, no effective allocation |
 | GET | `/api/v1/statistics/parking-fees` | `getParkingFeeStatistics` | Due, net collected, outstanding, rate |
 | GET | `/api/v1/statistics/utility-charges` | `getUtilityChargeStatistics` | Same metrics per utility type |
-| GET | `/api/v1/resident/charges` | resident read model | Extends the ADR-015 portal (D8) |
+| GET | `/api/v1/resident/charges` | resident read model | Extends the ADR-019 portal (D8) |
 
 `payment_receipt` stays the single collection entry point; its request gains the new allocation
 targets from D4. Error mapping stays the existing scheme: `400 MALFORMED_REQUEST`,

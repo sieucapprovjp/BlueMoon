@@ -5,7 +5,7 @@
 | Field | Value |
 | --- | --- |
 | Product | BlueMoon Apartment Management and Fee Collection System |
-| Status | Draft — v1.0 implemented; v2.0 scope approved 2026-12-14 (ADR-016 through ADR-018) |
+| Status | Accepted for v1.0 (ADR-015); v2.0 scope approved 2026-12-14 (ADR-016 through ADR-018) |
 | Owner | Project leader (requirement decision-maker) |
 | Last reviewed | 2026-12-14 |
 | Primary source | Course assignment: BlueMoon apartment fee-management problem statement |
@@ -164,9 +164,9 @@ requirement: `v1.0` for §7 rows without a marker, `v2.0` for the rows marked `M
 
 | ID | Requirement | Related story | Status |
 | --- | --- | --- | --- |
-| FR-AUTH-001 | The system shall require successful login before the Management Board can access the protected apartment, resident, population, fee, payment, search, statistics, and account-management functions. | US-AUTH-001 | Draft |
-| FR-AUTH-002 | The system shall allow an authenticated Management Board user to change their password. | US-AUTH-002 | Draft |
-| FR-AUTH-003 | The system shall allow an authenticated Management Board user to manage the personal information stored for their own account. | US-AUTH-003 | Draft |
+| FR-AUTH-001 | The system shall require successful login before the Management Board can access the protected apartment, resident, population, fee, payment, search, statistics, and account-management functions. | US-AUTH-001 | Accepted (ADR-004, ADR-009, ADR-012) |
+| FR-AUTH-002 | The system shall allow an authenticated Management Board user to change their password. | US-AUTH-002 | Accepted (ADR-004, ADR-009, ADR-012) |
+| FR-AUTH-003 | The system shall allow an authenticated Management Board user to manage the personal information stored for their own account. | US-AUTH-003 | Accepted (ADR-004, ADR-009, ADR-012) |
 | FR-AUTH-004 | The system shall implement account registration as internal staff-account provisioning by the one account administrator. Public self-registration, additional administrator grants, and account issuance by ordinary staff shall be unavailable. | US-AUTH-004 | Accepted (ADR-004, ADR-009, ADR-012) |
 | FR-AUTH-005 | Staff shall activate an issued account by setting their own password through a single-use link sent by email and valid for 24 hours from issuance. Normal login shall remain unavailable until activation succeeds. | US-AUTH-004 | Accepted (ADR-005, ADR-012) |
 | FR-AUTH-006 | When explicitly enabled through backend runtime configuration and the account store is empty, the system shall create exactly one initial account administrator in pending-activation state using the configured email, then send the normal 24-hour activation link. It shall not create or reset an account when any account already exists, and no bootstrap password shall exist in code, migration, or configuration. | US-AUTH-004 | Accepted (ADR-006) |
@@ -179,9 +179,9 @@ requirement: `v1.0` for §7 rows without a marker, `v2.0` for the rows marked `M
 | FR-AUTH-013 | Authentication shall use short-lived access tokens and hashed, rotating refresh sessions. Raw refresh tokens shall not be persisted. A password change shall revoke every refresh session other than the replacement/current session. | US-AUTH-001, US-AUTH-002 | Accepted (ADR-009, ADR-012) |
 | FR-AUTH-014 | `ACCOUNT_ADMIN` and `STAFF` shall access the approved v1.0 apartment, population, fee, collection, search, and statistics functions. Only `ACCOUNT_ADMIN` shall issue, disable, or restore staff accounts. | US-AUTH-001, US-AUTH-004 | Accepted (ADR-009) |
 | FR-AUTH-015 | The system shall let a user request a password reset by submitting their login email and shall set the new password through a single-use link valid for 24 hours. Reset requests shall respond identically whether or not the email belongs to an account, shall apply the ADR-012 password policy, shall apply only to Active accounts, and shall revoke every refresh session of the account on success. | US-AUTH-005 | Accepted (ADR-012) |
-| FR-AUTH-016 | Household-representative accounts shall be stored and authenticated separately from Management Board staff accounts. Staff invite the current household head using the normalized email on that person's record; public resident self-registration is unavailable. Each household may have at most one resident account, activated by a single-use email link valid for 24 hours. | US-RES-002 | Accepted (ADR-015) |
-| FR-AUTH-017 | A resident account shall be bound to the current household-head term and may access resident-portal operations only while that same person remains the current head. A head transfer immediately invalidates the former representative's access; staff must invite the new head, who activates the replacement account. | US-RES-002 | Accepted (ADR-015) |
-| FR-AUTH-018 | A resident account shall have read-only access to its own household's current member names, apartment fee information for the household's occupancy periods, and non-reversed contribution receipts for those periods. It shall not access other households, staff-management operations, or staff APIs. Mandatory apartment fees remain the owner's liability and are displayed only as information. | US-RES-002 | Accepted (ADR-015) |
+| FR-AUTH-016 | Household-representative accounts shall be stored and authenticated separately from Management Board staff accounts. Staff invite the current household head using the normalized email on that person's record; public resident self-registration is unavailable. Each household may have at most one resident account, activated by a single-use email link valid for 24 hours. | US-RES-002 | Accepted (ADR-019) |
+| FR-AUTH-017 | A resident account shall be bound to the current household-head term and may access resident-portal operations only while that same person remains the current head. A head transfer immediately invalidates the former representative's access; staff must invite the new head, who activates the replacement account. | US-RES-002 | Accepted (ADR-019) |
+| FR-AUTH-018 | A resident account shall have read-only access to its own household's current member names, apartment fee information for the household's occupancy periods, and non-reversed contribution receipts for those periods. It shall not access other households, staff-management operations, or staff APIs. Mandatory apartment fees remain the owner's liability and are displayed only as information. | US-RES-002 | Accepted (ADR-019) |
 
 ### 8.2 Fee And Contribution Management
 
@@ -356,9 +356,9 @@ Only requirements supported by the source or accepted project decisions are stat
 | NFR-SEC-002 | Resident data isolation | A household representative shall access only the current household bound to their resident account; a resident token shall never authorize staff APIs. | Test cross-household identifiers, head changes, resident tokens on staff routes, and staff tokens on resident routes. |
 | NFR-TECH-001 | Delivery form | The product shall be a web application. | Verify the delivered system is accessible through a web frontend and backend API. |
 | NFR-DATA-001 | Persistence | Application data shall use the project-approved centralized PostgreSQL database. | Verify application persistence configuration and integration tests against PostgreSQL. |
-| NFR-PERF-001 | Performance | TBD — the source defines no response-time, throughput, or concurrency target. | TBD |
-| NFR-ACC-001 | Accessibility | TBD — the source defines no accessibility standard or target. | TBD |
-| NFR-REL-001 | Reliability | TBD — the source defines no availability, backup, or recovery target. | TBD |
+| NFR-PERF-001 | Performance | No numeric target for v1.0: the source defines none (ADR-015). Concurrency-sensitive financial writes are serialized by row locks and covered by integration tests. | Revisit if the Management Board sets a target. |
+| NFR-ACC-001 | Accessibility | No formal standard for v1.0: the source defines none (ADR-015). The frontend uses HeroUI/React Aria components and `jsx-a11y` linting. | Revisit if a standard is required. |
+| NFR-REL-001 | Reliability | No availability or recovery target for v1.0: the source defines none (ADR-015). Operators back up PostgreSQL using their hosting provider's facilities. | Revisit at production hosting. |
 
 ## 11. Project Constraints
 
@@ -382,7 +382,7 @@ Exact versions and tooling belong to `docs/architecture/tech_stack.md` and `docs
 
 ## 12. Success Metrics
 
-The source does not define measurable success targets. Do not invent them before stakeholder agreement.
+The source does not define measurable success targets, and v1.0 accepts none (ADR-015). Do not invent them before stakeholder agreement; the metrics below stay unmeasured until the Management Board sets them after first use.
 
 | Metric | Baseline | Target | Measurement method |
 | --- | --- | --- | --- |
@@ -405,13 +405,13 @@ The source does not define measurable success targets. Do not invent them before
 
 ## 14. Open Questions
 
-These questions must be answered before the corresponding implementation is considered stable:
+Questions 1–5 are answered. Question 5 (the v2.0 car parking fee) was answered on 2026-12-14 as part of the approved v2.0 scope (ADR-016):
 
 1. **Authentication completion — answered 2026-11-15 (ADR-012):** password policy of at least 8 characters with uppercase, lowercase, and digit; access tokens 30 minutes with 30-day sliding refresh sessions; Gmail SMTP with an app password; send-failure recovery through replacement links; and self-service password reset. The remaining API-shape details follow the lane A contract.
-2. **API and UI contracts:** Which endpoints, request/response shapes, sortable fields, default ordering, and screen workflows expose the approved data and behavior?
+2. **API and UI contracts — answered 2026-12-14 (ADR-015):** `contracts/openapi.yaml` (83 operations) is the API contract, and each lane's `frontend/src/features` module is the accepted screen workflow.
 3. **Operational data — answered 2026-12-13 (ADR-014):** service fee 5,000 and management fee 7,000 VND/m²/month, effective 2027-01-01, entered by an opt-in first-deployment setting. The schema still seeds neither rate.
 4. **Authority export — answered 2026-12-13 (ADR-013):** CSV downloads of the resident roster, temporary absences and temporary residences, capped at 20,000 rows. The [D1 decision packet](../project/plans/temporary-records-d1.md) records the options considered.
-5. **v2.0 car fee — answered 2026-12-14:** the intended monthly car parking fee is 1,200,000 VND/vehicle/month, not 1.2 billion VND; PRD §6.4 records the confirmed amount.
+5. **v2.0 car fee — answered 2026-12-14 (ADR-016):** the intended monthly car parking fee is 1,200,000 VND/vehicle/month, not 1.2 billion VND; PRD §6.4 records the confirmed amount.
 
 ## 15. Requirement Interpretation Rules For Agents
 

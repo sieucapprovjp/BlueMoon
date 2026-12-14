@@ -2,7 +2,7 @@
 
 ## Status
 
-The v1.0 logical schema approved under ADR-007 through ADR-009 is implemented by Flyway migrations `V1` through `V6`. `V7` adds the separate household-representative account domain approved by ADR-015. The migrations create the approved domain tables, required extensions, temporal constraints, indexes, and receipt-number sequences. `DatabaseSchemaIT` verifies sequential upgrade and core integrity behavior against PostgreSQL 18 when the integration-test environment is available.
+The v1.0 logical schema approved under ADR-007 through ADR-009 is implemented by Flyway migrations `V1` through `V6`. `V7` adds the separate household-representative account domain approved by ADR-019. The migrations create the approved domain tables, required extensions, temporal constraints, indexes, and receipt-number sequences. `DatabaseSchemaIT` verifies sequential upgrade and core integrity behavior against PostgreSQL 18 when the integration-test environment is available.
 
 No JPA entity, repository, product API, default administrator, fee rate, or other seed data is included in this database milestone.
 
@@ -42,7 +42,9 @@ PostgreSQL 18 temporal constraints use `WITHOUT OVERLAPS` for temporal unique ke
 | Apartment and population | `person`, `apartment`, `apartment_ownership`, `household`, `household_occupancy`, `household_membership`, `household_head_term`, `temporary_absence`, `temporary_residence` |
 | Fee collection | `fee_rate`, `billing_cycle`, `mandatory_charge`, `payment_receipt`, `payment_allocation`, `payment_receipt_reversal`, `contribution_campaign`, `contribution_receipt`, `contribution_receipt_reversal` |
 
-There is intentionally no `population_change` table: population changes are derived from temporal occupancy, membership, and head histories. There are no v2.0 parking, vehicle, electricity, water, or internet entities.
+There is intentionally no `population_change` table: population changes are derived from temporal occupancy, membership, and head histories.
+
+No parking, vehicle, electricity, water, or internet entity exists in v1.0. The approved v2.0 release adds `vehicle`, `vehicle_registration`, `vehicle_fee_rate`, `parking_charge`, `utility_notice`, and `utility_charge`, and extends `payment_allocation` (ADR-016 through ADR-018; migration `V8`, reserved). See the [v2.0 plan](../project/plans/v2-parking-utilities.md).
 
 ## Entity Relationship Diagram
 
@@ -722,4 +724,6 @@ Flyway migrations are immutable after they have been shared. New changes require
 | `V3` | Fee collection schema and receipt sequences | Database integration | merged |
 | `V4` | Relax E1 fee-configuration actor columns until A6 | Lane E | merged |
 | `V5` | Relax E2 billing actor columns and void-actor check until A6 | Lane E | merged |
-| `V6` | Password-reset token table (FR-AUTH-015) | Lane A | reserved (PR `feature/a-account-lifecycle`) |
+| `V6` | Password-reset token table (FR-AUTH-015) | Lane A | merged |
+| `V7` | Household-representative account tables (ADR-019) | Lane A/C | merged |
+| `V8` | Parking and utility charge schema (ADR-016 through ADR-018) | Lane F/G | reserved for the approved v2.0 release; do not start before W1 contract work merges |
