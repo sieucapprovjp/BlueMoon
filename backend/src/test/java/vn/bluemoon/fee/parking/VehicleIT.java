@@ -187,6 +187,7 @@ class VehicleIT {
     ResponseEntity<JsonNode> replated = fixture().patch("/api/v1/vehicles/" + id,
         Map.of("plateNumber", plate("c") + " 2"));
     assertThat(replated.getBody().get("plateNumber").asText()).isEqualTo(plate("C") + "2");
+    fixture().track(plate("C") + "2");
 
     fixture().register(plate("T"), "CAR", other.householdId(), registeredOn);
     ResponseEntity<JsonNode> taken = fixture().patch("/api/v1/vehicles/" + id, Map.of("plateNumber", plate("T")));

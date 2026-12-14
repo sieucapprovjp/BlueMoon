@@ -115,6 +115,11 @@ public class V2Fixture {
     return response;
   }
 
+  /** Removes a plate that a test created indirectly, for example by renaming a registered vehicle. */
+  public void track(String plate) {
+    plates.add(plate);
+  }
+
   public ResponseEntity<JsonNode> post(String path, Object body) {
     return http.exchange(path, HttpMethod.POST, new HttpEntity<>(body), JsonNode.class);
   }
