@@ -4,9 +4,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -19,6 +21,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.bluemoon.common.exception.ApiError;
 import vn.bluemoon.common.security.CurrentActor;
+import vn.bluemoon.fee.collection.ChargeFamily;
 import vn.bluemoon.fee.collection.dto.PaymentAllocationRequest;
 import vn.bluemoon.fee.collection.dto.PaymentReceiptCreateRequest;
 import vn.bluemoon.fee.collection.dto.PaymentReceiptListResponse;
@@ -30,7 +33,7 @@ import vn.bluemoon.fee.collection.repository.PaymentReceiptRepository;
 import vn.bluemoon.fee.collection.repository.ReceiptFilter;
 import vn.bluemoon.fee.common.FeeException;
 
-/** E3: immutable mandatory-fee receipts, allocation lines, and one-time reversals (FR-PAY-001 to 003, 005). */
+/** E3: immutable receipts over mandatory, parking and utility charges, allocation lines, and one-time reversals (FR-PAY-001 to 003, 005). */
 @Service
 public class PaymentReceiptService {
   private static final Set<String> SORT_FIELDS = Set.of("paidAt", "receiptNumber", "totalAmount");
@@ -84,12 +87,31 @@ public class PaymentReceiptService {
     Instant paidAt = ReceiptRules.resolvePaidAt(request.getPaidAt(), clock);
 
     List<PaymentAllocationRequest> lines = request.getAllocations();
-    Set<UUID> chargeIds = new HashSet<>();
+    ChargeFamily[] families = new ChargeFamily[lines.size()];
+    UUID[] ids = new UUID[lines.size()];
+    Map<ChargeFamily, Set<UUID>> chargeIds = new EnumMap<>(ChargeFamily.class);
+    for (ChargeFamily family : ChargeFamily.values()) chargeIds.put(family, new HashSet<>());
     long sum = 0;
     for (int i = 0; i < lines.size(); i++) {
       PaymentAllocationRequest line = lines.get(i);
-      if (!chargeIds.add(line.getMandatoryChargeId())) {
-        throw FeeException.validation("allocations[" + i + "].mandatoryChargeId",
+      int supplied = (line.getMandatoryChargeId() == null ? 0 : 1)
+          + (line.getParkingChargeId() == null ? 0 : 1) + (line.getUtilityChargeId() == null ? 0 : 1);
+      if (supplied != 1) {
+        throw FeeException.validation("allocations[" + i + "]",
+            "Exactly one of mandatoryChargeId, parkingChargeId, and utilityChargeId is required.");
+      }
+      if (line.getMandatoryChargeId() != null) {
+        families[i] = ChargeFamily.MANDATORY;
+        ids[i] = line.getMandatoryChargeId();
+      } else if (line.getParkingChargeId() != null) {
+        families[i] = ChargeFamily.PARKING;
+        ids[i] = line.getParkingChargeId();
+      } else {
+        families[i] = ChargeFamily.UTILITY;
+        ids[i] = line.getUtilityChargeId();
+      }
+      if (!chargeIds.get(families[i]).add(ids[i])) {
+        throw FeeException.validation("allocations[" + i + "]." + field(families[i]),
             "A charge may appear only once per receipt.");
       }
       sum += line.getAmount();
@@ -103,29 +125,42 @@ public class PaymentReceiptService {
       throw FeeException.validation("payerPersonId", "No person exists for this id.");
     }
 
-    Map<UUID, LockedPaymentCharge> locked = new HashMap<>();
-    for (LockedPaymentCharge charge : repository.lockCharges(chargeIds)) {
-      locked.put(charge.id(), charge);
+    // Fixed family order (mandatory, parking, utility) and id order inside a family keep two
+    // concurrent receipts from deadlocking.
+    Map<ChargeFamily, Map<UUID, LockedPaymentCharge>> locked = new EnumMap<>(ChargeFamily.class);
+    Map<ChargeFamily, Map<UUID, Long>> paid = new EnumMap<>(ChargeFamily.class);
+    for (ChargeFamily family : ChargeFamily.values()) {
+      Map<UUID, LockedPaymentCharge> rows = new HashMap<>();
+      if (chargeIds.get(family).isEmpty()) {
+        locked.put(family, rows);
+        continue;
+      }
+      for (LockedPaymentCharge charge : repository.lockCharges(family, chargeIds.get(family))) {
+        rows.put(charge.id(), charge);
+      }
+      locked.put(family, rows);
     }
     for (int i = 0; i < lines.size(); i++) {
-      if (!locked.containsKey(lines.get(i).getMandatoryChargeId())) {
-        throw FeeException.validation("allocations[" + i + "].mandatoryChargeId",
-            "No mandatory charge exists for this id.");
+      if (!locked.get(families[i]).containsKey(ids[i])) {
+        throw FeeException.validation("allocations[" + i + "]." + field(families[i]),
+            "No " + families[i].name().toLowerCase(Locale.ROOT) + " charge exists for this id.");
       }
     }
     for (int i = 0; i < lines.size(); i++) {
-      if (!locked.get(lines.get(i).getMandatoryChargeId()).active()) {
+      if (!locked.get(families[i]).get(ids[i]).active()) {
         throw FeeException.conflict("CHARGE_NOT_PAYABLE",
-            "allocations[" + i + "].mandatoryChargeId", "A voided charge cannot be paid.");
+            "allocations[" + i + "]." + field(families[i]), "A voided charge cannot be paid.");
       }
     }
-    Map<UUID, Long> paid = repository.netPaidByCharge(chargeIds);
+    for (ChargeFamily family : ChargeFamily.values()) {
+      paid.put(family, chargeIds.get(family).isEmpty() ? Map.of()
+          : repository.netPaidByCharge(family, chargeIds.get(family)));
+    }
     List<ApiError.Detail> overpaid = new ArrayList<>();
     for (int i = 0; i < lines.size(); i++) {
-      PaymentAllocationRequest line = lines.get(i);
-      long outstanding = locked.get(line.getMandatoryChargeId()).amountDue()
-          - paid.getOrDefault(line.getMandatoryChargeId(), 0L);
-      if (line.getAmount() > outstanding) {
+      long outstanding = locked.get(families[i]).get(ids[i]).amountDue()
+          - paid.get(families[i]).getOrDefault(ids[i], 0L);
+      if (lines.get(i).getAmount() > outstanding) {
         overpaid.add(new ApiError.Detail("allocations[" + i + "].amount",
             "ALLOCATION_EXCEEDS_OUTSTANDING",
             "The charge has " + Math.max(outstanding, 0) + " VND outstanding."));
@@ -138,10 +173,18 @@ public class PaymentReceiptService {
 
     UUID receiptId = repository.insertReceipt(request.getTotalAmount(), paidAt,
         request.getPaymentMethod(), paymentReference, payerName, request.getPayerPersonId(), actor, note);
-    for (PaymentAllocationRequest line : lines) {
-      repository.insertAllocation(receiptId, line.getMandatoryChargeId(), line.getAmount());
+    for (int i = 0; i < lines.size(); i++) {
+      repository.insertAllocation(receiptId, families[i], ids[i], lines.get(i).getAmount());
     }
     return get(receiptId);
+  }
+
+  private static String field(ChargeFamily family) {
+    return switch (family) {
+      case MANDATORY -> "mandatoryChargeId";
+      case PARKING -> "parkingChargeId";
+      case UTILITY -> "utilityChargeId";
+    };
   }
 
   @Transactional

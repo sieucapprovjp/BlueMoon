@@ -17,9 +17,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import vn.bluemoon.fee.collection.ChargeFamily;
 import vn.bluemoon.fee.collection.PaymentMethod;
 import vn.bluemoon.fee.collection.ReceiptStatus;
 import vn.bluemoon.fee.collection.dto.PaymentAllocationResponse;
+import vn.bluemoon.fee.parking.ParkingFeeCode;
+import vn.bluemoon.fee.utility.UtilityType;
 import vn.bluemoon.fee.collection.dto.PaymentReceiptResponse;
 import vn.bluemoon.fee.collection.dto.ReceiptReversalResponse;
 import vn.bluemoon.fee.rate.FeeCode;
@@ -49,34 +52,40 @@ public class PaymentReceiptRepository {
   }
 
   /**
-   * Locks the charges in id order, so concurrent receipts over overlapping charges queue instead of
-   * deadlocking, and so a void (which locks the same row) cannot interleave with a payment.
+   * Locks the charges of one family in id order, so concurrent receipts over overlapping charges
+   * queue instead of deadlocking, and so a void (which locks the same row) cannot interleave with a
+   * payment. Callers lock families in the fixed order mandatory, parking, utility.
    */
-  public List<LockedPaymentCharge> lockCharges(Collection<UUID> ids) {
-    return jdbc.query("""
-        SELECT m.id, m.lifecycle_status, m.amount_due
-        FROM mandatory_charge m
-        WHERE m.id = ANY (?)
-        ORDER BY m.id
-        FOR UPDATE OF m
-        """, (rs, row) -> new LockedPaymentCharge(rs.getObject("id", UUID.class),
-            "ACTIVE".equals(rs.getString("lifecycle_status")), rs.getLong("amount_due")),
+  public List<LockedPaymentCharge> lockCharges(ChargeFamily family, Collection<UUID> ids) {
+    if (ids.isEmpty()) return List.of();
+    String sql = switch (family) {
+      case MANDATORY -> "SELECT m.id, m.lifecycle_status, m.amount_due FROM mandatory_charge m"
+          + " WHERE m.id = ANY (?) ORDER BY m.id FOR UPDATE OF m";
+      case PARKING -> "SELECT m.id, m.lifecycle_status, m.amount_due FROM parking_charge m"
+          + " WHERE m.id = ANY (?) ORDER BY m.id FOR UPDATE OF m";
+      case UTILITY -> "SELECT m.id, m.lifecycle_status, m.amount_due FROM utility_charge m"
+          + " WHERE m.id = ANY (?) ORDER BY m.id FOR UPDATE OF m";
+    };
+    return jdbc.query(sql, (rs, row) -> new LockedPaymentCharge(rs.getObject("id", UUID.class),
+        "ACTIVE".equals(rs.getString("lifecycle_status")), rs.getLong("amount_due")),
         (Object) ids.toArray(UUID[]::new));
   }
 
-  /** Net allocated amount per charge from receipts that have no reversal. */
-  public Map<UUID, Long> netPaidByCharge(Collection<UUID> chargeIds) {
+  /** Net allocated amount per charge of one family from receipts that have no reversal. */
+  public Map<UUID, Long> netPaidByCharge(ChargeFamily family, Collection<UUID> chargeIds) {
     Map<UUID, Long> result = new HashMap<>();
-    jdbc.query("""
-        SELECT pa.mandatory_charge_id, sum(pa.amount) AS paid
-        FROM payment_allocation pa
-        WHERE pa.mandatory_charge_id = ANY (?)
-          AND NOT EXISTS (
-            SELECT 1 FROM payment_receipt_reversal rev
-            WHERE rev.payment_receipt_id = pa.payment_receipt_id)
-        GROUP BY pa.mandatory_charge_id
-        """, rs -> {
-          result.put(rs.getObject("mandatory_charge_id", UUID.class), rs.getLong("paid"));
+    if (chargeIds.isEmpty()) return result;
+    String column = switch (family) {
+      case MANDATORY -> "mandatory_charge_id";
+      case PARKING -> "parking_charge_id";
+      case UTILITY -> "utility_charge_id";
+    };
+    jdbc.query("SELECT pa." + column + " AS charge_id, sum(pa.amount) AS paid"
+        + " FROM payment_allocation pa WHERE pa." + column + " = ANY (?)"
+        + " AND NOT EXISTS (SELECT 1 FROM payment_receipt_reversal rev"
+        + " WHERE rev.payment_receipt_id = pa.payment_receipt_id) GROUP BY pa." + column,
+        rs -> {
+          result.put(rs.getObject("charge_id", UUID.class), rs.getLong("paid"));
         }, (Object) chargeIds.toArray(UUID[]::new));
     return result;
   }
@@ -93,11 +102,14 @@ public class PaymentReceiptRepository {
         method.name(), reference, payerName, payerPersonId, collectedBy, note);
   }
 
-  public void insertAllocation(UUID receiptId, UUID chargeId, long amount) {
-    jdbc.update("""
-        INSERT INTO payment_allocation (payment_receipt_id, mandatory_charge_id, amount)
-        VALUES (?, ?, ?)
-        """, receiptId, chargeId, amount);
+  public void insertAllocation(UUID receiptId, ChargeFamily family, UUID chargeId, long amount) {
+    String column = switch (family) {
+      case MANDATORY -> "mandatory_charge_id";
+      case PARKING -> "parking_charge_id";
+      case UTILITY -> "utility_charge_id";
+    };
+    jdbc.update("INSERT INTO payment_allocation (payment_receipt_id, charge_family, " + column
+        + ", amount) VALUES (?, ?, ?, ?)", receiptId, family.name(), chargeId, amount);
   }
 
   public Optional<PaymentReceiptResponse> findById(UUID id) {
@@ -170,23 +182,41 @@ public class PaymentReceiptRepository {
     UUID[] ids = receipts.stream().map(PaymentReceiptResponse::id).toArray(UUID[]::new);
     Map<UUID, List<PaymentAllocationResponse>> byReceipt = new HashMap<>();
     jdbc.query("""
-        SELECT pa.payment_receipt_id, pa.id, pa.mandatory_charge_id, m.apartment_id,
-               a.code AS apartment_code, c.billing_month, m.fee_code, pa.amount
+        SELECT pa.payment_receipt_id, pa.id, pa.charge_family, pa.mandatory_charge_id,
+               pa.parking_charge_id, pa.utility_charge_id, pa.amount,
+               a.id AS apartment_id, a.code AS apartment_code,
+               COALESCE(mc.billing_month, pk.billing_month, uc.service_month) AS service_month,
+               m.fee_code, pk.fee_code AS vehicle_fee_code, pk.vehicle_registration_id,
+               uc.utility_type, uc.provider
         FROM payment_allocation pa
-        JOIN mandatory_charge m ON m.id = pa.mandatory_charge_id
-        JOIN billing_cycle c ON c.id = m.billing_cycle_id
-        JOIN apartment a ON a.id = m.apartment_id
+        LEFT JOIN mandatory_charge m ON m.id = pa.mandatory_charge_id
+        LEFT JOIN billing_cycle mc ON mc.id = m.billing_cycle_id
+        LEFT JOIN parking_charge pk ON pk.id = pa.parking_charge_id
+        LEFT JOIN utility_charge uc ON uc.id = pa.utility_charge_id
+        JOIN apartment a ON a.id = COALESCE(m.apartment_id, pk.apartment_id, uc.apartment_id)
         WHERE pa.payment_receipt_id = ANY (?)
-        ORDER BY a.code, c.billing_month, m.fee_code, pa.id
+        ORDER BY a.code, service_month, pa.charge_family, COALESCE(m.fee_code, pk.fee_code, uc.utility_type), pa.id
         """, rs -> {
+          ChargeFamily family = ChargeFamily.valueOf(rs.getString("charge_family"));
+          LocalDate month = rs.getObject("service_month", LocalDate.class);
+          String vehicleFeeCode = rs.getString("vehicle_fee_code");
+          String utilityType = rs.getString("utility_type");
           byReceipt.computeIfAbsent(rs.getObject("payment_receipt_id", UUID.class),
               key -> new ArrayList<>()).add(new PaymentAllocationResponse(
                   rs.getObject("id", UUID.class),
+                  family,
+                  month,
                   rs.getObject("mandatory_charge_id", UUID.class),
+                  rs.getObject("parking_charge_id", UUID.class),
+                  rs.getObject("utility_charge_id", UUID.class),
                   rs.getObject("apartment_id", UUID.class),
                   rs.getString("apartment_code"),
-                  rs.getObject("billing_month", LocalDate.class),
-                  FeeCode.valueOf(rs.getString("fee_code")),
+                  family == ChargeFamily.UTILITY ? null : month,
+                  family == ChargeFamily.MANDATORY ? FeeCode.valueOf(rs.getString("fee_code")) : null,
+                  vehicleFeeCode == null ? null : ParkingFeeCode.valueOf(vehicleFeeCode),
+                  rs.getObject("vehicle_registration_id", UUID.class),
+                  utilityType == null ? null : UtilityType.valueOf(utilityType),
+                  rs.getString("provider"),
                   rs.getLong("amount")));
         }, (Object) ids);
     return receipts.stream()

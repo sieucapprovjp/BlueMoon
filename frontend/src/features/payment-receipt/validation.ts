@@ -1,6 +1,13 @@
-import type { PaymentMethod, PaymentReceiptRequest } from './types/paymentReceipt'
+import type {
+  ChargeFamily,
+  PaymentAllocationRequest,
+  PaymentMethod,
+  PaymentReceiptRequest,
+} from './types/paymentReceipt'
 
 export interface ReceiptLine {
+  /** Defaults to MANDATORY, the only family before v2.0. */
+  family?: ChargeFamily
   chargeId: string
   apartmentCode: string
   label: string
@@ -75,9 +82,18 @@ export function toReceiptRequest(values: ReceiptFormValues): PaymentReceiptReque
     ...(reference ? { paymentReference: reference } : {}),
     ...(values.payerPersonId ? { payerPersonId: values.payerPersonId } : {}),
     ...(note ? { note } : {}),
-    allocations: values.lines.map((line) => ({
-      mandatoryChargeId: line.chargeId,
-      amount: line.amount ?? 0,
-    })),
+    allocations: values.lines.map(toAllocationRequest),
+  }
+}
+
+export function toAllocationRequest(line: ReceiptLine): PaymentAllocationRequest {
+  const amount = line.amount ?? 0
+  switch (line.family ?? 'MANDATORY') {
+    case 'PARKING':
+      return { parkingChargeId: line.chargeId, amount }
+    case 'UTILITY':
+      return { utilityChargeId: line.chargeId, amount }
+    default:
+      return { mandatoryChargeId: line.chargeId, amount }
   }
 }

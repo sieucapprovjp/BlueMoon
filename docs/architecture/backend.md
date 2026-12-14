@@ -53,6 +53,8 @@ Tests mirror the package under test. Create feature folders only when approved w
 
 The lane E fee slices live in `fee/rate`, `fee/campaign`, and `fee/billing`. `fee/billing/reference` is a documented read-only bridge over the approved V2 apartment tables; it imports no apartment entity or repository and is replaced when lane B publishes a reference service.
 
+The v2.0 slices live in `fee/parking` (vehicles, per-vehicle rates, parking billing) and `fee/utility` (provider notices and charges). They reuse `fee/common` (`FeeListRules`, `ChargeSettlement`), the `FeeException` error model, and the lock-then-verify transaction pattern; `fee/collection` allocates receipts across the three charge families in a fixed lock order (mandatory, parking, utility) and `fee/statistics` adds `FamilyStatisticsService`; `residentaccount` serves `GET /resident/charges`. Parking and utility amounts are never hardcoded: rates are rows, utility amounts come from the notice. Parking confirmation is recorded on `billing_cycle` (`V9`) so an empty month is still idempotent.
+
 Use only the layers justified by the application. The initial request flow is:
 
 ```text
@@ -88,7 +90,7 @@ All code must compile for Java 17 and must not use newer Java language features.
 
 Use JUnit 5 and Mockito for unit tests and Spring Boot Test for framework integration tests. Maven tests must run in CI after initialization.
 
-`mvnw test` runs MVC/security/error tests without a database. `mvnw verify` also runs `FoundationIT` and `DatabaseSchemaIT` against a configured PostgreSQL 18 database and packages the application; it intentionally fails when the database is unavailable. The schema test verifies all 22 tables, extensions, UUIDv7, receipt sequences, temporal integrity, and sequential migration from `V1` through `V3`. GitHub Actions supplies an isolated PostgreSQL 18 service for this check.
+`mvnw test` runs MVC/security/error tests without a database. `mvnw verify` also runs every `*IT` class (for example `FoundationIT`, `DatabaseSchemaIT`, and the v2.0 `VehicleIT`, `ParkingBillingIT`, `UtilityChargeIT`) against a configured PostgreSQL 18 database and packages the application; it intentionally fails when the database is unavailable. The schema test verifies all 32 tables, extensions, UUIDv7, receipt sequences, temporal integrity, and sequential migration through `V9`, including that pre-`V8` allocations remain `MANDATORY`. Integration tests clean up the rows they create but assume an isolated scratch database; point `SPRING_DATASOURCE_URL` at one and keep `APP_FEE_DEFAULT_RATES_ENABLED=false`, because the seeded 2027 operating rates collide with `CrossLaneFlowIT`. GitHub Actions supplies an isolated PostgreSQL 18 service for this check.
 
 `/health` is a liveness response, not a continuous database-readiness probe. Startup and integration tests verify database access, Flyway wiring, and the approved schema. Future migrations must extend the schema verification tests.
 

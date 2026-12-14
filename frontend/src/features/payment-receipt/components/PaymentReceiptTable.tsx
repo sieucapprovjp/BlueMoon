@@ -1,8 +1,7 @@
 import { Chip, Table } from '@heroui/react'
-import { FEE_CODE_LABELS } from '@/features/fee-rate/format'
 import { formatVnd } from '@/lib/format/currency'
 import { formatDateTime, formatMonth } from '@/lib/format/date'
-import { METHOD_LABELS, RECEIPT_STATUS_LABELS } from '../format'
+import { METHOD_LABELS, RECEIPT_STATUS_LABELS, allocationLabel } from '../format'
 import { useReversePaymentReceipt } from '../queries/paymentReceiptQueries'
 import type { PaymentReceipt } from '../types/paymentReceipt'
 import { ReverseReceiptDialog } from './ReverseReceiptDialog'
@@ -21,7 +20,7 @@ export function PaymentReceiptTable({ items }: { items: PaymentReceipt[] }) {
   return (
     <Table>
       <Table.ScrollContainer>
-        <Table.Content aria-label="Danh sách phiếu thu phí bắt buộc">
+        <Table.Content aria-label="Danh sách phiếu thu phí">
           <Table.Header>
             <Table.Column isRowHeader>Số phiếu</Table.Column>
             <Table.Column>Ngày thu</Table.Column>
@@ -46,8 +45,8 @@ export function PaymentReceiptTable({ items }: { items: PaymentReceipt[] }) {
                   <ul className="flex flex-col gap-1 text-sm">
                     {receipt.allocations.map((line) => (
                       <li key={line.id}>
-                        {line.apartmentCode} · {FEE_CODE_LABELS[line.feeCode]}{' '}
-                        {formatMonth(line.billingMonth)}: {formatVnd(line.amount)}
+                        {line.apartmentCode} · {allocationLabel(line)}{' '}
+                        {formatMonth(line.serviceMonth)}: {formatVnd(line.amount)}
                       </li>
                     ))}
                   </ul>

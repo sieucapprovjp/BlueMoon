@@ -25,4 +25,13 @@ public class ResidentPortalService {
     }
     return portal.read(accountId);
   }
+
+  @Transactional(readOnly = true)
+  public ResidentChargesResponse getCharges(UUID accountId) {
+    if (!accounts.isCurrentRepresentative(accountId, LocalDate.now(BUILDING_ZONE))) {
+      throw new ResidentAccountException(org.springframework.http.HttpStatus.FORBIDDEN,
+          "ACCESS_DENIED", "The resident account no longer represents the current household head.");
+    }
+    return portal.readCharges(accountId);
+  }
 }

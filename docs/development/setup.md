@@ -45,6 +45,7 @@ The root `.env.example` defines the local environment. Copy it to an untracked r
 | `APP_INITIAL_ADMIN_EMAIL` | Empty by default; required when bootstrap is enabled; normalized to lowercase | Backend initial-administrator bootstrap |
 | `APP_INITIAL_ADMIN_FULL_NAME` | `System Administrator` | Backend initial-administrator bootstrap |
 | `APP_FEE_DEFAULT_RATES_ENABLED` | `false`; set `true` only for the first deployment | Enters the ADR-014 operating rates (service 5,000, management 7,000 VND/m²/month from 2027-01-01) when a fee code has no rate yet |
+| (v2.0) parking rates | Not configurable by environment | Parking rates (including the car fee) are entered by staff at `/parking-rates`; nothing is seeded. |
 | `APP_FEE_SERVICE_RATE` / `APP_FEE_MANAGEMENT_RATE` / `APP_FEE_RATES_EFFECTIVE_FROM` | `5000` / `7000` / `2027-01-01` | Override the default rates; the effective date must be a first-of-month date |
 | `APP_AUTH_JWT_SECRET` | empty | Backend JWT signing secret (>= 32 characters); blank uses an ephemeral key |
 | `APP_MAIL_HOST` | Empty (email disabled); `smtp.gmail.com` for Gmail, `localhost` for Mailpit | Backend SMTP host |

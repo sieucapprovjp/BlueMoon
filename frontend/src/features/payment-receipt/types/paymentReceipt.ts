@@ -1,5 +1,7 @@
 import type { FlatPage } from '@/features/billing/types/billing'
 import type { FeeCode } from '@/features/fee-rate/types/feeRate'
+import type { ParkingFeeCode as VehicleFeeCode } from '@/features/parking-fee/types/parkingFee'
+import type { UtilityType } from '@/features/utility-charge/types/utilityCharge'
 
 export type PaymentMethod = 'CASH' | 'BANK_TRANSFER'
 export type ReceiptStatus = 'EFFECTIVE' | 'REVERSED'
@@ -10,13 +12,29 @@ export interface ReceiptReversal {
   reversedBy: string
 }
 
+export type ChargeFamily = 'MANDATORY' | 'PARKING' | 'UTILITY'
+
+/** A receipt line settles exactly one charge; the family says which charge table it points to. */
 export interface PaymentAllocation {
   id: string
-  mandatoryChargeId: string
+  chargeFamily: ChargeFamily
+  /** The month the charge belongs to: billing month, or service month for utilities. */
+  serviceMonth: string
+  mandatoryChargeId?: string
+  parkingChargeId?: string
+  utilityChargeId?: string
   apartmentId: string
   apartmentCode: string
-  billingMonth: string
-  feeCode: FeeCode
+  /** Present for MANDATORY and PARKING allocations. */
+  billingMonth?: string
+  /** MANDATORY only. */
+  feeCode?: FeeCode
+  /** PARKING only. */
+  vehicleFeeCode?: VehicleFeeCode
+  vehicleRegistrationId?: string
+  /** UTILITY only. */
+  utilityType?: UtilityType
+  provider?: string
   amount: number
 }
 
@@ -50,8 +68,11 @@ export interface PaymentReceiptListQuery {
   paidTo?: string
 }
 
+/** Exactly one of the three charge ids must be set. */
 export interface PaymentAllocationRequest {
-  mandatoryChargeId: string
+  mandatoryChargeId?: string
+  parkingChargeId?: string
+  utilityChargeId?: string
   amount: number
 }
 

@@ -273,6 +273,18 @@ Required coverage:
 - `DatabaseSchemaIT` clean-schema plus sequential `V1` → … → `V8` upgrade.
 - Frontend tests for validation helpers, list filters, wizard steps, and dialogs.
 
+## Implementation Record (2026-12-14, branch `feature/v2-fee-management`)
+
+| Area | Status | Evidence |
+| --- | --- | --- |
+| Contract (`contracts/openapi.yaml`) | Adopted from `main` (74404e3); no divergent contract kept | 63 contract tests pass |
+| Migrations | `V8` (six tables, allocation extension) and `V9` (`billing_cycle.parking_confirmed_at/by`) implemented | Applied V1–V9 in sequence; `DatabaseSchemaIT` upgrade V7 → V8 → V9 |
+| Backend | `fee/parking`, `fee/utility`, family-aware `fee/collection`, `fee/statistics` by `serviceMonth`, `GET /resident/charges` | `mvnw verify`: 300 unit/web and 159 PostgreSQL 18 integration tests pass (1 `BootstrapIT` skip), including `VehicleIT`, `ParkingBillingIT`, `UtilityChargeIT`, `ResidentPortalV2IT`, `DatabaseSchemaIT` and `ParkingUtilityFlowIT` |
+| Frontend | Reworked to the `main` contract (vehicles, parking, utility, receipt picker, resident charges section); statistics panels from `main` reused | Lint, format, typecheck and build clean; 316 Vitest tests pass (Node 24) |
+| Not done | Browser E2E; preview-time owner warnings (PRD §9.7 mentions them, the contract has no field, so preview fails with `409 APARTMENT_WITHOUT_OWNER`) | Reported for leader review |
+
+Integration tests assume an isolated scratch database and `APP_FEE_DEFAULT_RATES_ENABLED=false`.
+
 ## Documentation Updates
 
 - `docs/product/prd.md` — scope, stories, requirements, rates, open questions.

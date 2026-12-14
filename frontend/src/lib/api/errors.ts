@@ -46,7 +46,7 @@ const CODE_MESSAGES: Record<string, string> = {
     'Đợt ủng hộ đã có phiếu đóng góp chưa hủy nên không thể hủy; hãy đóng đợt thay vì hủy.',
   FEE_RATE_MISSING: 'Chưa cấu hình mức phí hiệu lực cho tháng này. Hãy thêm mức phí trước.',
   APARTMENT_WITHOUT_OWNER:
-    'Có căn hộ chưa có chủ sở hữu vào ngày đầu tháng nên chưa thể chốt kỳ thu.',
+    'Có căn hộ chưa có chủ sở hữu nên chưa thể ghi phí hoặc chốt kỳ thu. Hãy gán chủ sở hữu trước.',
   CHARGE_ALREADY_VOID: 'Khoản phí này đã bị hủy.',
   CHARGE_HAS_EFFECTIVE_ALLOCATION:
     'Khoản phí đã được thu bởi phiếu chưa hoàn tác; hãy hoàn tác phiếu trước khi hủy khoản phí.',
@@ -58,6 +58,23 @@ const CODE_MESSAGES: Record<string, string> = {
   CAMPAIGN_NOT_ACTIVE: 'Chỉ đợt ủng hộ đang diễn ra mới nhận đóng góp.',
   CONTRIBUTION_OUTSIDE_CAMPAIGN_PERIOD: 'Ngày nộp tiền nằm ngoài thời gian của đợt ủng hộ.',
   CONTRIBUTION_OUTSIDE_OCCUPANCY: 'Hộ gia đình không cư trú tại căn hộ nào vào ngày nộp tiền.',
+  VEHICLE_ALREADY_REGISTERED:
+    'Biển số này đã được đăng ký cho một hộ khác trong khoảng thời gian trùng nhau.',
+  OCCUPANCY_COVERAGE_REQUIRED:
+    'Hộ gia đình phải đang cư trú tại một căn hộ vào ngày bắt đầu đăng ký xe.',
+  VEHICLE_NOT_ACTIVE: 'Đăng ký xe này đã kết thúc nên không thể sửa hoặc ngừng đăng ký.',
+  VEHICLE_FEE_RATE_OVERLAP:
+    'Khoảng thời gian bị trùng với mức phí gửi xe đã cấu hình cho cùng loại xe.',
+  VEHICLE_FEE_RATE_ALREADY_CLOSED: 'Mức phí gửi xe này đã được đóng.',
+  VEHICLE_FEE_RATE_MISSING:
+    'Chưa cấu hình mức phí gửi xe hiệu lực cho loại xe đang có trong tháng này. Hãy thêm mức phí trước.',
+  BILLING_CYCLE_MISSING: 'Hãy chốt kỳ thu phí bắt buộc của tháng này trước khi chốt phí gửi xe.',
+  PARKING_CHARGE_STATE_CONFLICT:
+    'Khoản phí gửi xe đã thay đổi trạng thái hoặc đã có phiếu thu. Hãy tải lại và thử lại.',
+  UTILITY_NOTICE_DUPLICATE:
+    'Căn hộ đã có thông báo cùng loại, tháng và nhà cung cấp với nội dung khác. Hãy dùng chức năng thay thế.',
+  UTILITY_NOTICE_STATE_CONFLICT:
+    'Thông báo tiện ích đã thay đổi trạng thái hoặc đã có phiếu thu. Hãy tải lại và thử lại.',
   UNAUTHENTICATED: 'Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.',
   ACCESS_DENIED: 'Bạn không có quyền thực hiện thao tác này.',
   DATA_CONFLICT: 'Dữ liệu bị trùng hoặc xung đột với dữ liệu hiện có.',

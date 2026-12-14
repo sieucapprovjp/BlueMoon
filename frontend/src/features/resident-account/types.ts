@@ -45,3 +45,25 @@ export interface ResidentPortal {
     paidAt: string
   }>
 }
+
+export interface ResidentChargeItem {
+  chargeFamily: 'PARKING' | 'UTILITY'
+  serviceMonth: string
+  apartmentId: string
+  apartmentCode: string
+  vehicleType?: 'MOTORCYCLE' | 'CAR'
+  plateNumber?: string
+  utilityType?: 'ELECTRICITY' | 'WATER' | 'INTERNET'
+  provider?: string
+  amountDue: number
+  amountCollected: number
+  outstanding: number
+  paymentStatus: 'PAID' | 'OVERDUE' | 'PARTIALLY_PAID' | 'UNPAID'
+  informational: true
+}
+
+export interface ResidentCharges {
+  householdId: string
+  parkingCharges: ResidentChargeItem[]
+  utilityCharges: ResidentChargeItem[]
+}

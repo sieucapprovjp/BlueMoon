@@ -8,10 +8,13 @@ import { campaignRoutes } from '@/features/contribution-campaign/routes'
 import { contributionReceiptRoutes } from '@/features/contribution-receipt/routes'
 import { feeRateRoutes } from '@/features/fee-rate/routes'
 import { householdRoutes } from '@/features/household/routes'
+import { parkingFeeRoutes } from '@/features/parking-fee/routes'
 import { paymentReceiptRoutes } from '@/features/payment-receipt/routes'
 import { personRoutes } from '@/features/person/routes'
 import { statisticsRoutes } from '@/features/statistics/routes'
 import { temporaryRecordRoutes } from '@/features/temporary-record/routes'
+import { utilityChargeRoutes } from '@/features/utility-charge/routes'
+import { vehicleRoutes } from '@/features/vehicle/routes'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { ShellLayout } from '@/layouts/ShellLayout'
 import {
@@ -61,6 +64,9 @@ export function createRootRoutes(): RouteObject[] {
             ...feeRateRoutes,
             ...campaignRoutes,
             ...billingRoutes,
+            ...vehicleRoutes,
+            ...parkingFeeRoutes,
+            ...utilityChargeRoutes,
             ...paymentReceiptRoutes,
             ...contributionReceiptRoutes,
             ...statisticsRoutes,

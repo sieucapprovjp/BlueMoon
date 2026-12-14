@@ -48,4 +48,10 @@ public class ResidentAuthController {
     UUID id = ((AuthenticatedResident) authentication.getPrincipal()).residentAccountId();
     return portal.getPortal(id);
   }
+
+  @GetMapping("/charges")
+  public ResidentChargesResponse charges(Authentication authentication) {
+    UUID id = ((AuthenticatedResident) authentication.getPrincipal()).residentAccountId();
+    return portal.getCharges(id);
+  }
 }

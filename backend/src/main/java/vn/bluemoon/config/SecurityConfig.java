@@ -70,6 +70,8 @@ public class SecurityConfig {
               "/api/v1/fee-rates/**", "/api/v1/contribution-campaigns/**",
               "/api/v1/billing-cycles/**", "/api/v1/mandatory-charges/**",
               "/api/v1/payment-receipts/**", "/api/v1/contribution-receipts/**",
+              "/api/v1/vehicles/**", "/api/v1/vehicle-fee-rates/**", "/api/v1/parking-charges/**",
+              "/api/v1/utility-notices/**", "/api/v1/utility-charges/**",
               "/api/v1/statistics/**")
               .hasAnyRole(Account.ROLE_ADMIN, Account.ROLE_STAFF);
           auth.requestMatchers("/api/v1/resident/**").hasRole("RESIDENT");

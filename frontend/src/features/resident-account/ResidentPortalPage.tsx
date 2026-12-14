@@ -1,6 +1,7 @@
 import { Alert, Button, Skeleton, Table } from '@heroui/react'
 import { toApiError } from '@/lib/api/errors'
 import { formatDateTime } from '@/lib/format/date'
+import { ResidentChargesSection } from './ResidentChargesSection'
 import { useResidentPortal } from './useResidentPortal'
 
 const money = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
@@ -111,6 +112,8 @@ export function ResidentPortalPage() {
           <p className="text-default-500 text-sm">Chưa có dữ liệu phí cho căn hộ.</p>
         ) : null}
       </section>
+
+      <ResidentChargesSection />
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Các khoản đóng góp của hộ</h2>

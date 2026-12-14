@@ -49,6 +49,8 @@ frontend/
   .prettierrc.json / .prettierignore
 ```
 
+The v2.0 features are `features/vehicle` (registration, list, edit, deregister), `features/parking-fee` (rates, monthly preview/confirm wizard, charge list with reasoned void and replace) and `features/utility-charge` (notices with reasoned void and replacement, charge list). Each follows the same `api`, `queries`, `types`, `components`, `pages`, `routes.tsx` layout and uses HeroUI only. The receipt form chooses a charge family and mounts only that family's picker; the statistics page reuses the parking and utility panels already on `main`, and the resident portal adds a read-only `ResidentChargesSection` fed by `GET /resident/charges`. Shared pieces added for reuse: `components/ui/ReasonDialog` (confirmed action with a required reason) and `lib/format/date#businessToday`.
+
 Colocate component and hook tests as `*.test.ts` or `*.test.tsx`. Feature owners expose their route definitions for composition by `app/router`; the application shell and providers remain shared. `components` contains reusable UI, while business-specific UI stays in the feature.
 
 ## State And Data
