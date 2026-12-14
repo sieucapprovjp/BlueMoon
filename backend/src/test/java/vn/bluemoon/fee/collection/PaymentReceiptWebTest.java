@@ -30,6 +30,7 @@ import vn.bluemoon.config.SecurityConfig;
 import vn.bluemoon.fee.collection.ChargeFamily;
 import vn.bluemoon.fee.collection.controller.PaymentReceiptController;
 import vn.bluemoon.fee.collection.dto.PaymentAllocationResponse;
+import vn.bluemoon.fee.parking.ParkingFeeCode;
 import vn.bluemoon.fee.collection.dto.PaymentReceiptListResponse;
 import vn.bluemoon.fee.collection.dto.PaymentReceiptResponse;
 import vn.bluemoon.fee.collection.service.PaymentReceiptService;
@@ -53,8 +54,8 @@ class PaymentReceiptWebTest {
         Instant.parse("2027-01-05T03:00:00Z"), PaymentMethod.CASH, null, "Nguyễn Văn An", null,
         UUID.randomUUID(), null, ReceiptStatus.EFFECTIVE,
         List.of(new PaymentAllocationResponse(UUID.randomUUID(), ChargeFamily.MANDATORY,
-            "SERVICE_FEE", CHARGE, null, null, UUID.randomUUID(), "A-0101", LocalDate.of(2027, 1, 1),
-            FeeCode.SERVICE_FEE, 125501)),
+            LocalDate.of(2027, 1, 1), CHARGE, null, null, UUID.randomUUID(), "A-0101",
+            LocalDate.of(2027, 1, 1), FeeCode.SERVICE_FEE, null, null, null, null, 125501)),
         null, Instant.parse("2027-01-05T03:00:01Z"));
   }
 
@@ -85,8 +86,9 @@ class PaymentReceiptWebTest {
         70000, Instant.parse("2027-01-05T03:00:00Z"), PaymentMethod.CASH, null, "Nguyễn Văn An", null,
         UUID.randomUUID(), null, ReceiptStatus.EFFECTIVE,
         List.of(new PaymentAllocationResponse(UUID.randomUUID(), ChargeFamily.PARKING,
-            "MOTORCYCLE_PARKING", null, parking, null, UUID.randomUUID(), "A-0101",
-            LocalDate.of(2027, 1, 1), null, 70000)),
+            LocalDate.of(2027, 1, 1), null, parking, null, UUID.randomUUID(), "A-0101",
+            LocalDate.of(2027, 1, 1), null, ParkingFeeCode.MOTORCYCLE_PARKING, UUID.randomUUID(), null,
+            null, 70000)),
         null, Instant.parse("2027-01-05T03:00:01Z"));
     when(service.create(any())).thenReturn(response);
 
@@ -97,7 +99,7 @@ class PaymentReceiptWebTest {
                 """.formatted(parking)))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.allocations[0].chargeFamily").value("PARKING"))
-        .andExpect(jsonPath("$.allocations[0].chargeCode").value("MOTORCYCLE_PARKING"))
+        .andExpect(jsonPath("$.allocations[0].vehicleFeeCode").value("MOTORCYCLE_PARKING"))
         .andExpect(jsonPath("$.allocations[0].parkingChargeId").value(parking.toString()))
         .andExpect(jsonPath("$.allocations[0].mandatoryChargeId").doesNotExist())
         .andExpect(jsonPath("$.allocations[0].feeCode").doesNotExist());

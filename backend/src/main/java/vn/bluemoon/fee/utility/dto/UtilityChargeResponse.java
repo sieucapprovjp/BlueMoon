@@ -11,19 +11,19 @@ import vn.bluemoon.fee.utility.UtilityType;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record UtilityChargeResponse(
     UUID id,
-    UUID utilityNoticeId,
+    UUID noticeId,
     UUID apartmentId,
     String apartmentCode,
     UUID ownerPersonId,
     UtilityType utilityType,
     LocalDate serviceMonth,
     String provider,
-    LocalDate dueDate,
     long amountDue,
     MandatoryChargeLifecycleStatus lifecycleStatus,
     MandatoryChargePaymentStatus paymentStatus,
     long paidAmount,
     long outstandingAmount,
+    UUID replacesChargeId,
     Instant voidedAt,
     String voidReason,
     Instant createdAt) {}

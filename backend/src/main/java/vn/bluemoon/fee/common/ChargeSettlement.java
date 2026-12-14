@@ -12,7 +12,8 @@ public final class ChargeSettlement {
   public static MandatoryChargePaymentStatus status(long amountDue, long paidAmount,
       LocalDate dueDate, LocalDate today) {
     if (paidAmount >= amountDue) return MandatoryChargePaymentStatus.PAID;
-    if (today.isAfter(dueDate)) return MandatoryChargePaymentStatus.OVERDUE;
+    // A charge without a due date (utility charges) is never overdue.
+    if (dueDate != null && today.isAfter(dueDate)) return MandatoryChargePaymentStatus.OVERDUE;
     if (paidAmount > 0) return MandatoryChargePaymentStatus.PARTIALLY_PAID;
     return MandatoryChargePaymentStatus.UNPAID;
   }

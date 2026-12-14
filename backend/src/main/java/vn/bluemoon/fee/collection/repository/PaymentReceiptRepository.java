@@ -21,6 +21,8 @@ import vn.bluemoon.fee.collection.ChargeFamily;
 import vn.bluemoon.fee.collection.PaymentMethod;
 import vn.bluemoon.fee.collection.ReceiptStatus;
 import vn.bluemoon.fee.collection.dto.PaymentAllocationResponse;
+import vn.bluemoon.fee.parking.ParkingFeeCode;
+import vn.bluemoon.fee.utility.UtilityType;
 import vn.bluemoon.fee.collection.dto.PaymentReceiptResponse;
 import vn.bluemoon.fee.collection.dto.ReceiptReversalResponse;
 import vn.bluemoon.fee.rate.FeeCode;
@@ -183,33 +185,38 @@ public class PaymentReceiptRepository {
         SELECT pa.payment_receipt_id, pa.id, pa.charge_family, pa.mandatory_charge_id,
                pa.parking_charge_id, pa.utility_charge_id, pa.amount,
                a.id AS apartment_id, a.code AS apartment_code,
-               COALESCE(mc.billing_month, pcc.billing_month, un.service_month) AS billing_month,
-               COALESCE(m.fee_code, pk.fee_code, un.utility_type) AS charge_code
+               COALESCE(mc.billing_month, pk.billing_month, uc.service_month) AS service_month,
+               m.fee_code, pk.fee_code AS vehicle_fee_code, pk.vehicle_registration_id,
+               uc.utility_type, uc.provider
         FROM payment_allocation pa
         LEFT JOIN mandatory_charge m ON m.id = pa.mandatory_charge_id
         LEFT JOIN billing_cycle mc ON mc.id = m.billing_cycle_id
         LEFT JOIN parking_charge pk ON pk.id = pa.parking_charge_id
-        LEFT JOIN billing_cycle pcc ON pcc.id = pk.billing_cycle_id
         LEFT JOIN utility_charge uc ON uc.id = pa.utility_charge_id
-        LEFT JOIN utility_notice un ON un.id = uc.utility_notice_id
         JOIN apartment a ON a.id = COALESCE(m.apartment_id, pk.apartment_id, uc.apartment_id)
         WHERE pa.payment_receipt_id = ANY (?)
-        ORDER BY a.code, billing_month, pa.charge_family, charge_code, pa.id
+        ORDER BY a.code, service_month, pa.charge_family, COALESCE(m.fee_code, pk.fee_code, uc.utility_type), pa.id
         """, rs -> {
           ChargeFamily family = ChargeFamily.valueOf(rs.getString("charge_family"));
-          String chargeCode = rs.getString("charge_code");
+          LocalDate month = rs.getObject("service_month", LocalDate.class);
+          String vehicleFeeCode = rs.getString("vehicle_fee_code");
+          String utilityType = rs.getString("utility_type");
           byReceipt.computeIfAbsent(rs.getObject("payment_receipt_id", UUID.class),
               key -> new ArrayList<>()).add(new PaymentAllocationResponse(
                   rs.getObject("id", UUID.class),
                   family,
-                  chargeCode,
+                  month,
                   rs.getObject("mandatory_charge_id", UUID.class),
                   rs.getObject("parking_charge_id", UUID.class),
                   rs.getObject("utility_charge_id", UUID.class),
                   rs.getObject("apartment_id", UUID.class),
                   rs.getString("apartment_code"),
-                  rs.getObject("billing_month", LocalDate.class),
-                  family == ChargeFamily.MANDATORY ? FeeCode.valueOf(chargeCode) : null,
+                  family == ChargeFamily.UTILITY ? null : month,
+                  family == ChargeFamily.MANDATORY ? FeeCode.valueOf(rs.getString("fee_code")) : null,
+                  vehicleFeeCode == null ? null : ParkingFeeCode.valueOf(vehicleFeeCode),
+                  rs.getObject("vehicle_registration_id", UUID.class),
+                  utilityType == null ? null : UtilityType.valueOf(utilityType),
+                  rs.getString("provider"),
                   rs.getLong("amount")));
         }, (Object) ids);
     return receipts.stream()

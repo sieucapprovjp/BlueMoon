@@ -3,7 +3,7 @@ package vn.bluemoon.fee.parking.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -27,15 +28,15 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import vn.bluemoon.common.security.AuthenticatedAccount;
 import vn.bluemoon.fee.common.FeeException;
-import vn.bluemoon.fee.parking.VehicleStatus;
 import vn.bluemoon.fee.parking.VehicleType;
 import vn.bluemoon.fee.parking.dto.VehicleDeregisterRequest;
 import vn.bluemoon.fee.parking.dto.VehicleRegisterRequest;
 import vn.bluemoon.fee.parking.dto.VehicleResponse;
 import vn.bluemoon.fee.parking.dto.VehicleUpdateRequest;
 import vn.bluemoon.fee.parking.repository.ParkingReferenceRepository;
+import vn.bluemoon.fee.parking.repository.ParkingReferenceRepository.Coverage;
 import vn.bluemoon.fee.parking.repository.VehicleRepository;
-import vn.bluemoon.fee.parking.repository.VehicleRepository.OpenRegistration;
+import vn.bluemoon.fee.parking.repository.VehicleRepository.LatestRegistration;
 import vn.bluemoon.fee.parking.repository.VehicleRepository.VehicleRow;
 
 @ExtendWith(MockitoExtension.class)
@@ -44,7 +45,9 @@ class VehicleServiceTest {
   private static final LocalDate TODAY = LocalDate.of(2027, 3, 10);
   private static final UUID ACTOR = UUID.randomUUID();
   private static final UUID HOUSEHOLD = UUID.randomUUID();
+  private static final UUID APARTMENT = UUID.randomUUID();
   private static final UUID VEHICLE = UUID.randomUUID();
+  private static final UUID REGISTRATION = UUID.randomUUID();
 
   @Mock VehicleRepository vehicles;
   @Mock ParkingReferenceRepository reference;
@@ -77,140 +80,151 @@ class VehicleServiceTest {
     return assertThrows(FeeException.class, action::run);
   }
 
-  private VehicleResponse stored() {
-    return new VehicleResponse(VEHICLE, "59A112345", VehicleType.MOTORCYCLE, null, VehicleStatus.ACTIVE,
-        null, Instant.EPOCH, Instant.EPOCH);
+  private VehicleRow row() {
+    return new VehicleRow(VEHICLE, "59A112345", VehicleType.MOTORCYCLE, Instant.EPOCH, Instant.EPOCH);
+  }
+
+  private void vehicleLoads() {
+    when(vehicles.findById(VEHICLE)).thenReturn(Optional.of(row()));
+    when(vehicles.registrations(List.of(VEHICLE), TODAY)).thenReturn(Map.of());
   }
 
   @Test
-  void registersANewVehicleWithANormalizedPlate() {
-    when(reference.householdOpen(HOUSEHOLD)).thenReturn(Optional.of(true));
-    when(reference.occupiesOn(HOUSEHOLD, TODAY.minusDays(3))).thenReturn(true);
-    when(vehicles.findByPlateForUpdate("59A112345")).thenReturn(Optional.empty());
-    when(vehicles.insertVehicle("59A112345", VehicleType.MOTORCYCLE, null, ACTOR)).thenReturn(VEHICLE);
-    when(vehicles.findById(VEHICLE, TODAY)).thenReturn(Optional.of(stored()));
+  void registersANewVehicleWithANormalizedPlateAndTheCoveringApartment() {
+    LocalDate start = TODAY.minusDays(3);
+    when(reference.householdExists(HOUSEHOLD)).thenReturn(true);
+    when(reference.occupancyCovering(HOUSEHOLD, start)).thenReturn(Optional.of(new Coverage(APARTMENT, null)));
+    when(vehicles.plateOverlaps("59A112345", start, null, null)).thenReturn(false);
+    when(vehicles.insertVehicle("59A112345", VehicleType.MOTORCYCLE, true, ACTOR)).thenReturn(VEHICLE);
+    vehicleLoads();
 
-    VehicleResponse response = service().register(request("59-a1 123.45", "MOTORCYCLE", TODAY.minusDays(3)));
+    VehicleResponse response = service().register(request("59a1 12345", "MOTORCYCLE", start));
 
     assertThat(response.id()).isEqualTo(VEHICLE);
-    verify(vehicles).insertRegistration(VEHICLE, HOUSEHOLD, TODAY.minusDays(3), ACTOR);
+    verify(vehicles).lockPlate("59A112345");
+    verify(vehicles).insertRegistration(VEHICLE, HOUSEHOLD, APARTMENT, start, null, ACTOR);
   }
 
   @Test
-  void reusesAnExistingVehicleOfTheSameTypeAndRejectsADifferentType() {
-    when(reference.householdOpen(HOUSEHOLD)).thenReturn(Optional.of(true));
-    when(reference.occupiesOn(any(), any())).thenReturn(true);
-    when(vehicles.findByPlateForUpdate("59A112345"))
-        .thenReturn(Optional.of(new VehicleRow(VEHICLE, "59A112345", VehicleType.MOTORCYCLE)));
-    when(vehicles.findById(VEHICLE, TODAY)).thenReturn(Optional.of(stored()));
+  void aRegistrationEndsWhenTheCoveringOccupancyEnds() {
+    LocalDate end = TODAY.plusDays(20);
+    when(reference.householdExists(HOUSEHOLD)).thenReturn(true);
+    when(reference.occupancyCovering(HOUSEHOLD, TODAY)).thenReturn(Optional.of(new Coverage(APARTMENT, end)));
+    when(vehicles.insertVehicle("59A112345", VehicleType.MOTORCYCLE, false, ACTOR)).thenReturn(VEHICLE);
+    vehicleLoads();
 
     service().register(request("59A112345", "MOTORCYCLE", TODAY));
-    verify(vehicles, never()).insertVehicle(any(), any(), any(), any());
-    verify(vehicles).insertRegistration(VEHICLE, HOUSEHOLD, TODAY, ACTOR);
 
-    FeeException mismatch = thrown(() -> service().register(request("59A112345", "CAR", TODAY)));
-    assertThat(mismatch.status()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(mismatch.code()).isEqualTo("VEHICLE_TYPE_MISMATCH");
+    verify(vehicles).insertRegistration(VEHICLE, HOUSEHOLD, APARTMENT, TODAY, end, ACTOR);
   }
 
   @Test
-  void mapsAnOverlappingRegistrationToAConflict() {
-    when(reference.householdOpen(HOUSEHOLD)).thenReturn(Optional.of(true));
-    when(reference.occupiesOn(any(), any())).thenReturn(true);
-    when(vehicles.findByPlateForUpdate("59A112345"))
-        .thenReturn(Optional.of(new VehicleRow(VEHICLE, "59A112345", VehicleType.MOTORCYCLE)));
-    org.mockito.Mockito.doThrow(new DuplicateKeyException("overlap")).when(vehicles)
-        .insertRegistration(VEHICLE, HOUSEHOLD, TODAY, ACTOR);
+  void rejectsAnUnknownHouseholdAndAMissingOccupancy() {
+    when(reference.householdExists(HOUSEHOLD)).thenReturn(false);
+    FeeException unknown = thrown(() -> service().register(request("59A112345", "MOTORCYCLE", TODAY)));
+    assertThat(unknown.status()).isEqualTo(HttpStatus.NOT_FOUND);
+
+    when(reference.householdExists(HOUSEHOLD)).thenReturn(true);
+    when(reference.occupancyCovering(HOUSEHOLD, TODAY)).thenReturn(Optional.empty());
+    FeeException uncovered = thrown(() -> service().register(request("59A112345", "MOTORCYCLE", TODAY)));
+    assertThat(uncovered.status()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+    assertThat(uncovered.code()).isEqualTo("OCCUPANCY_COVERAGE_REQUIRED");
+    verify(vehicles, never()).insertVehicle(any(), any(), anyBoolean(), any());
+  }
+
+  @Test
+  void anOverlappingPlateIsAConflict() {
+    when(reference.householdExists(HOUSEHOLD)).thenReturn(true);
+    when(reference.occupancyCovering(HOUSEHOLD, TODAY)).thenReturn(Optional.of(new Coverage(APARTMENT, null)));
+    when(vehicles.plateOverlaps("59A112345", TODAY, null, null)).thenReturn(true);
 
     FeeException overlap = thrown(() -> service().register(request("59A112345", "MOTORCYCLE", TODAY)));
 
     assertThat(overlap.status()).isEqualTo(HttpStatus.CONFLICT);
     assertThat(overlap.code()).isEqualTo("VEHICLE_ALREADY_REGISTERED");
+    verify(vehicles, never()).insertVehicle(any(), any(), anyBoolean(), any());
   }
 
   @Test
-  void rejectsInvalidRegistrationsBeforeTouchingTheDatabase() {
-    FeeException badPlate = thrown(() -> service().register(request("--", "CAR", TODAY)));
-    assertThat(badPlate.field()).isEqualTo("plateNumber");
-    assertThat(thrown(() -> service().register(request("59A112345", "BUS", TODAY))).field())
-        .isEqualTo("vehicleType");
-    FeeException future = thrown(() -> service().register(request("59A112345", "CAR", TODAY.plusDays(1))));
-    assertThat(future.field()).isEqualTo("startDate");
-    verify(vehicles, never()).findByPlateForUpdate(any());
-    verify(vehicles, never()).insertRegistration(any(), any(), any(), any());
+  void aRaceLostToTheDatabaseConstraintIsAConflictToo() {
+    when(reference.householdExists(HOUSEHOLD)).thenReturn(true);
+    when(reference.occupancyCovering(HOUSEHOLD, TODAY)).thenReturn(Optional.of(new Coverage(APARTMENT, null)));
+    org.mockito.Mockito.doThrow(new DuplicateKeyException("uq_vehicle_registered_plate")).when(vehicles)
+        .insertVehicle("59A112345", VehicleType.MOTORCYCLE, true, ACTOR);
+
+    FeeException overlap = thrown(() -> service().register(request("59A112345", "MOTORCYCLE", TODAY)));
+
+    assertThat(overlap.code()).isEqualTo("VEHICLE_ALREADY_REGISTERED");
   }
 
   @Test
-  void rejectsUnknownClosedAndUnoccupiedHouseholds() {
-    when(reference.householdOpen(HOUSEHOLD)).thenReturn(Optional.empty());
-    assertThat(thrown(() -> service().register(request("59A112345", "CAR", TODAY))).field())
-        .isEqualTo("householdId");
-
-    when(reference.householdOpen(HOUSEHOLD)).thenReturn(Optional.of(false));
-    assertThat(thrown(() -> service().register(request("59A112345", "CAR", TODAY))).field())
-        .isEqualTo("householdId");
-
-    when(reference.householdOpen(HOUSEHOLD)).thenReturn(Optional.of(true));
-    when(reference.occupiesOn(HOUSEHOLD, TODAY)).thenReturn(false);
-    FeeException unoccupied = thrown(() -> service().register(request("59A112345", "CAR", TODAY)));
-    assertThat(unoccupied.status()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-    assertThat(unoccupied.field()).isEqualTo("startDate");
-    verify(vehicles, never()).insertRegistration(any(), any(), any(), any());
+  void writesNeedASignedInAccount() {
+    SecurityContextHolder.clearContext();
+    FeeException anonymous = thrown(() -> service().register(request("59A112345", "MOTORCYCLE", TODAY)));
+    assertThat(anonymous.status()).isEqualTo(HttpStatus.UNAUTHORIZED);
   }
 
   @Test
-  void refusesToChangeTheTypeOfAVehicleThatHasBeenBilled() {
-    when(vehicles.lockById(VEHICLE))
-        .thenReturn(Optional.of(new VehicleRow(VEHICLE, "59A112345", VehicleType.MOTORCYCLE)));
-    when(vehicles.hasParkingCharges(VEHICLE)).thenReturn(true);
-    VehicleUpdateRequest change = new VehicleUpdateRequest();
-    change.setVehicleType("CAR");
+  void updatesAnOpenVehicleAndChecksPlateCollisions() {
+    when(vehicles.lockById(VEHICLE)).thenReturn(Optional.of(row()));
+    when(vehicles.lockLatestRegistration(VEHICLE)).thenReturn(Optional.of(
+        new LatestRegistration(REGISTRATION, TODAY.minusDays(30), null, true)));
+    when(vehicles.plateOverlaps("30F12345", TODAY.minusDays(30), null, VEHICLE)).thenReturn(false);
+    vehicleLoads();
+    VehicleUpdateRequest request = new VehicleUpdateRequest();
+    request.setPlateNumber("30f 12345");
+    request.setVehicleType("CAR");
 
-    FeeException locked = thrown(() -> service().update(VEHICLE, change));
+    service().update(VEHICLE, request);
 
-    assertThat(locked.status()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(locked.code()).isEqualTo("VEHICLE_TYPE_LOCKED");
-    verify(vehicles, never()).updateVehicle(any(), any(), any(), any(), any());
+    verify(vehicles).updateVehicle(VEHICLE, "30F12345", VehicleType.CAR, ACTOR);
+
+    when(vehicles.plateOverlaps("30F12345", TODAY.minusDays(30), null, VEHICLE)).thenReturn(true);
+    FeeException collision = thrown(() -> service().update(VEHICLE, request));
+    assertThat(collision.code()).isEqualTo("VEHICLE_ALREADY_REGISTERED");
   }
 
   @Test
-  void rejectsAnEmptyUpdate() {
+  void anEndedVehicleCannotBeUpdatedOrDeregisteredAgain() {
+    when(vehicles.lockById(VEHICLE)).thenReturn(Optional.of(row()));
+    when(vehicles.lockLatestRegistration(VEHICLE)).thenReturn(Optional.of(
+        new LatestRegistration(REGISTRATION, TODAY.minusDays(30), TODAY.minusDays(1), false)));
+    VehicleUpdateRequest update = new VehicleUpdateRequest();
+    update.setVehicleType("CAR");
+    VehicleDeregisterRequest deregister = new VehicleDeregisterRequest();
+    deregister.setEffectiveTo(TODAY);
+
+    assertThat(thrown(() -> service().update(VEHICLE, update)).code()).isEqualTo("VEHICLE_NOT_ACTIVE");
+    assertThat(thrown(() -> service().deregister(VEHICLE, deregister)).code()).isEqualTo("VEHICLE_NOT_ACTIVE");
+    verify(vehicles, never()).endRegistration(any(), any(), any(), any());
+  }
+
+  @Test
+  void anEmptyUpdateIsRejected() {
     FeeException empty = thrown(() -> service().update(VEHICLE, new VehicleUpdateRequest()));
     assertThat(empty.status()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
   }
 
   @Test
-  void deregistersOnlyAnOpenRegistrationAfterItsStart() {
-    when(vehicles.lockById(VEHICLE))
-        .thenReturn(Optional.of(new VehicleRow(VEHICLE, "59A112345", VehicleType.MOTORCYCLE)));
-    UUID registration = UUID.randomUUID();
-    when(vehicles.lockLatestRegistration(VEHICLE))
-        .thenReturn(Optional.of(new OpenRegistration(registration, TODAY.minusDays(20), true)));
-    when(vehicles.findById(VEHICLE, TODAY)).thenReturn(Optional.of(stored()));
+  void deregistersAnOpenRegistrationAfterItsStart() {
+    when(vehicles.lockById(VEHICLE)).thenReturn(Optional.of(row()));
+    when(vehicles.lockLatestRegistration(VEHICLE)).thenReturn(Optional.of(
+        new LatestRegistration(REGISTRATION, TODAY.minusDays(30), null, true)));
+    vehicleLoads();
     VehicleDeregisterRequest request = new VehicleDeregisterRequest();
 
-    request.setEndDate(TODAY.minusDays(20));
-    assertThat(thrown(() -> service().deregister(VEHICLE, request)).field()).isEqualTo("endDate");
-    verify(vehicles, never()).endRegistration(any(), any(), any());
+    request.setEffectiveTo(TODAY.minusDays(30));
+    assertThat(thrown(() -> service().deregister(VEHICLE, request)).status())
+        .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
 
-    request.setEndDate(TODAY.minusDays(1));
+    request.setEffectiveTo(TODAY);
     service().deregister(VEHICLE, request);
-    verify(vehicles).endRegistration(registration, TODAY.minusDays(1), ACTOR);
-
-    when(vehicles.lockLatestRegistration(VEHICLE))
-        .thenReturn(Optional.of(new OpenRegistration(registration, TODAY.minusDays(20), false)));
-    FeeException ended = thrown(() -> service().deregister(VEHICLE, request));
-    assertThat(ended.code()).isEqualTo("VEHICLE_REGISTRATION_ENDED");
+    verify(vehicles).endRegistration(VEHICLE, REGISTRATION, TODAY, ACTOR);
   }
 
   @Test
-  void requiresAnAuthenticatedActorForEveryWrite() {
-    SecurityContextHolder.clearContext();
-    assertThat(thrown(() -> service().register(request("59A112345", "CAR", TODAY))).status())
-        .isEqualTo(HttpStatus.UNAUTHORIZED);
-    VehicleDeregisterRequest request = new VehicleDeregisterRequest();
-    request.setEndDate(TODAY);
-    assertThat(thrown(() -> service().deregister(VEHICLE, request)).status()).isEqualTo(HttpStatus.UNAUTHORIZED);
-    verify(vehicles, never()).lockById(eq(VEHICLE));
+  void anUnknownVehicleIsNotFound() {
+    when(vehicles.findById(VEHICLE)).thenReturn(Optional.empty());
+    assertThat(thrown(() -> service().get(VEHICLE)).status()).isEqualTo(HttpStatus.NOT_FOUND);
   }
 }

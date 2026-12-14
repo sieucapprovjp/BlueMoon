@@ -5,13 +5,12 @@ import java.time.LocalDate;
 import java.util.UUID;
 import vn.bluemoon.fee.parking.VehicleStatus;
 
-@JsonInclude(JsonInclude.Include.NON_NULL)
+@JsonInclude(JsonInclude.Include.ALWAYS)
 public record VehicleRegistrationResponse(
     UUID id,
     UUID householdId,
-    String headName,
     UUID apartmentId,
     String apartmentCode,
     LocalDate startDate,
-    LocalDate endDate,
+    LocalDate effectiveTo,
     VehicleStatus status) {}

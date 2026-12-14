@@ -12,7 +12,7 @@ import vn.bluemoon.fee.utility.UtilityType;
 /** v2.0 collection figures for parking and utility charges, computed on demand (FR-V2-010). */
 @Repository
 public class FamilyStatisticsRepository {
-  public record ParkingRow(LocalDate billingMonth, ParkingFeeCode feeCode, long chargeCount,
+  public record ParkingRow(LocalDate serviceMonth, ParkingFeeCode feeCode, long chargeCount,
       long amountDue, long netCollected) {}
 
   public record UtilityRow(LocalDate serviceMonth, UtilityType utilityType, long chargeCount,
@@ -56,17 +56,16 @@ public class FamilyStatisticsRepository {
   public List<UtilityRow> utility(LocalDate monthFrom, LocalDate monthTo, UtilityType type) {
     MapSqlParameterSource params = new MapSqlParameterSource();
     StringBuilder where = new StringBuilder(" WHERE uc.lifecycle_status = 'ACTIVE'");
-    range(where, params, "n.service_month", monthFrom, monthTo);
+    range(where, params, "uc.service_month", monthFrom, monthTo);
     if (type != null) {
-      where.append(" AND n.utility_type = :type");
+      where.append(" AND uc.utility_type = :type");
       params.addValue("type", type.name());
     }
     return named.query("""
-        SELECT n.service_month, n.utility_type, count(*) AS charge_count,
+        SELECT uc.service_month, uc.utility_type, count(*) AS charge_count,
                sum(uc.amount_due) AS amount_due, COALESCE(sum(p.paid), 0) AS net_collected
         FROM utility_charge uc
-        JOIN utility_notice n ON n.id = uc.utility_notice_id
-        LEFT JOIN LATERAL (
+                LEFT JOIN LATERAL (
           SELECT sum(pa.amount) AS paid
           FROM payment_allocation pa
           WHERE pa.utility_charge_id = uc.id
@@ -75,8 +74,8 @@ public class FamilyStatisticsRepository {
               WHERE rev.payment_receipt_id = pa.payment_receipt_id)
         ) p ON TRUE
         """ + where + """
-         GROUP BY n.service_month, n.utility_type
-         ORDER BY n.service_month ASC, n.utility_type ASC
+         GROUP BY uc.service_month, uc.utility_type
+         ORDER BY uc.service_month ASC, uc.utility_type ASC
         """, params, (rs, row) -> new UtilityRow(rs.getObject("service_month", LocalDate.class),
         UtilityType.valueOf(rs.getString("utility_type")), rs.getLong("charge_count"),
         rs.getLong("amount_due"), rs.getLong("net_collected")));

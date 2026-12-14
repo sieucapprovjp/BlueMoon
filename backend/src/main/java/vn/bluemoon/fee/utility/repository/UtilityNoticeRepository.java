@@ -1,6 +1,5 @@
 package vn.bluemoon.fee.utility.repository;
 
-import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
@@ -22,30 +21,34 @@ import vn.bluemoon.fee.utility.dto.UtilityNoticeResponse;
 @Repository
 public class UtilityNoticeRepository {
   private static final String SELECT = """
-      SELECT n.id, n.apartment_id, a.code AS apartment_code, n.utility_type, n.service_month,
-             n.provider, n.provider_reference, n.amount_vnd, n.due_date, n.reading_from,
-             n.reading_to, n.lifecycle_status, n.replaces_notice_id, c.id AS charge_id,
-             n.voided_at, n.void_reason, n.created_at
+      SELECT n.id, n.apartment_id, a.code AS apartment_code, c.owner_person_id, n.utility_type,
+             n.service_month, n.provider, n.provider_reference, n.amount, n.reading_from, n.reading_to,
+             n.lifecycle_status, c.id AS charge_id, n.replaces_notice_id, n.void_reason, n.created_at
       FROM utility_notice n
       JOIN apartment a ON a.id = n.apartment_id
       JOIN utility_charge c ON c.utility_notice_id = n.id
       """;
-
   private static final Map<String, String> SORT_COLUMNS = Map.of(
       "serviceMonth", "n.service_month",
       "apartmentCode", "a.code",
       "utilityType", "n.utility_type",
-      "amountVnd", "n.amount_vnd",
+      "amount", "n.amount",
       "createdAt", "n.created_at");
 
   public record Filter(LocalDate serviceMonth, UtilityType utilityType,
-      MandatoryChargeLifecycleStatus status, UUID apartmentId, String provider) {}
+      MandatoryChargeLifecycleStatus status, UUID apartmentId) {}
 
   /** The apartment columns a posting needs; {@code ownerPersonId} is the owner on the posting date. */
   public record ApartmentSubject(UUID id, String code, boolean retired, UUID ownerPersonId) {}
 
   public record LockedNotice(UUID id, UUID apartmentId, UtilityType utilityType, LocalDate serviceMonth,
       String provider, MandatoryChargeLifecycleStatus status, UUID chargeId) {}
+
+  /** The business key of a notice: one active notice per key. */
+  public record Key(UUID apartmentId, UtilityType utilityType, LocalDate serviceMonth, String provider) {}
+
+  /** The payload fields that make two requests for one key "identical". */
+  public record Payload(String providerReference, long amount, Long readingFrom, Long readingTo) {}
 
   private final NamedParameterJdbcTemplate named;
   private final JdbcTemplate jdbc;
@@ -87,32 +90,55 @@ public class UtilityNoticeRepository {
         .stream().findFirst();
   }
 
-  public boolean activeDuplicateExists(UUID apartmentId, UtilityType type, LocalDate month, String provider) {
+  /** Serializes concurrent postings and corrections of one business key for the transaction. */
+  public void lockKey(Key key) {
+    jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> { },
+        "utility-notice:" + key.apartmentId() + ":" + key.utilityType() + ":" + key.serviceMonth() + ":"
+            + key.provider());
+  }
+
+  public Optional<UUID> findActiveId(Key key) {
+    return jdbc.query("""
+        SELECT id FROM utility_notice
+        WHERE apartment_id = ? AND utility_type = ? AND service_month = ? AND provider = ?
+          AND lifecycle_status = 'ACTIVE'
+        """, (rs, row) -> rs.getObject("id", UUID.class), key.apartmentId(), key.utilityType().name(),
+        key.serviceMonth(), key.provider()).stream().findFirst();
+  }
+
+  public boolean anyExists(Key key) {
     return Boolean.TRUE.equals(jdbc.queryForObject("""
         SELECT EXISTS (SELECT 1 FROM utility_notice
-          WHERE apartment_id = ? AND utility_type = ? AND service_month = ?
-            AND lower(provider) = lower(?) AND lifecycle_status = 'ACTIVE')
-        """, Boolean.class, apartmentId, type.name(), month, provider));
+          WHERE apartment_id = ? AND utility_type = ? AND service_month = ? AND provider = ?)
+        """, Boolean.class, key.apartmentId(), key.utilityType().name(), key.serviceMonth(), key.provider()));
   }
 
-  public UUID insertNotice(UUID apartmentId, UtilityType type, LocalDate month, String provider,
-      String providerReference, long amountVnd, LocalDate dueDate, BigDecimal readingFrom,
-      BigDecimal readingTo, UUID replacesNoticeId, UUID actor) {
+  public Optional<UUID> findReplacementId(UUID noticeId) {
+    return jdbc.query("SELECT id FROM utility_notice WHERE replaces_notice_id = ?",
+        (rs, row) -> rs.getObject("id", UUID.class), noticeId).stream().findFirst();
+  }
+
+  public UUID insertNotice(Key key, Payload payload, UUID replacesNoticeId, UUID actor) {
     return jdbc.queryForObject("""
         INSERT INTO utility_notice
-          (apartment_id, utility_type, service_month, provider, provider_reference, amount_vnd,
-           due_date, reading_from, reading_to, replaces_notice_id, created_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          (apartment_id, utility_type, service_month, provider, provider_reference, amount,
+           reading_from, reading_to, replaces_notice_id, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         RETURNING id
-        """, UUID.class, apartmentId, type.name(), month, provider, providerReference, amountVnd,
-        dueDate, readingFrom, readingTo, replacesNoticeId, actor);
+        """, UUID.class, key.apartmentId(), key.utilityType().name(), key.serviceMonth(), key.provider(),
+        payload.providerReference(), payload.amount(), payload.readingFrom(), payload.readingTo(),
+        replacesNoticeId, actor);
   }
 
-  public UUID insertCharge(UUID noticeId, UUID apartmentId, UUID ownerPersonId, long amountDue, UUID actor) {
+  public UUID insertCharge(UUID noticeId, Key key, UUID ownerPersonId, long amountDue,
+      UUID replacesChargeId, UUID actor) {
     return jdbc.queryForObject("""
-        INSERT INTO utility_charge (utility_notice_id, apartment_id, owner_person_id, amount_due, created_by)
-        VALUES (?, ?, ?, ?, ?) RETURNING id
-        """, UUID.class, noticeId, apartmentId, ownerPersonId, amountDue, actor);
+        INSERT INTO utility_charge
+          (utility_notice_id, service_month, apartment_id, owner_person_id, utility_type, provider,
+           amount_due, replaces_charge_id, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+        """, UUID.class, noticeId, key.serviceMonth(), key.apartmentId(), ownerPersonId,
+        key.utilityType().name(), key.provider(), amountDue, replacesChargeId, actor);
   }
 
   /** Locks the notice and its charge (notice first); payments only lock charges, so no cycle exists. */
@@ -132,10 +158,11 @@ public class UtilityNoticeRepository {
     return notice;
   }
 
-  public boolean hasReplacement(UUID noticeId) {
-    return Boolean.TRUE.equals(jdbc.queryForObject(
-        "SELECT EXISTS (SELECT 1 FROM utility_notice WHERE replaces_notice_id = ?)", Boolean.class,
-        noticeId));
+  public Payload payloadOf(UUID noticeId) {
+    return jdbc.queryForObject("""
+        SELECT provider_reference, amount, reading_from, reading_to FROM utility_notice WHERE id = ?
+        """, (rs, row) -> new Payload(rs.getString("provider_reference"), rs.getLong("amount"),
+        (Long) rs.getObject("reading_from"), (Long) rs.getObject("reading_to")), noticeId);
   }
 
   public boolean hasEffectiveAllocation(UUID chargeId) {
@@ -177,10 +204,6 @@ public class UtilityNoticeRepository {
       where.append(" AND n.apartment_id = :apartmentId");
       params.addValue("apartmentId", filter.apartmentId());
     }
-    if (filter.provider() != null) {
-      where.append(" AND position(lower(:provider) in lower(n.provider)) > 0");
-      params.addValue("provider", filter.provider());
-    }
     return where.toString();
   }
 
@@ -197,23 +220,21 @@ public class UtilityNoticeRepository {
   }
 
   private UtilityNoticeResponse map(ResultSet rs, int row) throws SQLException {
-    OffsetDateTime voided = rs.getObject("voided_at", OffsetDateTime.class);
     return new UtilityNoticeResponse(
         rs.getObject("id", UUID.class),
         rs.getObject("apartment_id", UUID.class),
         rs.getString("apartment_code"),
+        rs.getObject("owner_person_id", UUID.class),
         UtilityType.valueOf(rs.getString("utility_type")),
         rs.getObject("service_month", LocalDate.class),
         rs.getString("provider"),
         rs.getString("provider_reference"),
-        rs.getLong("amount_vnd"),
-        rs.getObject("due_date", LocalDate.class),
-        rs.getBigDecimal("reading_from"),
-        rs.getBigDecimal("reading_to"),
+        rs.getLong("amount"),
+        (Long) rs.getObject("reading_from"),
+        (Long) rs.getObject("reading_to"),
         MandatoryChargeLifecycleStatus.valueOf(rs.getString("lifecycle_status")),
-        rs.getObject("replaces_notice_id", UUID.class),
         rs.getObject("charge_id", UUID.class),
-        voided == null ? null : voided.toInstant(),
+        rs.getObject("replaces_notice_id", UUID.class),
         rs.getString("void_reason"),
         rs.getObject("created_at", OffsetDateTime.class).toInstant());
   }

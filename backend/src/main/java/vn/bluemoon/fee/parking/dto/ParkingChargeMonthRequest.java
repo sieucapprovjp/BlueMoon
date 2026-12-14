@@ -6,16 +6,17 @@ import java.time.LocalDate;
 import vn.bluemoon.fee.common.StrictDateDeserializer;
 import vn.bluemoon.fee.common.StrictFeeRequest;
 
-public class ParkingChargeConfirmRequest extends StrictFeeRequest {
+/** Body of the parking preview and confirm operations. */
+public class ParkingChargeMonthRequest extends StrictFeeRequest {
   @NotNull
   @JsonDeserialize(using = StrictDateDeserializer.class)
-  private LocalDate month;
+  private LocalDate billingMonth;
 
-  public LocalDate getMonth() {
-    return month;
+  public LocalDate getBillingMonth() {
+    return billingMonth;
   }
 
-  public void setMonth(LocalDate month) {
-    this.month = month;
+  public void setBillingMonth(LocalDate billingMonth) {
+    this.billingMonth = billingMonth;
   }
 }

@@ -1,18 +1,15 @@
 package vn.bluemoon.fee.parking.dto;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
-import vn.bluemoon.fee.parking.VehicleStatus;
 import vn.bluemoon.fee.parking.VehicleType;
 
-@JsonInclude(JsonInclude.Include.NON_NULL)
+/** A vehicle with its registration history, newest first. */
 public record VehicleResponse(
     UUID id,
     String plateNumber,
     VehicleType vehicleType,
-    String description,
-    VehicleStatus status,
-    VehicleRegistrationResponse registration,
+    List<VehicleRegistrationResponse> registrations,
     Instant createdAt,
     Instant updatedAt) {}

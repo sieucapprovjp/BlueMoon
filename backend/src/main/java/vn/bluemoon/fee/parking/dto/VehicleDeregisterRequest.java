@@ -7,15 +7,16 @@ import vn.bluemoon.fee.common.StrictDateDeserializer;
 import vn.bluemoon.fee.common.StrictFeeRequest;
 
 public class VehicleDeregisterRequest extends StrictFeeRequest {
+  /** First day the vehicle is no longer registered (exclusive end of the registration). */
   @NotNull
   @JsonDeserialize(using = StrictDateDeserializer.class)
-  private LocalDate endDate;
+  private LocalDate effectiveTo;
 
-  public LocalDate getEndDate() {
-    return endDate;
+  public LocalDate getEffectiveTo() {
+    return effectiveTo;
   }
 
-  public void setEndDate(LocalDate endDate) {
-    this.endDate = endDate;
+  public void setEffectiveTo(LocalDate effectiveTo) {
+    this.effectiveTo = effectiveTo;
   }
 }

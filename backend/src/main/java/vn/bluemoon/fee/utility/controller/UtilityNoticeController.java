@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.bluemoon.fee.billing.dto.ChargeVoidRequest;
 import vn.bluemoon.fee.utility.dto.UtilityNoticeCreateRequest;
 import vn.bluemoon.fee.utility.dto.UtilityNoticeListResponse;
+import vn.bluemoon.fee.utility.dto.UtilityNoticeReplaceRequest;
 import vn.bluemoon.fee.utility.dto.UtilityNoticeResponse;
 import vn.bluemoon.fee.utility.service.UtilityNoticeService;
 
@@ -41,15 +42,15 @@ public class UtilityNoticeController {
       @RequestParam(required = false) String utilityType,
       @RequestParam(required = false) String status,
       @RequestParam(required = false) UUID apartmentId,
-      @RequestParam(required = false) String provider,
       @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
-    return ResponseEntity.ok(service.list(serviceMonth, utilityType, status, apartmentId, provider, pageable));
+    return ResponseEntity.ok(service.list(serviceMonth, utilityType, status, apartmentId, pageable));
   }
 
   @PostMapping
-  @Operation(operationId = "createUtilityNotice", summary = "Record a provider notice and post its charge")
+  @Operation(operationId = "createUtilityNotice", summary = "Record a provider utility notice")
   public ResponseEntity<UtilityNoticeResponse> create(@Valid @RequestBody UtilityNoticeCreateRequest request) {
-    return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request));
+    UtilityNoticeService.Posting posting = service.create(request);
+    return ResponseEntity.status(posting.created() ? HttpStatus.CREATED : HttpStatus.OK).body(posting.notice());
   }
 
   @GetMapping("/{id}")
@@ -62,6 +63,14 @@ public class UtilityNoticeController {
   @Operation(operationId = "voidUtilityNotice", summary = "Void a notice and its charge")
   public ResponseEntity<UtilityNoticeResponse> voidNotice(@PathVariable UUID id,
       @Valid @RequestBody ChargeVoidRequest request) {
-    return ResponseEntity.ok(service.voidNotice(id, request));
+    return ResponseEntity.ok(service.voidNotice(id, request.getReason()));
+  }
+
+  @PostMapping("/{id}/replace")
+  @Operation(operationId = "replaceUtilityNotice", summary = "Replace a utility notice and its charge")
+  public ResponseEntity<UtilityNoticeResponse> replace(@PathVariable UUID id,
+      @Valid @RequestBody UtilityNoticeReplaceRequest request) {
+    UtilityNoticeService.Posting posting = service.replace(id, request);
+    return ResponseEntity.status(posting.created() ? HttpStatus.CREATED : HttpStatus.OK).body(posting.notice());
   }
 }

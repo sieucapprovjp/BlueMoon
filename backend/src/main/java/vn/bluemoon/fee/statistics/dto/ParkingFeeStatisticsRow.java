@@ -7,7 +7,7 @@ import vn.bluemoon.fee.parking.ParkingFeeCode;
 
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record ParkingFeeStatisticsRow(
-    LocalDate billingMonth,
+    LocalDate serviceMonth,
     ParkingFeeCode feeCode,
     long chargeCount,
     long amountDue,

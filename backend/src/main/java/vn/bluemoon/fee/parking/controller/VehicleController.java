@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.bluemoon.fee.parking.dto.VehicleDeregisterRequest;
-import vn.bluemoon.fee.parking.dto.VehicleDetailResponse;
 import vn.bluemoon.fee.parking.dto.VehicleListResponse;
 import vn.bluemoon.fee.parking.dto.VehicleRegisterRequest;
 import vn.bluemoon.fee.parking.dto.VehicleResponse;
@@ -43,12 +42,9 @@ public class VehicleController {
       @RequestParam(required = false) UUID householdId,
       @RequestParam(required = false) UUID apartmentId,
       @RequestParam(required = false) String vehicleType,
-      @RequestParam(required = false) String status,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate activeOn,
-      @RequestParam(required = false) String plate,
       @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
-    return ResponseEntity.ok(service.list(householdId, apartmentId, vehicleType, status, activeOn,
-        plate, pageable));
+    return ResponseEntity.ok(service.list(householdId, apartmentId, vehicleType, activeOn, pageable));
   }
 
   @PostMapping
@@ -59,7 +55,7 @@ public class VehicleController {
 
   @GetMapping("/{id}")
   @Operation(operationId = "getVehicle", summary = "Get one vehicle with its registration history")
-  public ResponseEntity<VehicleDetailResponse> get(@PathVariable UUID id) {
+  public ResponseEntity<VehicleResponse> get(@PathVariable UUID id) {
     return ResponseEntity.ok(service.get(id));
   }
 

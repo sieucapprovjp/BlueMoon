@@ -99,6 +99,7 @@ class DatabaseSchemaIT {
       assertThat(isolatedFlyway(schema, "5", false).migrate().migrationsExecuted).isEqualTo(1);
       assertThat(isolatedFlyway(schema, "6", false).migrate().migrationsExecuted).isEqualTo(1);
       assertThat(isolatedFlyway(schema, "7", false).migrate().migrationsExecuted).isEqualTo(1);
+      assertThat(isolatedFlyway(schema, "8", false).migrate().migrationsExecuted).isEqualTo(1);
       Flyway latest = isolatedFlyway(schema, null, false);
       assertThat(latest.migrate().migrationsExecuted).isEqualTo(1);
       assertThat(latest.validateWithResult().validationSuccessful).isTrue();
@@ -147,8 +148,15 @@ class DatabaseSchemaIT {
         legacy.update("INSERT INTO payment_allocation (payment_receipt_id, mandatory_charge_id, amount) VALUES (?, ?, 125250)",
             receipt, charge);
 
-        assertThat(isolatedFlyway(schema, null, false).migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(isolatedFlyway(schema, null, false).migrate().migrationsExecuted).isEqualTo(2);
 
+        // V9: an existing cycle is not parking-confirmed, and the marker columns are set together.
+        assertThat(legacy.queryForObject(
+            "SELECT parking_confirmed_at IS NULL AND parking_confirmed_by IS NULL FROM billing_cycle",
+            Boolean.class)).isTrue();
+        assertThatThrownBy(() -> legacy.update(
+            "UPDATE billing_cycle SET parking_confirmed_at = CURRENT_TIMESTAMP")).isInstanceOf(
+            DataIntegrityViolationException.class);
         assertThat(legacy.queryForObject("SELECT charge_family FROM payment_allocation", String.class))
             .isEqualTo("MANDATORY");
         assertThat(legacy.queryForObject("SELECT mandatory_charge_id FROM payment_allocation", UUID.class))

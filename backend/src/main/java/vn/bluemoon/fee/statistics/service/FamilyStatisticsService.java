@@ -30,7 +30,7 @@ public class FamilyStatisticsService {
     checkRange(monthFrom, monthTo);
     ParkingFeeCode code = FeeListRules.parseOptional(ParkingFeeCode.class, "feeCode", feeCode);
     List<ParkingFeeStatisticsRow> rows = repository.parking(monthFrom, monthTo, code).stream()
-        .map(row -> new ParkingFeeStatisticsRow(row.billingMonth(), row.feeCode(), row.chargeCount(),
+        .map(row -> new ParkingFeeStatisticsRow(row.serviceMonth(), row.feeCode(), row.chargeCount(),
             row.amountDue(), row.netCollected(), Math.max(0, row.amountDue() - row.netCollected()),
             FeeStatisticsService.rate(row.netCollected(), row.amountDue()))).toList();
     return new ParkingFeeStatisticsResponse(rows, totals(

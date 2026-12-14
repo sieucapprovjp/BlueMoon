@@ -72,16 +72,20 @@ public class V2Fixture {
     return id;
   }
 
-  /** A confirmed mandatory billing cycle row; the parking tests need only the cycle, not its charges. */
-  public UUID cycle(LocalDate month, LocalDate dueDate) {
-    UUID account = jdbc.queryForObject("""
+  /** The staff account that owns fixture-created audit rows; created on first use. */
+  public UUID staffAccount() {
+    return jdbc.queryForObject("""
         INSERT INTO account(email, full_name, role, status, password_hash, activated_at)
         VALUES ('it-staff@example.invalid', 'IT Staff', 'STAFF', 'ACTIVE', 'not-a-real-hash', CURRENT_TIMESTAMP)
         ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email RETURNING id
         """, UUID.class);
+  }
+
+  /** A confirmed mandatory billing cycle row; the parking tests need only the cycle, not its charges. */
+  public UUID cycle(LocalDate month, LocalDate dueDate) {
     UUID id = jdbc.queryForObject("""
         INSERT INTO billing_cycle (billing_month, due_date, confirmed_by) VALUES (?, ?, ?) RETURNING id
-        """, UUID.class, month, dueDate, account);
+        """, UUID.class, month, dueDate, staffAccount());
     cycles.add(id);
     return id;
   }

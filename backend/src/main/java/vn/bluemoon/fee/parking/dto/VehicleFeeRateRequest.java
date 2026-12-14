@@ -16,7 +16,7 @@ public class VehicleFeeRateRequest extends StrictFeeRequest {
 
   @NotNull
   @Positive
-  @Max(1_000_000_000_000L)
+  @Max(1_000_000_000L)
   @JsonDeserialize(using = StrictLongDeserializer.class)
   private Long rateVndPerVehicle;
 

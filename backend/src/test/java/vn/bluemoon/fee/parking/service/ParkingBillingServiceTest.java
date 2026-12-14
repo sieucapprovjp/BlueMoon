@@ -7,7 +7,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,8 +28,6 @@ import vn.bluemoon.common.security.AuthenticatedAccount;
 import vn.bluemoon.fee.common.FeeException;
 import vn.bluemoon.fee.parking.ParkingFeeCode;
 import vn.bluemoon.fee.parking.VehicleType;
-import vn.bluemoon.fee.parking.dto.ParkingChargeBatchResponse;
-import vn.bluemoon.fee.parking.dto.ParkingChargeConfirmRequest;
 import vn.bluemoon.fee.parking.dto.ParkingChargePreviewResponse;
 import vn.bluemoon.fee.parking.repository.ParkingChargeRepository;
 import vn.bluemoon.fee.parking.repository.ParkingChargeRepository.Cycle;
@@ -48,7 +49,8 @@ class ParkingBillingServiceTest {
   @Mock ParkingChargeRepository charges;
 
   private ParkingBillingService service() {
-    return new ParkingBillingService(reference, rates, charges);
+    return new ParkingBillingService(reference, rates, charges,
+        Clock.fixed(Instant.parse("2027-04-05T03:00:00Z"), ZoneOffset.UTC));
   }
 
   @BeforeEach
@@ -62,157 +64,168 @@ class ParkingBillingServiceTest {
     SecurityContextHolder.clearContext();
   }
 
-  private BillableRegistration billable(String plate, VehicleType type, boolean occupied, boolean owned) {
-    return new BillableRegistration(UUID.randomUUID(), UUID.randomUUID(), plate, type,
-        occupied ? UUID.randomUUID() : null, occupied ? "A-101" : null, owned ? UUID.randomUUID() : null);
+  private BillableRegistration billable(String plate, VehicleType type, boolean owned) {
+    return new BillableRegistration(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), plate, type,
+        UUID.randomUUID(), "A-101", owned ? UUID.randomUUID() : null);
   }
 
-  private ParkingChargeConfirmRequest confirmRequest() {
-    ParkingChargeConfirmRequest request = new ParkingChargeConfirmRequest();
-    request.setMonth(MONTH);
-    return request;
+  private Cycle cycle(boolean parkingConfirmed) {
+    return new Cycle(CYCLE, MONTH, MONTH.plusDays(14), parkingConfirmed);
   }
 
-  private Cycle cycle() {
-    return new Cycle(CYCLE, MONTH, MONTH.plusDays(14));
-  }
-
-  private void stubRates() {
+  private void stubMotorcycleRate() {
     when(rates.effectiveRate(ParkingFeeCode.MOTORCYCLE_PARKING, MONTH))
         .thenReturn(Optional.of(new RateSnapshot(ParkingFeeCode.MOTORCYCLE_PARKING, MOTORCYCLE_RATE, 70_000)));
   }
 
+  private FeeException thrown(Runnable action) {
+    return assertThrows(FeeException.class, action::run);
+  }
+
   @Test
-  void previewChargesEachVehicleItsFullRateAndTotalsByFeeCode() {
+  void previewChargesEachVehicleItsFullRateAndTotalsTheMonth() {
     when(reference.billableOn(MONTH)).thenReturn(List.of(
-        billable("59A111111", VehicleType.MOTORCYCLE, true, true),
-        billable("59A222222", VehicleType.MOTORCYCLE, true, true)));
-    stubRates();
+        billable("59A111111", VehicleType.MOTORCYCLE, true),
+        billable("59A222222", VehicleType.MOTORCYCLE, true)));
+    stubMotorcycleRate();
 
     ParkingChargePreviewResponse preview = service().preview(MONTH);
 
+    assertThat(preview.billingMonth()).isEqualTo(MONTH);
     assertThat(preview.items()).hasSize(2).allMatch(line -> line.amountDue() == 70_000);
-    assertThat(preview.totals()).hasSize(1);
-    assertThat(preview.totals().get(0).totalAmount()).isEqualTo(140_000);
-    assertThat(preview.totals().get(0).vehicleCount()).isEqualTo(2);
-    assertThat(preview.warnings()).isEmpty();
+    assertThat(preview.vehicleCount()).isEqualTo(2);
+    assertThat(preview.totalAmountDue()).isEqualTo(140_000);
     verify(rates, never()).effectiveRate(ParkingFeeCode.CAR_PARKING, MONTH);
   }
 
   @Test
-  void previewWarnsAboutUnbillableRegistrationsInsteadOfFailing() {
-    when(reference.billableOn(MONTH)).thenReturn(List.of(
-        billable("59A111111", VehicleType.MOTORCYCLE, true, true),
-        billable("59A222222", VehicleType.MOTORCYCLE, true, false),
-        billable("59A333333", VehicleType.MOTORCYCLE, false, false)));
-    stubRates();
+  void previewOfAMonthWithoutVehiclesIsEmptyAndNeedsNoRate() {
+    when(reference.billableOn(MONTH)).thenReturn(List.of());
 
     ParkingChargePreviewResponse preview = service().preview(MONTH);
 
-    assertThat(preview.items()).hasSize(1);
-    assertThat(preview.warnings()).extracting(ParkingChargePreviewResponse.Warning::code)
-        .containsExactly(ParkingChargePreviewResponse.WarningCode.APARTMENT_WITHOUT_OWNER,
-            ParkingChargePreviewResponse.WarningCode.HOUSEHOLD_WITHOUT_OCCUPANCY);
+    assertThat(preview.items()).isEmpty();
+    assertThat(preview.totalAmountDue()).isZero();
   }
 
   @Test
   void aMissingRateIsReportedOnlyForVehicleTypesThatAreBilled() {
     when(reference.billableOn(MONTH)).thenReturn(List.of(
-        billable("59A111111", VehicleType.MOTORCYCLE, true, true),
-        billable("59A222222", VehicleType.CAR, true, true)));
-    stubRates();
+        billable("59A111111", VehicleType.MOTORCYCLE, true),
+        billable("30F11111", VehicleType.CAR, true)));
+    stubMotorcycleRate();
     when(rates.effectiveRate(ParkingFeeCode.CAR_PARKING, MONTH)).thenReturn(Optional.empty());
 
-    FeeException missing = assertThrows(FeeException.class, () -> service().preview(MONTH));
+    FeeException missing = thrown(() -> service().preview(MONTH));
 
     assertThat(missing.status()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(missing.code()).isEqualTo("PARKING_RATE_MISSING");
+    assertThat(missing.code()).isEqualTo("VEHICLE_FEE_RATE_MISSING");
     assertThat(missing.details()).hasSize(1);
-    assertThat(missing.details().get(0).message()).contains("CAR_PARKING");
   }
 
   @Test
-  void previewRequiresTheFirstDayOfAMonth() {
-    FeeException bad = assertThrows(FeeException.class, () -> service().preview(MONTH.plusDays(1)));
-    assertThat(bad.status()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-    assertThat(bad.field()).isEqualTo("month");
+  void anApartmentWithoutAnOwnerBlocksPreviewAndConfirmation() {
+    when(reference.billableOn(MONTH)).thenReturn(List.of(
+        billable("59A111111", VehicleType.MOTORCYCLE, true),
+        billable("59A222222", VehicleType.MOTORCYCLE, false)));
+
+    assertThat(thrown(() -> service().preview(MONTH)).code()).isEqualTo("APARTMENT_WITHOUT_OWNER");
+
+    when(charges.findCycleByMonth(MONTH)).thenReturn(Optional.of(cycle(false)));
+    when(charges.findCycleById(CYCLE)).thenReturn(Optional.of(cycle(false)));
+    FeeException confirm = thrown(() -> service().confirm(MONTH));
+    assertThat(confirm.code()).isEqualTo("APARTMENT_WITHOUT_OWNER");
+    verify(charges, never()).insert(any(), any(), any(), any(), any());
+    verify(charges, never()).markParkingConfirmed(any(), any());
   }
 
   @Test
-  void confirmNeedsAnExistingMandatoryCycle() {
+  void aMonthMustStartOnTheFirstDay() {
+    FeeException failure = thrown(() -> service().preview(MONTH.plusDays(1)));
+    assertThat(failure.status()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+    assertThat(failure.field()).isEqualTo("billingMonth");
+  }
+
+  @Test
+  void confirmationNeedsTheMandatoryCycle() {
     when(charges.findCycleByMonth(MONTH)).thenReturn(Optional.empty());
 
-    FeeException missing = assertThrows(FeeException.class, () -> service().confirm(confirmRequest()));
+    FeeException failure = thrown(() -> service().confirm(MONTH));
 
-    assertThat(missing.code()).isEqualTo("BILLING_CYCLE_NOT_CONFIRMED");
-    verify(charges, never()).insert(any(), any(), any(), any(), any());
+    assertThat(failure.status()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(failure.code()).isEqualTo("BILLING_CYCLE_MISSING");
   }
 
   @Test
-  void confirmIsIdempotentOnceAnyChargeExists() {
-    ParkingChargeBatchResponse existing = new ParkingChargeBatchResponse(CYCLE, MONTH, MONTH.plusDays(14), 3, 210_000);
-    when(charges.findCycleByMonth(MONTH)).thenReturn(Optional.of(cycle()));
-    when(charges.existsForCycle(CYCLE)).thenReturn(true);
-    when(charges.summary(cycle())).thenReturn(existing);
+  void confirmationCreatesChargesAndMarksTheCycle() {
+    BillableRegistration first = billable("59A111111", VehicleType.MOTORCYCLE, true);
+    BillableRegistration second = billable("59A222222", VehicleType.MOTORCYCLE, true);
+    when(charges.findCycleByMonth(MONTH)).thenReturn(Optional.of(cycle(false)));
+    when(charges.findCycleById(CYCLE)).thenReturn(Optional.of(cycle(false)));
+    when(reference.billableOn(MONTH)).thenReturn(List.of(first, second));
+    stubMotorcycleRate();
+    when(charges.findActiveByCycle(CYCLE, LocalDate.of(2027, 4, 5))).thenReturn(List.of());
 
-    ParkingBillingService.Confirmation result = service().confirm(confirmRequest());
+    ParkingBillingService.Confirmation confirmation = service().confirm(MONTH);
 
-    assertThat(result.created()).isFalse();
-    assertThat(result.batch()).isEqualTo(existing);
+    assertThat(confirmation.created()).isTrue();
     verify(charges).lockCycle(CYCLE);
+    verify(charges).insert(any(), org.mockito.ArgumentMatchers.eq(first), any(), org.mockito.ArgumentMatchers.isNull(),
+        org.mockito.ArgumentMatchers.eq(ACTOR));
+    verify(charges).insert(any(), org.mockito.ArgumentMatchers.eq(second), any(), org.mockito.ArgumentMatchers.isNull(),
+        org.mockito.ArgumentMatchers.eq(ACTOR));
+    verify(charges).markParkingConfirmed(CYCLE, ACTOR);
+  }
+
+  @Test
+  void aMonthWithNoVehiclesStillMarksTheCycleConfirmed() {
+    when(charges.findCycleByMonth(MONTH)).thenReturn(Optional.of(cycle(false)));
+    when(charges.findCycleById(CYCLE)).thenReturn(Optional.of(cycle(false)));
+    when(reference.billableOn(MONTH)).thenReturn(List.of());
+
+    ParkingBillingService.Confirmation confirmation = service().confirm(MONTH);
+
+    assertThat(confirmation.created()).isTrue();
+    assertThat(confirmation.body().chargeCount()).isZero();
+    verify(charges).markParkingConfirmed(CYCLE, ACTOR);
+  }
+
+  @Test
+  void aRepeatedConfirmationReturnsTheExistingChargesWithoutCreatingAny() {
+    when(charges.findCycleByMonth(MONTH)).thenReturn(Optional.of(cycle(true)));
+    when(charges.findCycleById(CYCLE)).thenReturn(Optional.of(cycle(true)));
+    when(charges.findActiveByCycle(CYCLE, LocalDate.of(2027, 4, 5))).thenReturn(List.of());
+
+    ParkingBillingService.Confirmation confirmation = service().confirm(MONTH);
+
+    assertThat(confirmation.created()).isFalse();
+    verify(reference, never()).billableOn(any());
     verify(charges, never()).insert(any(), any(), any(), any(), any());
+    verify(charges, never()).markParkingConfirmed(any(), any());
   }
 
   @Test
-  void confirmCreatesOneChargePerBillableRegistration() {
-    when(charges.findCycleByMonth(MONTH)).thenReturn(Optional.of(cycle()));
-    when(charges.existsForCycle(CYCLE)).thenReturn(false);
-    when(reference.billableOn(MONTH)).thenReturn(List.of(
-        billable("59A111111", VehicleType.MOTORCYCLE, true, true),
-        billable("59A222222", VehicleType.MOTORCYCLE, true, true)));
-    stubRates();
-    ParkingChargeBatchResponse batch = new ParkingChargeBatchResponse(CYCLE, MONTH, MONTH.plusDays(14), 2, 140_000);
-    when(charges.summary(cycle())).thenReturn(batch);
+  void aDuplicateGuardFiringIsAConflict() {
+    when(charges.findCycleByMonth(MONTH)).thenReturn(Optional.of(cycle(false)));
+    when(charges.findCycleById(CYCLE)).thenReturn(Optional.of(cycle(false)));
+    when(reference.billableOn(MONTH)).thenReturn(List.of(billable("59A111111", VehicleType.MOTORCYCLE, true)));
+    stubMotorcycleRate();
+    when(charges.insert(any(), any(), any(), any(), any())).thenThrow(new DuplicateKeyException("uq"));
 
-    ParkingBillingService.Confirmation result = service().confirm(confirmRequest());
+    FeeException failure = thrown(() -> service().confirm(MONTH));
 
-    assertThat(result.created()).isTrue();
-    verify(charges, org.mockito.Mockito.times(2)).insert(any(), any(), any(), any(), any());
+    assertThat(failure.code()).isEqualTo("PARKING_CHARGE_STATE_CONFLICT");
+    verify(charges, never()).markParkingConfirmed(any(), any());
   }
 
   @Test
-  void confirmWritesNothingWhenAnyRegistrationIsUnbillable() {
-    when(charges.findCycleByMonth(MONTH)).thenReturn(Optional.of(cycle()));
-    when(charges.existsForCycle(CYCLE)).thenReturn(false);
-    when(reference.billableOn(MONTH)).thenReturn(List.of(
-        billable("59A111111", VehicleType.MOTORCYCLE, true, true),
-        billable("59A222222", VehicleType.MOTORCYCLE, true, false)));
+  void carRatesAreReadFromTheRateTableNeverHardCoded() {
+    when(reference.billableOn(MONTH)).thenReturn(List.of(billable("30F11111", VehicleType.CAR, true)));
+    when(rates.effectiveRate(ParkingFeeCode.CAR_PARKING, MONTH))
+        .thenReturn(Optional.of(new RateSnapshot(ParkingFeeCode.CAR_PARKING, CAR_RATE, 1_200_000)));
 
-    FeeException blocked = assertThrows(FeeException.class, () -> service().confirm(confirmRequest()));
+    ParkingChargePreviewResponse preview = service().preview(MONTH);
 
-    assertThat(blocked.code()).isEqualTo("APARTMENT_WITHOUT_OWNER");
-    assertThat(blocked.details()).hasSize(1);
-    verify(charges, never()).insert(any(), any(), any(), any(), any());
-  }
-
-  @Test
-  void confirmTurnsADuplicateGuardIntoAConflict() {
-    when(charges.findCycleByMonth(MONTH)).thenReturn(Optional.of(cycle()));
-    when(charges.existsForCycle(CYCLE)).thenReturn(false);
-    when(reference.billableOn(MONTH)).thenReturn(List.of(billable("59A111111", VehicleType.MOTORCYCLE, true, true)));
-    stubRates();
-    when(charges.insert(any(), any(), any(), any(), any())).thenThrow(new DuplicateKeyException("dup"));
-
-    FeeException duplicate = assertThrows(FeeException.class, () -> service().confirm(confirmRequest()));
-
-    assertThat(duplicate.status()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(duplicate.code()).isEqualTo("PARKING_CHARGE_DUPLICATE");
-  }
-
-  @Test
-  void confirmRequiresAnAuthenticatedActor() {
-    SecurityContextHolder.clearContext();
-    assertThat(assertThrows(FeeException.class, () -> service().confirm(confirmRequest())).status())
-        .isEqualTo(HttpStatus.UNAUTHORIZED);
+    assertThat(preview.items().get(0).rateVndPerVehicle()).isEqualTo(1_200_000);
   }
 }

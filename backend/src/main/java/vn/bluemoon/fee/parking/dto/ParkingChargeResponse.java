@@ -7,6 +7,7 @@ import java.util.UUID;
 import vn.bluemoon.fee.billing.MandatoryChargeLifecycleStatus;
 import vn.bluemoon.fee.billing.MandatoryChargePaymentStatus;
 import vn.bluemoon.fee.parking.ParkingFeeCode;
+import vn.bluemoon.fee.parking.VehicleType;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ParkingChargeResponse(
@@ -14,13 +15,14 @@ public record ParkingChargeResponse(
     UUID billingCycleId,
     LocalDate billingMonth,
     LocalDate dueDate,
-    UUID vehicleRegistrationId,
-    String plateNumber,
-    UUID householdId,
     UUID apartmentId,
     String apartmentCode,
     UUID ownerPersonId,
-    UUID vehicleFeeRateId,
+    UUID vehicleId,
+    UUID vehicleRegistrationId,
+    String plateNumber,
+    VehicleType vehicleType,
+    UUID feeRateId,
     ParkingFeeCode feeCode,
     long rateVndPerVehicle,
     long amountDue,

@@ -69,7 +69,7 @@ class ResidentPortalV2IT {
         + "VALUES (?, ?, daterange(CAST(? AS date), NULL, '[)')) RETURNING id", UUID.class,
         home.householdId(), head, since);
     households.add(home.householdId());
-    UUID staff = jdbc.queryForObject("SELECT id FROM account WHERE email = 'it-staff@example.invalid'", UUID.class);
+    UUID staff = f().staffAccount();
     UUID account = jdbc.queryForObject("""
         INSERT INTO resident_account (household_id, head_term_id, representative_person_id, email,
           password_hash, status, activated_at, created_by, updated_by)
@@ -85,10 +85,18 @@ class ResidentPortalV2IT {
   }
 
   private ResponseEntity<JsonNode> portal(String bearer) {
+    return resident("/api/v1/resident/portal", bearer);
+  }
+
+  private ResponseEntity<JsonNode> charges(String bearer) {
+    return resident("/api/v1/resident/charges", bearer);
+  }
+
+  private ResponseEntity<JsonNode> resident(String path, String bearer) {
     HttpHeaders headers = new HttpHeaders();
     headers.set(HttpHeaders.AUTHORIZATION, bearer);
     // A plain template: the shared one would overwrite the bearer with a staff token.
-    return new TestRestTemplate().exchange(http.getRootUri() + "/api/v1/resident/portal", HttpMethod.GET,
+    return new TestRestTemplate().exchange(http.getRootUri() + path, HttpMethod.GET,
         new HttpEntity<>(headers), JsonNode.class);
   }
 
@@ -104,7 +112,7 @@ class ResidentPortalV2IT {
     f().rate("MOTORCYCLE_PARKING", 70_000, month, month.plusMonths(1));
     f().rate("CAR_PARKING", 1_200_000, month, month.plusMonths(1));
     f().cycle(month, month.plusDays(14));
-    assertThat(f().post("/api/v1/parking-charges", Map.of("month", month.toString())).getStatusCode())
+    assertThat(f().post("/api/v1/parking-charges/confirm", Map.of("billingMonth", month.toString())).getStatusCode())
         .isEqualTo(HttpStatus.CREATED);
 
     String mineElectric = notice(mine, "ELECTRICITY", month, 900_000);
@@ -128,19 +136,22 @@ class ResidentPortalV2IT {
     assertThat(kept.get("id").asText()).isNotBlank();
     assertThat(mineWater).isNotBlank();
 
-    ResponseEntity<JsonNode> response = portal(bearer);
+    ResponseEntity<JsonNode> response = charges(bearer);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     JsonNode body = response.getBody();
+    assertThat(body.get("householdId").asText()).isEqualTo(mine.householdId().toString());
 
     JsonNode parking = body.get("parkingCharges");
     assertThat(parking).hasSize(1);
+    assertThat(parking.get(0).get("chargeFamily").asText()).isEqualTo("PARKING");
     assertThat(parking.get(0).get("plateNumber").asText()).isEqualTo("RA" + year + "1");
-    assertThat(parking.get(0).get("feeCode").asText()).isEqualTo("MOTORCYCLE_PARKING");
-    assertThat(parking.get(0).get("billingMonth").asText()).isEqualTo(String.format("%d-01", year));
+    assertThat(parking.get(0).get("vehicleType").asText()).isEqualTo("MOTORCYCLE");
+    assertThat(parking.get(0).get("serviceMonth").asText()).isEqualTo(month.toString());
     assertThat(parking.get(0).get("amountDue").asLong()).isEqualTo(70_000);
     assertThat(parking.get(0).get("amountCollected").asLong()).isZero();
     assertThat(parking.get(0).get("outstanding").asLong()).isEqualTo(70_000);
-    assertThat(parking.get(0).get("settlementStatus").asText()).isIn("UNPAID", "OVERDUE");
+    assertThat(parking.get(0).get("paymentStatus").asText()).isIn("UNPAID", "OVERDUE");
+    assertThat(parking.get(0).get("informational").asBoolean()).isTrue();
 
     JsonNode utility = body.get("utilityCharges");
     assertThat(utility).hasSize(2);
@@ -149,8 +160,10 @@ class ResidentPortalV2IT {
     for (JsonNode charge : utility) {
       due += charge.get("amountDue").asLong();
       collected += charge.get("amountCollected").asLong();
-      assertThat(charge.get("serviceMonth").asText()).isEqualTo(String.format("%d-01", year));
+      assertThat(charge.get("chargeFamily").asText()).isEqualTo("UTILITY");
+      assertThat(charge.get("serviceMonth").asText()).isEqualTo(month.toString());
       assertThat(charge.get("provider").asText()).isNotBlank();
+      assertThat(charge.get("informational").asBoolean()).isTrue();
     }
     assertThat(due).isEqualTo(1_150_000);
     assertThat(collected).isEqualTo(100_000);
@@ -159,16 +172,19 @@ class ResidentPortalV2IT {
     // Staff-only snapshots never leak to the resident.
     assertThat(body.toString()).doesNotContain("ownerPersonId", "billingCycleId", "vehicleRegistrationId");
 
-    // Portal keeps its v1.0 fields.
-    assertThat(body.has("mandatoryFees")).isTrue();
-    assertThat(body.has("contributions")).isTrue();
-    assertThat(body.get("apartmentCode").asText()).isEqualTo(mine.apartmentCode());
+    // The v1.0 portal response is unchanged: it carries no parking or utility sections.
+    JsonNode portal = portal(bearer).getBody();
+    assertThat(portal.has("mandatoryFees")).isTrue();
+    assertThat(portal.has("contributions")).isTrue();
+    assertThat(portal.has("parkingCharges")).isFalse();
+    assertThat(portal.has("utilityCharges")).isFalse();
+    assertThat(portal.get("apartmentCode").asText()).isEqualTo(mine.apartmentCode());
   }
 
   @Test
   void returnsEmptySectionsWhenNothingHasBeenBilled() {
     Home home = f().home(since, true);
-    JsonNode body = portal(residentBearer(home)).getBody();
+    JsonNode body = charges(residentBearer(home)).getBody();
     assertThat(body.get("parkingCharges")).isEmpty();
     assertThat(body.get("utilityCharges")).isEmpty();
   }
@@ -186,19 +202,28 @@ class ResidentPortalV2IT {
       assertThat(plain.exchange(http.getRootUri() + path, HttpMethod.GET, new HttpEntity<>(headers),
           JsonNode.class).getStatusCode()).as(path).isEqualTo(HttpStatus.FORBIDDEN);
     }
-    // The staff template (staff bearer) is rejected by the resident-only portal.
+    // The staff template (staff bearer) is rejected by the resident-only routes.
     assertThat(http.getForEntity("/api/v1/resident/portal", JsonNode.class).getStatusCode())
         .isEqualTo(HttpStatus.FORBIDDEN);
+    assertThat(http.getForEntity("/api/v1/resident/charges", JsonNode.class).getStatusCode())
+        .isEqualTo(HttpStatus.FORBIDDEN);
+    assertThat(new TestRestTemplate().getForEntity(http.getRootUri() + "/api/v1/resident/charges", JsonNode.class)
+        .getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
   }
 
   private Map<String, Object> noticeBody(Home home, String type, LocalDate month, long amount) {
-    return Map.of("apartmentId", home.apartmentId(), "utilityType", type, "serviceMonth", month.toString(),
-        "provider", "Provider " + type, "amountVnd", amount, "dueDate", month.plusDays(20).toString());
+    Map<String, Object> body = new java.util.HashMap<>(Map.of("apartmentId", home.apartmentId(), "utilityType", type,
+        "serviceMonth", month.toString(), "provider", "Provider " + type, "amount", amount));
+    if (!"INTERNET".equals(type)) {
+      body.put("readingFrom", 10);
+      body.put("readingTo", 20);
+    }
+    return body;
   }
 
   private String notice(Home home, String type, LocalDate month, long amount) {
     ResponseEntity<JsonNode> created = f().post("/api/v1/utility-notices", noticeBody(home, type, month, amount));
     assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-    return created.getBody().get("chargeId").asText();
+    return created.getBody().get("utilityChargeId").asText();
   }
 }

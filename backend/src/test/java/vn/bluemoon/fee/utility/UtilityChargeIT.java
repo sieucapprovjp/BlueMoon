@@ -55,13 +55,35 @@ class UtilityChargeIT {
     body.put("utilityType", type);
     body.put("serviceMonth", month.toString());
     body.put("provider", provider);
-    body.put("amountVnd", amount);
-    body.put("dueDate", month.plusDays(20).toString());
+    body.put("amount", amount);
+    if (!"INTERNET".equals(type)) {
+      body.put("readingFrom", 100);
+      body.put("readingTo", 250);
+    }
     return body;
   }
 
   private ResponseEntity<JsonNode> create(Map<String, Object> body) {
     return f().post("/api/v1/utility-notices", body);
+  }
+
+  private Map<String, Object> replacement(Map<String, Object> body, String reason) {
+    Map<String, Object> request = new HashMap<>(body);
+    request.put("reason", reason);
+    return request;
+  }
+
+  private ResponseEntity<JsonNode> replace(String noticeId, Map<String, Object> body, String reason) {
+    return f().post("/api/v1/utility-notices/" + noticeId + "/replace", replacement(body, reason));
+  }
+
+  private JsonNode charge(Home home, LocalDate month, String chargeId) {
+    JsonNode page = f().get("/api/v1/utility-charges?serviceMonth=" + month + "&apartmentId=" + home.apartmentId()
+        + "&size=100").getBody();
+    for (JsonNode item : page.get("items")) {
+      if (item.get("id").asText().equals(chargeId)) return item;
+    }
+    throw new AssertionError("No utility charge " + chargeId);
   }
 
   private ResponseEntity<JsonNode> pay(String utilityChargeId, long amount) {
@@ -76,24 +98,29 @@ class UtilityChargeIT {
     Home home = f().home(since, true);
     Map<String, Object> body = notice(home, "ELECTRICITY", month, "  EVN HCMC  ", 1_250_000);
     body.put("providerReference", "INV-0042");
-    body.put("readingFrom", 1200.5);
-    body.put("readingTo", 1498.25);
+    body.put("readingFrom", 1200);
+    body.put("readingTo", 1498);
     ResponseEntity<JsonNode> created = create(body);
 
     assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     JsonNode notice = created.getBody();
     assertThat(notice.get("provider").asText()).isEqualTo("EVN HCMC");
+    assertThat(notice.get("amount").asLong()).isEqualTo(1_250_000);
     assertThat(notice.get("lifecycleStatus").asText()).isEqualTo("ACTIVE");
-    assertThat(notice.get("readingTo").decimalValue().doubleValue()).isEqualTo(1498.25);
+    assertThat(notice.get("readingFrom").asLong()).isEqualTo(1200);
+    assertThat(notice.get("readingTo").asLong()).isEqualTo(1498);
     assertThat(notice.get("apartmentCode").asText()).isEqualTo(home.apartmentCode());
-    String chargeId = notice.get("chargeId").asText();
+    assertThat(notice.get("ownerPersonId").asText()).isEqualTo(home.ownerId().toString());
+    String chargeId = notice.get("utilityChargeId").asText();
 
-    JsonNode charge = f().get("/api/v1/utility-charges/" + chargeId).getBody();
+    JsonNode charge = charge(home, month, chargeId);
+    assertThat(charge.get("noticeId").asText()).isEqualTo(notice.get("id").asText());
     assertThat(charge.get("amountDue").asLong()).isEqualTo(1_250_000);
     assertThat(charge.get("ownerPersonId").asText()).isEqualTo(home.ownerId().toString());
     assertThat(charge.get("utilityType").asText()).isEqualTo("ELECTRICITY");
+    assertThat(charge.get("provider").asText()).isEqualTo("EVN HCMC");
     assertThat(charge.get("serviceMonth").asText()).isEqualTo(month.toString());
-    assertThat(charge.get("dueDate").asText()).isEqualTo(month.plusDays(20).toString());
+    assertThat(charge.has("dueDate")).isFalse();
     assertThat(charge.get("paymentStatus").asText()).isEqualTo("UNPAID");
 
     // The owner snapshot stays even when the apartment changes hands afterwards.
@@ -102,24 +129,25 @@ class UtilityChargeIT {
         + "WHERE apartment_id = ?", LocalDate.now(), home.apartmentId());
     jdbc.update("INSERT INTO apartment_ownership (apartment_id, owner_person_id, valid_period) "
         + "VALUES (?, ?, daterange(CAST(? AS date), NULL, '[)'))", home.apartmentId(), newOwner, LocalDate.now());
-    assertThat(f().get("/api/v1/utility-charges/" + chargeId).getBody().get("ownerPersonId").asText())
-        .isEqualTo(home.ownerId().toString());
+    assertThat(charge(home, month, chargeId).get("ownerPersonId").asText()).isEqualTo(home.ownerId().toString());
 
-    assertThat(create(notice(home, "WATER", month, "Sawaco", 300_000)).getStatusCode()).isEqualTo(HttpStatus.CREATED);
-    assertThat(create(notice(home, "INTERNET", month, "FPT", 220_000)).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    JsonNode water = create(notice(home, "WATER", month, "Sawaco", 300_000)).getBody();
+    JsonNode internet = create(notice(home, "INTERNET", month, "FPT", 220_000)).getBody();
+    assertThat(internet.get("readingFrom").isNull()).isTrue();
+    assertThat(internet.get("readingTo").isNull()).isTrue();
+    assertThat(water.get("lifecycleStatus").asText()).isEqualTo("ACTIVE");
 
-    JsonNode notices = f().get("/api/v1/utility-notices?apartmentId=" + home.apartmentId() + "&sort=amountVnd,asc").getBody();
+    JsonNode notices = f().get("/api/v1/utility-notices?apartmentId=" + home.apartmentId() + "&sort=amount,asc").getBody();
     assertThat(notices.get("totalElements").asLong()).isEqualTo(3);
     assertThat(notices.get("items").get(0).get("utilityType").asText()).isEqualTo("INTERNET");
     assertThat(f().get("/api/v1/utility-notices?apartmentId=" + home.apartmentId() + "&utilityType=WATER")
         .getBody().get("items")).hasSize(1);
-    assertThat(f().get("/api/v1/utility-notices?apartmentId=" + home.apartmentId() + "&provider=evn")
-        .getBody().get("items")).hasSize(1);
+    assertThat(f().get("/api/v1/utility-notices?apartmentId=" + home.apartmentId() + "&status=VOID")
+        .getBody().get("items")).isEmpty();
     assertThat(f().get("/api/v1/utility-charges?serviceMonth=" + month + "&apartmentId=" + home.apartmentId())
         .getBody().get("items")).hasSize(3);
     assertThat(f().get("/api/v1/utility-notices/" + notice.get("id").asText()).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(f().get("/api/v1/utility-notices/" + UUID.randomUUID()).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-    assertThat(f().get("/api/v1/utility-charges/" + UUID.randomUUID()).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
   }
 
   @Test
@@ -134,13 +162,12 @@ class UtilityChargeIT {
     assertThat(create(notice(home, "WATER", month, "   ", 1000)).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
     assertThat(create(notice(home, "WATER", month, "X", 0)).getStatusCode())
         .isIn(HttpStatus.UNPROCESSABLE_ENTITY, HttpStatus.BAD_REQUEST);
-    Map<String, Object> early = notice(home, "WATER", month, "X", 1000);
-    early.put("dueDate", month.minusDays(1).toString());
-    assertThat(create(early).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+    assertThat(create(notice(home, "WATER", month, "P".repeat(121), 1000)).getStatusCode())
+        .isIn(HttpStatus.UNPROCESSABLE_ENTITY, HttpStatus.BAD_REQUEST);
 
     Map<String, Object> missingApartment = notice(home, "WATER", month, "X", 1000);
     missingApartment.put("apartmentId", UUID.randomUUID());
-    assertThat(create(missingApartment).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+    assertThat(create(missingApartment).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
 
     ResponseEntity<JsonNode> noOwner = create(notice(ownerless, "WATER", month, "X", 1000));
     assertThat(noOwner.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
@@ -150,8 +177,12 @@ class UtilityChargeIT {
     internetReadings.put("readingFrom", 1);
     internetReadings.put("readingTo", 2);
     assertThat(create(internetReadings).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+    Map<String, Object> noReadings = notice(home, "WATER", month, "X", 1000);
+    noReadings.remove("readingFrom");
+    noReadings.remove("readingTo");
+    assertThat(create(noReadings).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
     Map<String, Object> oneReading = notice(home, "WATER", month, "X", 1000);
-    oneReading.put("readingFrom", 5);
+    oneReading.remove("readingTo");
     assertThat(create(oneReading).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
     Map<String, Object> backwards = notice(home, "WATER", month, "X", 1000);
     backwards.put("readingFrom", 10);
@@ -159,35 +190,45 @@ class UtilityChargeIT {
     assertThat(create(backwards).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
     Map<String, Object> negative = notice(home, "WATER", month, "X", 1000);
     negative.put("readingFrom", -1);
-    negative.put("readingTo", 9);
-    assertThat(create(negative).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+    assertThat(create(negative).getStatusCode()).isIn(HttpStatus.UNPROCESSABLE_ENTITY, HttpStatus.BAD_REQUEST);
     Map<String, Object> fraction = notice(home, "WATER", month, "X", 1000);
-    fraction.put("readingFrom", 1.0001);
-    fraction.put("readingTo", 2);
-    assertThat(create(fraction).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-    Map<String, Object> unknown = notice(home, "WATER", month, "X", 1000);
-    unknown.put("collectedBy", "x");
-    assertThat(create(unknown).getStatusCode()).isIn(HttpStatus.UNPROCESSABLE_ENTITY, HttpStatus.BAD_REQUEST);
+    fraction.put("readingFrom", 1.5);
+    assertThat(create(fraction).getStatusCode()).isIn(HttpStatus.UNPROCESSABLE_ENTITY, HttpStatus.BAD_REQUEST);
+    Map<String, Object> dueDate = notice(home, "WATER", month, "X", 1000);
+    dueDate.put("dueDate", month.plusDays(20).toString());
+    assertThat(create(dueDate).getStatusCode()).isIn(HttpStatus.UNPROCESSABLE_ENTITY, HttpStatus.BAD_REQUEST);
 
     assertThat(jdbc.queryForObject("SELECT count(*) FROM utility_notice WHERE apartment_id IN (?, ?)",
         Long.class, home.apartmentId(), ownerless.apartmentId())).isZero();
   }
 
   @Test
-  void blocksDuplicateNoticesCaseInsensitivelyButAllowsOtherProvidersAndMonths() {
+  void anIdenticalRetryIsIdempotentButADifferentPayloadOrOtherKeyBehavesAsDocumented() {
     LocalDate month = LocalDate.of(year, 3, 1);
     Home home = f().home(since, true);
-    assertThat(create(notice(home, "WATER", month, "Sawaco", 100_000)).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    ResponseEntity<JsonNode> first = create(notice(home, "WATER", month, "Sawaco", 100_000));
+    assertThat(first.getStatusCode()).isEqualTo(HttpStatus.CREATED);
 
-    ResponseEntity<JsonNode> duplicate = create(notice(home, "WATER", month, " sAWACO ", 100_000));
-    assertThat(duplicate.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(V2Fixture.code(duplicate)).isEqualTo("UTILITY_NOTICE_DUPLICATE");
+    ResponseEntity<JsonNode> retry = create(notice(home, "WATER", month, " Sawaco ", 100_000));
+    assertThat(retry.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(retry.getBody().get("id").asText()).isEqualTo(first.getBody().get("id").asText());
+
+    ResponseEntity<JsonNode> different = create(notice(home, "WATER", month, "Sawaco", 110_000));
+    assertThat(different.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(V2Fixture.code(different)).isEqualTo("UTILITY_NOTICE_DUPLICATE");
 
     assertThat(create(notice(home, "WATER", month, "Another Provider", 50_000)).getStatusCode()).isEqualTo(HttpStatus.CREATED);
     assertThat(create(notice(home, "WATER", month.plusMonths(1), "Sawaco", 100_000)).getStatusCode()).isEqualTo(HttpStatus.CREATED);
     assertThat(create(notice(home, "ELECTRICITY", month, "Sawaco", 100_000)).getStatusCode()).isEqualTo(HttpStatus.CREATED);
     assertThat(jdbc.queryForObject("SELECT count(*) FROM utility_charge WHERE apartment_id = ?",
         Long.class, home.apartmentId())).isEqualTo(4);
+
+    // A voided key needs the explicit replacement flow; recreating it conflicts.
+    assertThat(f().post("/api/v1/utility-notices/" + first.getBody().get("id").asText() + "/void",
+        Map.of("reason", "typo")).getStatusCode()).isEqualTo(HttpStatus.OK);
+    ResponseEntity<JsonNode> afterVoid = create(notice(home, "WATER", month, "Sawaco", 100_000));
+    assertThat(afterVoid.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(V2Fixture.code(afterVoid)).isEqualTo("UTILITY_NOTICE_DUPLICATE");
   }
 
   @Test
@@ -206,16 +247,16 @@ class UtilityChargeIT {
     }
     start.countDown();
     int created = 0;
-    int conflicts = 0;
+    int repeated = 0;
     for (Future<HttpStatus> result : results) {
       HttpStatus status = result.get();
       if (status == HttpStatus.CREATED) created++;
-      else if (status == HttpStatus.CONFLICT) conflicts++;
+      else if (status == HttpStatus.OK) repeated++;
     }
     pool.shutdown();
 
     assertThat(created).isEqualTo(1);
-    assertThat(conflicts).isEqualTo(threads - 1);
+    assertThat(repeated).isEqualTo(threads - 1);
     assertThat(jdbc.queryForObject("SELECT count(*) FROM utility_charge WHERE apartment_id = ?",
         Long.class, home.apartmentId())).isEqualTo(1);
   }
@@ -224,58 +265,72 @@ class UtilityChargeIT {
   void voidsAndReplacesANoticeAndProtectsPaidCharges() {
     LocalDate month = LocalDate.of(year, 5, 1);
     Home home = f().home(since, true);
-    JsonNode original = create(notice(home, "ELECTRICITY", month, "EVN", 900_000)).getBody();
+    Map<String, Object> originalBody = notice(home, "ELECTRICITY", month, "EVN", 900_000);
+    JsonNode original = create(originalBody).getBody();
     String noticeId = original.get("id").asText();
-    String chargeId = original.get("chargeId").asText();
-
-    Map<String, Object> early = notice(home, "ELECTRICITY", month, "EVN", 850_000);
-    early.put("replacesNoticeId", noticeId);
-    ResponseEntity<JsonNode> notVoid = create(early);
-    assertThat(notVoid.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(V2Fixture.code(notVoid)).isEqualTo("NOTICE_NOT_VOID");
+    String chargeId = original.get("utilityChargeId").asText();
 
     assertThat(f().post("/api/v1/utility-notices/" + noticeId + "/void", Map.of("reason", " ")).getStatusCode())
-        .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        .isIn(HttpStatus.UNPROCESSABLE_ENTITY, HttpStatus.BAD_REQUEST);
     ResponseEntity<JsonNode> voided = f().post("/api/v1/utility-notices/" + noticeId + "/void",
         Map.of("reason", "Provider issued a corrected bill"));
     assertThat(voided.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(voided.getBody().get("lifecycleStatus").asText()).isEqualTo("VOID");
-    assertThat(f().get("/api/v1/utility-charges/" + chargeId).getBody().get("lifecycleStatus").asText()).isEqualTo("VOID");
+    assertThat(voided.getBody().get("voidReason").asText()).isEqualTo("Provider issued a corrected bill");
+    assertThat(charge(home, month, chargeId).get("lifecycleStatus").asText()).isEqualTo("VOID");
     assertThat(V2Fixture.code(f().post("/api/v1/utility-notices/" + noticeId + "/void", Map.of("reason", "again"))))
-        .isEqualTo("CHARGE_ALREADY_VOID");
+        .isEqualTo("UTILITY_NOTICE_STATE_CONFLICT");
     assertThat(f().post("/api/v1/utility-notices/" + UUID.randomUUID() + "/void", Map.of("reason", "x"))
         .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     assertThat(pay(chargeId, 1000).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
 
     Map<String, Object> wrongMonth = notice(home, "ELECTRICITY", month.plusMonths(1), "EVN", 850_000);
-    wrongMonth.put("replacesNoticeId", noticeId);
-    assertThat(create(wrongMonth).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-    Map<String, Object> ghost = notice(home, "ELECTRICITY", month, "EVN", 850_000);
-    ghost.put("replacesNoticeId", UUID.randomUUID());
-    assertThat(create(ghost).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-
+    assertThat(replace(noticeId, wrongMonth, "x").getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
     Map<String, Object> corrected = notice(home, "ELECTRICITY", month, "EVN", 850_000);
-    corrected.put("replacesNoticeId", noticeId);
-    ResponseEntity<JsonNode> replacement = create(corrected);
+    assertThat(replace(UUID.randomUUID().toString(), corrected, "x").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+    // A voided predecessor with no replacement is followed by the corrected notice.
+    ResponseEntity<JsonNode> replacement = replace(noticeId, corrected, "Corrected bill");
     assertThat(replacement.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     assertThat(replacement.getBody().get("replacesNoticeId").asText()).isEqualTo(noticeId);
-    Map<String, Object> second = notice(home, "ELECTRICITY", month, "EVN", 800_000);
-    second.put("replacesNoticeId", noticeId);
-    ResponseEntity<JsonNode> again = create(second);
-    assertThat(again.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(V2Fixture.code(again)).isIn("NOTICE_ALREADY_REPLACED", "UTILITY_NOTICE_DUPLICATE");
+    assertThat(replacement.getBody().get("amount").asLong()).isEqualTo(850_000);
+    String newNoticeId = replacement.getBody().get("id").asText();
+    String newCharge = replacement.getBody().get("utilityChargeId").asText();
+    assertThat(charge(home, month, newCharge).get("replacesChargeId").asText()).isEqualTo(chargeId);
 
-    String newCharge = replacement.getBody().get("chargeId").asText();
-    JsonNode receipt = pay(newCharge, 100_000).getBody();
-    ResponseEntity<JsonNode> blocked = f().post("/api/v1/utility-notices/" + replacement.getBody().get("id").asText()
-        + "/void", Map.of("reason", "Too late"));
+    // An identical retry returns the replacement; a different payload conflicts.
+    ResponseEntity<JsonNode> retry = replace(noticeId, corrected, "Corrected bill");
+    assertThat(retry.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(retry.getBody().get("id").asText()).isEqualTo(newNoticeId);
+    ResponseEntity<JsonNode> differing = replace(noticeId, notice(home, "ELECTRICITY", month, "EVN", 800_000), "Again");
+    assertThat(differing.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(V2Fixture.code(differing)).isEqualTo("UTILITY_NOTICE_STATE_CONFLICT");
+
+    // An ACTIVE notice is voided and replaced atomically in one call.
+    Map<String, Object> second = notice(home, "ELECTRICITY", month, "EVN", 840_000);
+    ResponseEntity<JsonNode> swapped = replace(newNoticeId, second, "Rounding");
+    assertThat(swapped.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    assertThat(jdbc.queryForObject("SELECT lifecycle_status FROM utility_notice WHERE id = ?::uuid", String.class,
+        newNoticeId)).isEqualTo("VOID");
+    assertThat(jdbc.queryForObject("SELECT lifecycle_status FROM utility_charge WHERE id = ?::uuid", String.class,
+        newCharge)).isEqualTo("VOID");
+
+    String finalCharge = swapped.getBody().get("utilityChargeId").asText();
+    JsonNode receipt = pay(finalCharge, 100_000).getBody();
+    String finalNotice = swapped.getBody().get("id").asText();
+    ResponseEntity<JsonNode> blocked = f().post("/api/v1/utility-notices/" + finalNotice + "/void",
+        Map.of("reason", "Too late"));
     assertThat(blocked.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(V2Fixture.code(blocked)).isEqualTo("CHARGE_HAS_EFFECTIVE_ALLOCATION");
+    assertThat(V2Fixture.code(blocked)).isEqualTo("UTILITY_NOTICE_STATE_CONFLICT");
+    ResponseEntity<JsonNode> blockedReplace = replace(finalNotice, notice(home, "ELECTRICITY", month, "EVN", 1), "Too late");
+    assertThat(V2Fixture.code(blockedReplace)).isEqualTo("UTILITY_NOTICE_STATE_CONFLICT");
+    assertThat(jdbc.queryForObject("SELECT lifecycle_status FROM utility_notice WHERE id = ?::uuid", String.class,
+        finalNotice)).isEqualTo("ACTIVE");
 
     // A reversed receipt no longer blocks the void.
     assertThat(f().post("/api/v1/payment-receipts/" + receipt.get("id").asText() + "/reverse",
         Map.of("reason", "Wrong account")).getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(f().post("/api/v1/utility-notices/" + replacement.getBody().get("id").asText() + "/void",
+    assertThat(f().post("/api/v1/utility-notices/" + finalNotice + "/void",
         Map.of("reason", "Cancelled")).getStatusCode()).isEqualTo(HttpStatus.OK);
   }
 
@@ -283,8 +338,8 @@ class UtilityChargeIT {
   void collectsUtilityAndParkingChargesInOneReceiptAndReportsStatistics() {
     LocalDate month = LocalDate.of(year, 6, 1);
     Home home = f().home(since, true);
-    String electricity = create(notice(home, "ELECTRICITY", month, "EVN", 1_000_000)).getBody().get("chargeId").asText();
-    String water = create(notice(home, "WATER", month, "Sawaco", 400_000)).getBody().get("chargeId").asText();
+    String electricity = create(notice(home, "ELECTRICITY", month, "EVN", 1_000_000)).getBody().get("utilityChargeId").asText();
+    String water = create(notice(home, "WATER", month, "Sawaco", 400_000)).getBody().get("utilityChargeId").asText();
     create(notice(home, "INTERNET", month, "FPT", 200_000));
 
     // Parking charge in the same month, paid in the same receipt as an electricity instalment.
@@ -292,7 +347,7 @@ class UtilityChargeIT {
         LocalDate.now().minusDays(10));
     f().rate("MOTORCYCLE_PARKING", 70_000, month, month.plusMonths(1));
     f().cycle(month, month.plusDays(10));
-    assertThat(f().post("/api/v1/parking-charges", Map.of("month", month.toString())).getStatusCode())
+    assertThat(f().post("/api/v1/parking-charges/confirm", Map.of("billingMonth", month.toString())).getStatusCode())
         .isEqualTo(HttpStatus.CREATED);
     String parking = f().get("/api/v1/parking-charges?billingMonth=" + month).getBody().get("items").get(0).get("id").asText();
 
@@ -303,22 +358,21 @@ class UtilityChargeIT {
     assertThat(receipt.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     assertThat(receipt.getBody().get("allocations")).hasSize(2);
     assertThat(receipt.getBody().get("allocations").toString()).contains("\"chargeFamily\":\"UTILITY\"",
-        "\"chargeFamily\":\"PARKING\"", "ELECTRICITY", "MOTORCYCLE_PARKING");
+        "\"chargeFamily\":\"PARKING\"", "\"utilityType\":\"ELECTRICITY\"", "\"provider\":\"EVN\"",
+        "\"vehicleFeeCode\":\"MOTORCYCLE_PARKING\"", "\"serviceMonth\":\"" + month + "\"");
 
-    JsonNode charge = f().get("/api/v1/utility-charges/" + electricity).getBody();
+    JsonNode charge = charge(home, month, electricity);
     assertThat(charge.get("paymentStatus").asText()).isEqualTo("PARTIALLY_PAID");
     assertThat(charge.get("outstandingAmount").asLong()).isEqualTo(700_000);
     ResponseEntity<JsonNode> over = pay(electricity, 700_001);
     assertThat(over.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     assertThat(V2Fixture.code(over)).isEqualTo("ALLOCATION_EXCEEDS_OUTSTANDING");
     assertThat(pay(water, 400_000).getStatusCode()).isEqualTo(HttpStatus.CREATED);
-    assertThat(f().get("/api/v1/utility-charges?serviceMonth=" + month + "&paymentStatus=PAID")
-        .getBody().get("items")).hasSize(1);
-    assertThat(f().get("/api/v1/utility-charges?serviceMonth=" + month + "&paymentStatus=UNPAID")
-        .getBody().get("items")).hasSize(1);
+    assertThat(charge(home, month, water).get("paymentStatus").asText()).isEqualTo("PAID");
 
     JsonNode stats = f().get("/api/v1/statistics/utility-charges?monthFrom=" + month + "&monthTo=" + month).getBody();
     assertThat(stats.get("items")).hasSize(3);
+    assertThat(stats.get("items").get(0).get("serviceMonth").asText()).isEqualTo(month.toString());
     assertThat(stats.get("totals").get("amountDue").asLong()).isEqualTo(1_600_000);
     assertThat(stats.get("totals").get("netCollected").asLong()).isEqualTo(700_000);
     assertThat(stats.get("totals").get("outstanding").asLong()).isEqualTo(900_000);
@@ -326,10 +380,9 @@ class UtilityChargeIT {
     // Reversing the mixed receipt restores both balances.
     assertThat(f().post("/api/v1/payment-receipts/" + receipt.getBody().get("id").asText() + "/reverse",
         Map.of("reason", "Cashier error")).getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(f().get("/api/v1/utility-charges/" + electricity).getBody().get("outstandingAmount").asLong())
-        .isEqualTo(1_000_000);
-    assertThat(f().get("/api/v1/parking-charges/" + parking).getBody().get("outstandingAmount").asLong())
-        .isEqualTo(70_000);
+    assertThat(charge(home, month, electricity).get("outstandingAmount").asLong()).isEqualTo(1_000_000);
+    assertThat(f().get("/api/v1/parking-charges?billingMonth=" + month).getBody().get("items").get(0)
+        .get("outstandingAmount").asLong()).isEqualTo(70_000);
     JsonNode only = f().get("/api/v1/statistics/utility-charges?monthFrom=" + month + "&monthTo=" + month
         + "&utilityType=WATER").getBody();
     assertThat(only.get("items")).hasSize(1);
@@ -343,7 +396,7 @@ class UtilityChargeIT {
   void rejectsReceiptLinesWithNoChargeOrMoreThanOneChargeId() {
     LocalDate month = LocalDate.of(year, 7, 1);
     Home home = f().home(since, true);
-    String charge = create(notice(home, "WATER", month, "Sawaco", 100_000)).getBody().get("chargeId").asText();
+    String charge = create(notice(home, "WATER", month, "Sawaco", 100_000)).getBody().get("utilityChargeId").asText();
 
     Map<String, Object> neither = Map.of("totalAmount", 1000, "paymentMethod", "CASH", "payerName", "X",
         "allocations", List.of(Map.of("amount", 1000)));
@@ -354,6 +407,6 @@ class UtilityChargeIT {
     Map<String, Object> unknown = Map.of("totalAmount", 1000, "paymentMethod", "CASH", "payerName", "X",
         "allocations", List.of(Map.of("amount", 1000, "parkingChargeId", charge)));
     assertThat(f().post("/api/v1/payment-receipts", unknown).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-    assertThat(f().get("/api/v1/utility-charges/" + charge).getBody().get("paidAmount").asLong()).isZero();
+    assertThat(charge(home, month, charge).get("paidAmount").asLong()).isZero();
   }
 }

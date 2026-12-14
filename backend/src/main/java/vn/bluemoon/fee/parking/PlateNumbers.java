@@ -4,28 +4,26 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 import vn.bluemoon.fee.common.FeeException;
 
-/** Plate normalization of ADR-020: trimmed, uppercase, without whitespace, hyphens or dots. */
+/** Plate normalization of the database schema: trimmed, uppercase, without whitespace, nonblank. */
 public final class PlateNumbers {
-  private static final Pattern SEPARATORS = Pattern.compile("[\\p{Z}\\s.\\-]");
-  private static final Pattern VALID = Pattern.compile("[0-9A-Z]{4,12}");
+  public static final int MAX_LENGTH = 32;
+  private static final Pattern WHITESPACE = Pattern.compile("[\\p{Z}\\s]");
 
   private PlateNumbers() {}
 
   public static String normalize(String raw) {
-    return raw == null ? "" : SEPARATORS.matcher(raw.trim().toUpperCase(Locale.ROOT)).replaceAll("");
+    return raw == null ? "" : WHITESPACE.matcher(raw.toUpperCase(Locale.ROOT)).replaceAll("");
   }
 
-  /** Normalizes and validates a plate; a plate that does not fit {@code [0-9A-Z]{4,12}} is a 422. */
+  /** Normalizes and validates a plate; a blank or over-long plate is a 422. */
   public static String require(String field, String raw) {
     String plate = normalize(raw);
-    if (!VALID.matcher(plate).matches()) {
-      throw FeeException.validation(field,
-          "A plate must contain 4 to 12 letters or digits after removing spaces, hyphens and dots.");
+    if (plate.isEmpty()) {
+      throw FeeException.validation(field, "A plate number is required.");
+    }
+    if (plate.length() > MAX_LENGTH) {
+      throw FeeException.validation(field, "A plate number may have at most " + MAX_LENGTH + " characters.");
     }
     return plate;
-  }
-
-  public static boolean isValid(String normalized) {
-    return VALID.matcher(normalized).matches();
   }
 }

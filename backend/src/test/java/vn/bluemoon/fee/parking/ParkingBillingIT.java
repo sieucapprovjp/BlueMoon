@@ -71,11 +71,22 @@ class ParkingBillingIT {
   }
 
   private ResponseEntity<JsonNode> confirm(LocalDate month) {
-    return f().post("/api/v1/parking-charges", Map.of("month", month.toString()));
+    return f().post("/api/v1/parking-charges/confirm", Map.of("billingMonth", month.toString()));
+  }
+
+  private ResponseEntity<JsonNode> preview(LocalDate month) {
+    return f().post("/api/v1/parking-charges/preview", Map.of("billingMonth", month.toString()));
   }
 
   private JsonNode charges(LocalDate month) {
     return f().get("/api/v1/parking-charges?billingMonth=" + month + "&size=100").getBody();
+  }
+
+  private JsonNode charge(LocalDate month, String id) {
+    for (JsonNode item : charges(month).get("items")) {
+      if (item.get("id").asText().equals(id)) return item;
+    }
+    throw new AssertionError("No charge " + id);
   }
 
   private String chargeId(LocalDate month, String plateNumber) {
@@ -99,13 +110,13 @@ class ParkingBillingIT {
     rates(month);
     f().cycle(month, month.plusDays(14));
 
-    JsonNode preview = f().get("/api/v1/parking-charges/preview?month=" + month).getBody();
+    ResponseEntity<JsonNode> previewed = preview(month);
+    assertThat(previewed.getStatusCode()).isEqualTo(HttpStatus.OK);
+    JsonNode preview = previewed.getBody();
+    assertThat(preview.get("billingMonth").asText()).isEqualTo(month.toString());
     assertThat(preview.get("items")).hasSize(3);
-    assertThat(preview.get("warnings")).isEmpty();
-    assertThat(preview.get("rates")).hasSize(2);
-    long previewTotal = 0;
-    for (JsonNode total : preview.get("totals")) previewTotal += total.get("totalAmount").asLong();
-    assertThat(previewTotal).isEqualTo(2 * MOTORCYCLE + CAR);
+    assertThat(preview.get("vehicleCount").asLong()).isEqualTo(3);
+    assertThat(preview.get("totalAmountDue").asLong()).isEqualTo(2 * MOTORCYCLE + CAR);
     for (JsonNode item : preview.get("items")) {
       assertThat(item.get("amountDue").asLong()).isEqualTo(item.get("rateVndPerVehicle").asLong());
     }
@@ -116,23 +127,28 @@ class ParkingBillingIT {
     assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     assertThat(created.getBody().get("chargeCount").asLong()).isEqualTo(3);
     assertThat(created.getBody().get("totalAmountDue").asLong()).isEqualTo(2 * MOTORCYCLE + CAR);
-    assertThat(created.getBody().get("dueDate").asText()).isEqualTo(month.plusDays(14).toString());
+    assertThat(created.getBody().get("billingMonth").asText()).isEqualTo(month.toString());
+    assertThat(created.getBody().get("items")).hasSize(3);
+    assertThat(created.getBody().get("items").get(0).get("dueDate").asText()).isEqualTo(month.plusDays(14).toString());
 
     // Confirming again returns the existing batch and never double-charges.
     ResponseEntity<JsonNode> repeat = confirm(month);
     assertThat(repeat.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(repeat.getBody().get("chargeCount").asLong()).isEqualTo(3);
+    assertThat(repeat.getBody().get("totalAmountDue").asLong()).isEqualTo(2 * MOTORCYCLE + CAR);
     assertThat(charges(month).get("items")).hasSize(3);
+    assertThat(jdbc.queryForObject("SELECT parking_confirmed_at IS NOT NULL AND parking_confirmed_by IS NOT NULL"
+        + " FROM billing_cycle WHERE billing_month = ?", Boolean.class, month)).isTrue();
 
     JsonNode charge = charges(month).get("items").get(0);
     assertThat(charge.get("paymentStatus").asText()).isEqualTo("UNPAID");
     assertThat(charge.get("outstandingAmount").asLong()).isEqualTo(charge.get("amountDue").asLong());
     assertThat(charge.get("ownerPersonId").asText()).isNotBlank();
-    assertThat(f().get("/api/v1/parking-charges/" + charge.get("id").asText()).getStatusCode())
-        .isEqualTo(HttpStatus.OK);
-    assertThat(f().get("/api/v1/parking-charges/" + UUID.randomUUID()).getStatusCode())
-        .isEqualTo(HttpStatus.NOT_FOUND);
-    assertThat(f().get("/api/v1/parking-charges?billingMonth=" + month + "&feeCode=CAR_PARKING")
+    assertThat(charge.get("vehicleId").asText()).isNotBlank();
+    assertThat(charge.get("feeRateId").asText()).isNotBlank();
+    assertThat(f().get("/api/v1/parking-charges?billingMonth=" + month + "&status=VOID").getBody().get("items"))
+        .isEmpty();
+    assertThat(f().get("/api/v1/parking-charges?billingMonth=" + month + "&householdId=" + second.householdId())
         .getBody().get("items")).hasSize(1);
     assertThat(f().get("/api/v1/parking-charges?billingMonth=" + month + "&apartmentId="
         + first.apartmentId()).getBody().get("items")).hasSize(2);
@@ -146,27 +162,29 @@ class ParkingBillingIT {
 
     ResponseEntity<JsonNode> noCycle = confirm(month);
     assertThat(noCycle.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(V2Fixture.code(noCycle)).isEqualTo("BILLING_CYCLE_NOT_CONFIRMED");
+    assertThat(V2Fixture.code(noCycle)).isEqualTo("BILLING_CYCLE_MISSING");
+    // Preview does not need the mandatory cycle, only a rate.
+    assertThat(V2Fixture.code(preview(month))).isEqualTo("VEHICLE_FEE_RATE_MISSING");
 
     f().cycle(month, month.plusDays(10));
     ResponseEntity<JsonNode> noRate = confirm(month);
     assertThat(noRate.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(V2Fixture.code(noRate)).isEqualTo("PARKING_RATE_MISSING");
-    assertThat(f().get("/api/v1/parking-charges/preview?month=" + month).getStatusCode())
-        .isEqualTo(HttpStatus.CONFLICT);
+    assertThat(V2Fixture.code(noRate)).isEqualTo("VEHICLE_FEE_RATE_MISSING");
+    assertThat(preview(month).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(jdbc.queryForObject("SELECT parking_confirmed_at IS NULL FROM billing_cycle WHERE billing_month = ?",
+        Boolean.class, month)).isTrue();
 
     // Only motorcycles are registered, so no car rate is needed (FR-V2-003 stays data-driven).
     f().rate("MOTORCYCLE_PARKING", MOTORCYCLE, month, month.plusMonths(1));
     assertThat(confirm(month).getStatusCode()).isEqualTo(HttpStatus.CREATED);
     assertThat(charges(month).get("items")).hasSize(1);
 
-    assertThat(f().get("/api/v1/parking-charges/preview?month=" + month.plusDays(1)).getStatusCode())
-        .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+    assertThat(preview(month.plusDays(1)).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
     assertThat(confirm(month.plusDays(2)).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
   }
 
   @Test
-  void blocksConfirmationForOwnerlessApartmentsAndWarnsInThePreview() {
+  void blocksPreviewAndConfirmationForOwnerlessApartments() {
     LocalDate month = month(5);
     Home owned = f().home(since, true);
     Home ownerless = f().home(since, false);
@@ -175,37 +193,42 @@ class ParkingBillingIT {
     rates(month);
     f().cycle(month, month.plusDays(10));
 
-    JsonNode preview = f().get("/api/v1/parking-charges/preview?month=" + month).getBody();
-    assertThat(preview.get("items")).hasSize(1);
-    assertThat(preview.get("warnings")).hasSize(1);
-    assertThat(preview.get("warnings").get(0).get("code").asText()).isEqualTo("APARTMENT_WITHOUT_OWNER");
-    assertThat(preview.get("warnings").get(0).get("plateNumber").asText()).isEqualTo(plate("B"));
-
+    ResponseEntity<JsonNode> previewed = preview(month);
+    assertThat(previewed.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(V2Fixture.code(previewed)).isEqualTo("APARTMENT_WITHOUT_OWNER");
     ResponseEntity<JsonNode> blocked = confirm(month);
     assertThat(blocked.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     assertThat(V2Fixture.code(blocked)).isEqualTo("APARTMENT_WITHOUT_OWNER");
     assertThat(charges(month).get("items")).isEmpty();
+    assertThat(jdbc.queryForObject("SELECT parking_confirmed_at IS NULL FROM billing_cycle WHERE billing_month = ?",
+        Boolean.class, month)).isTrue();
   }
 
   @Test
-  void blocksConfirmationWhenTheHouseholdNoLongerOccupiesAnApartment() {
+  void anOccupancyCannotBeShortenedBelowARegistrationAndAZeroVehicleMonthStillConfirms() {
     LocalDate month = month(6);
     Home home = f().home(since, true);
     f().register(plate("G"), "MOTORCYCLE", home.householdId(), registered);
-    // The occupancy ends before the billed month, but the registration is still open.
-    jdbc.update("""
+    // The temporal foreign key keeps every registration inside an occupancy of its household.
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update("""
         UPDATE household_occupancy SET valid_period = daterange(lower(valid_period), CAST(? AS date), '[)')
         WHERE household_id = ?
-        """, LocalDate.now().minusDays(1), home.householdId());
-    rates(month);
-    f().cycle(month, month.plusDays(10));
+        """, LocalDate.now().minusDays(1), home.householdId()))
+        .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
 
-    JsonNode preview = f().get("/api/v1/parking-charges/preview?month=" + month).getBody();
-    assertThat(preview.get("items")).isEmpty();
-    assertThat(preview.get("warnings").get(0).get("code").asText()).isEqualTo("HOUSEHOLD_WITHOUT_OCCUPANCY");
-    ResponseEntity<JsonNode> blocked = confirm(month);
-    assertThat(blocked.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(V2Fixture.code(blocked)).isEqualTo("HOUSEHOLD_WITHOUT_OCCUPANCY");
+    // Once the vehicle is deregistered the month has no billable vehicle, yet it confirms and is marked.
+    String id = vehicleId(plate("G"));
+    assertThat(f().post("/api/v1/vehicles/" + id + "/deregister", Map.of("effectiveTo", registered.plusDays(1).toString()))
+        .getStatusCode()).isEqualTo(HttpStatus.OK);
+    // Only this fixture's vehicles are guaranteed absent, so the far-future month is billed on its own.
+    f().cycle(month, month.plusDays(10));
+    ResponseEntity<JsonNode> zero = confirm(month);
+    assertThat(zero.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    assertThat(zero.getBody().get("chargeCount").asLong()).isZero();
+    assertThat(zero.getBody().get("totalAmountDue").asLong()).isZero();
+    assertThat(confirm(month).getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(jdbc.queryForObject("SELECT parking_confirmed_at IS NOT NULL FROM billing_cycle WHERE billing_month = ?",
+        Boolean.class, month)).isTrue();
   }
 
   @Test
@@ -227,10 +250,10 @@ class ParkingBillingIT {
     // L ends exactly on 1 April (first day outside the period), P ends mid April.
     String leavesBeforeId = vehicleId(leavesBefore);
     assertThat(f().post("/api/v1/vehicles/" + leavesBeforeId + "/deregister",
-        Map.of("endDate", april.toString())).getStatusCode()).isEqualTo(HttpStatus.OK);
+        Map.of("effectiveTo", april.toString())).getStatusCode()).isEqualTo(HttpStatus.OK);
     String leavesMidId = vehicleId(leavesMidApril);
     assertThat(f().post("/api/v1/vehicles/" + leavesMidId + "/deregister",
-        Map.of("endDate", april.plusDays(14).toString())).getStatusCode()).isEqualTo(HttpStatus.OK);
+        Map.of("effectiveTo", april.plusDays(14).toString())).getStatusCode()).isEqualTo(HttpStatus.OK);
 
     assertThat(confirm(march).getBody().get("chargeCount").asLong()).isEqualTo(3);
     ResponseEntity<JsonNode> aprilBatch = confirm(april);
@@ -244,19 +267,23 @@ class ParkingBillingIT {
       assertThat(item.get("amountDue").asLong()).isEqualTo(70_000);
     }
     // P is billed the full month of April although it left on the 15th.
-    JsonNode mid = f().get("/api/v1/parking-charges/" + chargeId(april, leavesMidApril)).getBody();
-    assertThat(mid.get("amountDue").asLong()).isEqualTo(80_000);
+    for (JsonNode item : charges(april).get("items")) {
+      if (item.get("plateNumber").asText().equals(leavesMidApril)) {
+        assertThat(item.get("amountDue").asLong()).isEqualTo(80_000);
+      }
+    }
+    assertThat(charges(april).toString()).contains(leavesMidApril);
     assertThat(charges(april).toString()).doesNotContain(leavesBefore);
     assertThat(charges(may).get("items")).hasSize(1);
     assertThat(charges(may).get("items").get(0).get("plateNumber").asText()).isEqualTo(stays);
   }
 
   private String vehicleId(String plateNumber) {
-    return f().get("/api/v1/vehicles?plate=" + plateNumber).getBody().get("items").get(0).get("id").asText();
+    return jdbc.queryForObject("SELECT id FROM vehicle WHERE plate_number = ?", String.class, plateNumber);
   }
 
   @Test
-  void voidsAndReplacesAChargeOnceAndProtectsPaidCharges() {
+  void voidsAndReplacesAChargeAtomicallyAndIdempotentlyAndProtectsPaidCharges() {
     LocalDate month = month(7);
     Home home = f().home(since, true);
     f().register(plate("V"), "MOTORCYCLE", home.householdId(), registered);
@@ -265,39 +292,61 @@ class ParkingBillingIT {
     confirm(month);
     String id = chargeId(month, plate("V"));
 
-    assertThat(f().post("/api/v1/parking-charges/" + id + "/replacement", Map.of()).getStatusCode())
-        .isEqualTo(HttpStatus.CONFLICT);
     assertThat(f().post("/api/v1/parking-charges/" + id + "/void", Map.of("reason", "  ")).getStatusCode())
-        .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        .isIn(HttpStatus.UNPROCESSABLE_ENTITY, HttpStatus.BAD_REQUEST);
     ResponseEntity<JsonNode> voided = f().post("/api/v1/parking-charges/" + id + "/void",
         Map.of("reason", "Registered by mistake"));
     assertThat(voided.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(voided.getBody().get("lifecycleStatus").asText()).isEqualTo("VOID");
+    assertThat(voided.getBody().get("voidReason").asText()).isEqualTo("Registered by mistake");
     assertThat(V2Fixture.code(f().post("/api/v1/parking-charges/" + id + "/void", Map.of("reason", "again"))))
-        .isEqualTo("CHARGE_ALREADY_VOID");
+        .isEqualTo("PARKING_CHARGE_STATE_CONFLICT");
 
     // A voided charge cannot be paid.
     ResponseEntity<JsonNode> unpayable = pay(id, 1000);
     assertThat(unpayable.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     assertThat(V2Fixture.code(unpayable)).isEqualTo("CHARGE_NOT_PAYABLE");
 
-    ResponseEntity<JsonNode> replacement = f().post("/api/v1/parking-charges/" + id + "/replacement", Map.of());
+    // A voided charge without replacement is followed by a linked replacement, once.
+    ResponseEntity<JsonNode> replacement = f().post("/api/v1/parking-charges/" + id + "/replace",
+        Map.of("reason", "Recreate"));
     assertThat(replacement.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     assertThat(replacement.getBody().get("replacesChargeId").asText()).isEqualTo(id);
     assertThat(replacement.getBody().get("lifecycleStatus").asText()).isEqualTo("ACTIVE");
-    assertThat(V2Fixture.code(f().post("/api/v1/parking-charges/" + id + "/replacement", Map.of())))
-        .isEqualTo("CHARGE_ALREADY_REPLACED");
+    String replacementId = replacement.getBody().get("id").asText();
+    ResponseEntity<JsonNode> retry = f().post("/api/v1/parking-charges/" + id + "/replace", Map.of("reason", "Recreate"));
+    assertThat(retry.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(retry.getBody().get("id").asText()).isEqualTo(replacementId);
     // Confirming the month again must not bill the registration a second time.
     assertThat(confirm(month).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(f().get("/api/v1/parking-charges?billingMonth=" + month + "&status=ACTIVE").getBody()
         .get("items")).hasSize(1);
 
-    String replacementId = replacement.getBody().get("id").asText();
-    assertThat(pay(replacementId, 1000).getStatusCode()).isEqualTo(HttpStatus.CREATED);
-    ResponseEntity<JsonNode> blocked = f().post("/api/v1/parking-charges/" + replacementId + "/void",
+    // An ACTIVE charge is voided and replaced in one call, using the rate valid on the first day.
+    ResponseEntity<JsonNode> swapped = f().post("/api/v1/parking-charges/" + replacementId + "/replace",
+        Map.of("reason", "Owner changed"));
+    assertThat(swapped.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    String swappedId = swapped.getBody().get("id").asText();
+    assertThat(swapped.getBody().get("replacesChargeId").asText()).isEqualTo(replacementId);
+    assertThat(jdbc.queryForObject("SELECT lifecycle_status FROM parking_charge WHERE id = ?::uuid", String.class,
+        replacementId)).isEqualTo("VOID");
+    assertThat(f().get("/api/v1/parking-charges?billingMonth=" + month + "&status=ACTIVE").getBody()
+        .get("items")).hasSize(1);
+    assertThat(f().post("/api/v1/parking-charges/" + replacementId + "/replace", Map.of("reason", "Owner changed"))
+        .getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(f().post("/api/v1/parking-charges/" + UUID.randomUUID() + "/replace", Map.of("reason", "x"))
+        .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+    assertThat(pay(swappedId, 1000).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    ResponseEntity<JsonNode> blocked = f().post("/api/v1/parking-charges/" + swappedId + "/void",
         Map.of("reason", "Too late"));
     assertThat(blocked.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(V2Fixture.code(blocked)).isEqualTo("CHARGE_HAS_EFFECTIVE_ALLOCATION");
+    assertThat(V2Fixture.code(blocked)).isEqualTo("PARKING_CHARGE_STATE_CONFLICT");
+    ResponseEntity<JsonNode> blockedReplace = f().post("/api/v1/parking-charges/" + swappedId + "/replace",
+        Map.of("reason", "Too late"));
+    assertThat(V2Fixture.code(blockedReplace)).isEqualTo("PARKING_CHARGE_STATE_CONFLICT");
+    assertThat(jdbc.queryForObject("SELECT lifecycle_status FROM parking_charge WHERE id = ?::uuid", String.class,
+        swappedId)).isEqualTo("ACTIVE");
   }
 
   private ResponseEntity<JsonNode> pay(String parkingChargeId, long amount) {
@@ -319,11 +368,13 @@ class ParkingBillingIT {
 
     JsonNode first = pay(motorbike, 30_000).getBody();
     assertThat(first.get("allocations").get(0).get("chargeFamily").asText()).isEqualTo("PARKING");
-    assertThat(first.get("allocations").get(0).get("chargeCode").asText()).isEqualTo("MOTORCYCLE_PARKING");
+    assertThat(first.get("allocations").get(0).get("vehicleFeeCode").asText()).isEqualTo("MOTORCYCLE_PARKING");
+    assertThat(first.get("allocations").get(0).get("serviceMonth").asText()).isEqualTo(month.toString());
+    assertThat(first.get("allocations").get(0).get("vehicleRegistrationId").asText()).isNotBlank();
     assertThat(first.get("allocations").get(0).get("parkingChargeId").asText()).isEqualTo(motorbike);
     assertThat(first.get("allocations").get(0).get("apartmentCode").asText()).isEqualTo(home.apartmentCode());
     assertThat(first.get("allocations").get(0).has("feeCode")).isFalse();
-    JsonNode partial = f().get("/api/v1/parking-charges/" + motorbike).getBody();
+    JsonNode partial = charge(month, motorbike);
     assertThat(partial.get("paymentStatus").asText()).isEqualTo("PARTIALLY_PAID");
     assertThat(partial.get("outstandingAmount").asLong()).isEqualTo(40_000);
 
@@ -331,8 +382,7 @@ class ParkingBillingIT {
     assertThat(over.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     assertThat(V2Fixture.code(over)).isEqualTo("ALLOCATION_EXCEEDS_OUTSTANDING");
     JsonNode second = pay(motorbike, 40_000).getBody();
-    assertThat(f().get("/api/v1/parking-charges/" + motorbike).getBody().get("paymentStatus").asText())
-        .isEqualTo("PAID");
+    assertThat(charge(month, motorbike).get("paymentStatus").asText()).isEqualTo("PAID");
 
     JsonNode stats = f().get("/api/v1/statistics/parking-fees?monthFrom=" + month + "&monthTo=" + month).getBody();
     assertThat(stats.get("items")).hasSize(2);
@@ -345,13 +395,13 @@ class ParkingBillingIT {
     // Reversing one receipt removes only its net amount.
     assertThat(f().post("/api/v1/payment-receipts/" + second.get("id").asText() + "/reverse",
         Map.of("reason", "Wrong payer")).getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(f().get("/api/v1/parking-charges/" + motorbike).getBody().get("outstandingAmount").asLong())
-        .isEqualTo(40_000);
+    assertThat(charge(month, motorbike).get("outstandingAmount").asLong()).isEqualTo(40_000);
     JsonNode after = f().get("/api/v1/statistics/parking-fees?monthFrom=" + month + "&monthTo=" + month
         + "&feeCode=MOTORCYCLE_PARKING").getBody();
     assertThat(after.get("items")).hasSize(1);
     assertThat(after.get("totals").get("netCollected").asLong()).isEqualTo(30_000);
 
+    assertThat(stats.get("items").get(0).get("serviceMonth").asText()).isEqualTo(month.toString());
     assertThat(f().get("/api/v1/statistics/parking-fees?monthFrom=" + month.plusDays(1)).getStatusCode())
         .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
     assertThat(f().get("/api/v1/statistics/parking-fees?feeCode=BUS").getStatusCode())

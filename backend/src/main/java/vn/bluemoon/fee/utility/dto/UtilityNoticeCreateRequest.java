@@ -5,14 +5,15 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 import vn.bluemoon.fee.common.StrictDateDeserializer;
 import vn.bluemoon.fee.common.StrictFeeRequest;
 import vn.bluemoon.fee.common.StrictLongDeserializer;
 
+/** A provider notice; also the payload part of a replacement. Readings are whole meter units. */
 public class UtilityNoticeCreateRequest extends StrictFeeRequest {
   @NotNull
   private UUID apartmentId;
@@ -25,7 +26,7 @@ public class UtilityNoticeCreateRequest extends StrictFeeRequest {
   private LocalDate serviceMonth;
 
   @NotBlank
-  @Size(max = 128)
+  @Size(max = 120)
   private String provider;
 
   @Size(max = 128)
@@ -35,17 +36,15 @@ public class UtilityNoticeCreateRequest extends StrictFeeRequest {
   @Positive
   @Max(1_000_000_000_000L)
   @JsonDeserialize(using = StrictLongDeserializer.class)
-  private Long amountVnd;
+  private Long amount;
 
-  @NotNull
-  @JsonDeserialize(using = StrictDateDeserializer.class)
-  private LocalDate dueDate;
+  @PositiveOrZero
+  @JsonDeserialize(using = StrictLongDeserializer.class)
+  private Long readingFrom;
 
-  private BigDecimal readingFrom;
-
-  private BigDecimal readingTo;
-
-  private UUID replacesNoticeId;
+  @PositiveOrZero
+  @JsonDeserialize(using = StrictLongDeserializer.class)
+  private Long readingTo;
 
   public UUID getApartmentId() {
     return apartmentId;
@@ -87,43 +86,27 @@ public class UtilityNoticeCreateRequest extends StrictFeeRequest {
     this.providerReference = providerReference;
   }
 
-  public Long getAmountVnd() {
-    return amountVnd;
+  public Long getAmount() {
+    return amount;
   }
 
-  public void setAmountVnd(Long amountVnd) {
-    this.amountVnd = amountVnd;
+  public void setAmount(Long amount) {
+    this.amount = amount;
   }
 
-  public LocalDate getDueDate() {
-    return dueDate;
-  }
-
-  public void setDueDate(LocalDate dueDate) {
-    this.dueDate = dueDate;
-  }
-
-  public BigDecimal getReadingFrom() {
+  public Long getReadingFrom() {
     return readingFrom;
   }
 
-  public void setReadingFrom(BigDecimal readingFrom) {
+  public void setReadingFrom(Long readingFrom) {
     this.readingFrom = readingFrom;
   }
 
-  public BigDecimal getReadingTo() {
+  public Long getReadingTo() {
     return readingTo;
   }
 
-  public void setReadingTo(BigDecimal readingTo) {
+  public void setReadingTo(Long readingTo) {
     this.readingTo = readingTo;
-  }
-
-  public UUID getReplacesNoticeId() {
-    return replacesNoticeId;
-  }
-
-  public void setReplacesNoticeId(UUID replacesNoticeId) {
-    this.replacesNoticeId = replacesNoticeId;
   }
 }

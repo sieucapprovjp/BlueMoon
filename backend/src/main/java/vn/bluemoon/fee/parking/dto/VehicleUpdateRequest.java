@@ -3,14 +3,12 @@ package vn.bluemoon.fee.parking.dto;
 import jakarta.validation.constraints.Size;
 import vn.bluemoon.fee.common.StrictFeeRequest;
 
+/** Partial update; at least one field is required (checked by the service). */
 public class VehicleUpdateRequest extends StrictFeeRequest {
-  @Size(max = 32)
+  @Size(max = 64)
   private String plateNumber;
 
   private String vehicleType;
-
-  @Size(max = 255)
-  private String description;
 
   public String getPlateNumber() {
     return plateNumber;
@@ -26,13 +24,5 @@ public class VehicleUpdateRequest extends StrictFeeRequest {
 
   public void setVehicleType(String vehicleType) {
     this.vehicleType = vehicleType;
-  }
-
-  public String getDescription() {
-    return description;
-  }
-
-  public void setDescription(String description) {
-    this.description = description;
   }
 }

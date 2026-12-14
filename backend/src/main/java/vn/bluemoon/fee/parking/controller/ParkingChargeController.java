@@ -19,9 +19,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.bluemoon.fee.billing.dto.ChargeVoidRequest;
-import vn.bluemoon.fee.parking.dto.ParkingChargeBatchResponse;
-import vn.bluemoon.fee.parking.dto.ParkingChargeConfirmRequest;
+import vn.bluemoon.fee.parking.dto.ParkingChargeConfirmResponse;
 import vn.bluemoon.fee.parking.dto.ParkingChargeListResponse;
+import vn.bluemoon.fee.parking.dto.ParkingChargeMonthRequest;
 import vn.bluemoon.fee.parking.dto.ParkingChargePreviewResponse;
 import vn.bluemoon.fee.parking.dto.ParkingChargeResponse;
 import vn.bluemoon.fee.parking.service.ParkingBillingService;
@@ -39,52 +39,46 @@ public class ParkingChargeController {
     this.charges = charges;
   }
 
-  @GetMapping("/preview")
-  @Operation(operationId = "previewParkingCharges", summary = "Preview a month of parking charges")
+  @PostMapping("/preview")
+  @Operation(operationId = "previewParkingCharges", summary = "Preview parking charges for a month")
   public ResponseEntity<ParkingChargePreviewResponse> preview(
-      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate month) {
-    return ResponseEntity.ok(billing.preview(month));
+      @Valid @RequestBody ParkingChargeMonthRequest request) {
+    return ResponseEntity.ok(billing.preview(request.getBillingMonth()));
+  }
+
+  @PostMapping("/confirm")
+  @Operation(operationId = "confirmParkingCharges", summary = "Confirm parking charges for a month")
+  public ResponseEntity<ParkingChargeConfirmResponse> confirm(
+      @Valid @RequestBody ParkingChargeMonthRequest request) {
+    ParkingBillingService.Confirmation confirmation = billing.confirm(request.getBillingMonth());
+    return ResponseEntity.status(confirmation.created() ? HttpStatus.CREATED : HttpStatus.OK)
+        .body(confirmation.body());
   }
 
   @GetMapping
   @Operation(operationId = "listParkingCharges", summary = "List parking charges")
   public ResponseEntity<ParkingChargeListResponse> list(
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate billingMonth,
-      @RequestParam(required = false) String feeCode,
       @RequestParam(required = false) String status,
-      @RequestParam(required = false) String paymentStatus,
       @RequestParam(required = false) UUID apartmentId,
       @RequestParam(required = false) UUID householdId,
       @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
-    return ResponseEntity.ok(charges.list(billingMonth, feeCode, status, paymentStatus, apartmentId,
-        householdId, pageable));
-  }
-
-  @PostMapping
-  @Operation(operationId = "confirmParkingCharges", summary = "Confirm a month of parking charges")
-  public ResponseEntity<ParkingChargeBatchResponse> confirm(
-      @Valid @RequestBody ParkingChargeConfirmRequest request) {
-    ParkingBillingService.Confirmation confirmation = billing.confirm(request);
-    return ResponseEntity.status(confirmation.created() ? HttpStatus.CREATED : HttpStatus.OK)
-        .body(confirmation.batch());
-  }
-
-  @GetMapping("/{id}")
-  @Operation(operationId = "getParkingCharge", summary = "Get one parking charge")
-  public ResponseEntity<ParkingChargeResponse> get(@PathVariable UUID id) {
-    return ResponseEntity.ok(charges.get(id));
+    return ResponseEntity.ok(charges.list(billingMonth, status, apartmentId, householdId, pageable));
   }
 
   @PostMapping("/{id}/void")
-  @Operation(operationId = "voidParkingCharge", summary = "Void an active parking charge")
+  @Operation(operationId = "voidParkingCharge", summary = "Void an unallocated parking charge")
   public ResponseEntity<ParkingChargeResponse> voidCharge(@PathVariable UUID id,
       @Valid @RequestBody ChargeVoidRequest request) {
-    return ResponseEntity.ok(charges.voidCharge(id, request));
+    return ResponseEntity.ok(charges.voidCharge(id, request.getReason()));
   }
 
-  @PostMapping("/{id}/replacement")
-  @Operation(operationId = "createReplacementParkingCharge", summary = "Recreate a voided parking charge")
-  public ResponseEntity<ParkingChargeResponse> replacement(@PathVariable UUID id) {
-    return ResponseEntity.status(HttpStatus.CREATED).body(charges.createReplacement(id));
+  @PostMapping("/{id}/replace")
+  @Operation(operationId = "replaceParkingCharge", summary = "Atomically replace a parking charge")
+  public ResponseEntity<ParkingChargeResponse> replace(@PathVariable UUID id,
+      @Valid @RequestBody ChargeVoidRequest request) {
+    ParkingChargeService.Replacement replacement = charges.replace(id, request.getReason());
+    return ResponseEntity.status(replacement.created() ? HttpStatus.CREATED : HttpStatus.OK)
+        .body(replacement.charge());
   }
 }
