@@ -9,6 +9,12 @@ import type {
   UtilityChargeStatistics,
   UtilityChargeStatisticsQuery,
 } from '../types/statistics'
+import type {
+  ParkingFeeStatistics,
+  ParkingFeeStatisticsQuery,
+  UtilityChargeStatistics,
+  UtilityChargeStatisticsQuery,
+} from '../types/v2Statistics'
 
 const BASE_PATH = '/api/v1/statistics'
 

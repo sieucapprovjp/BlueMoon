@@ -4,10 +4,9 @@
 
 - Drafted and decided 2026-12-14. Decisions D1–D8 are approved by the project owner, and the
   requirement change is recorded in PRD §5.2/§6.4/§8.7/§9.7–9.8 and ADR-016 through ADR-018.
-  Implemented on branch `feature/v2-fee-management` (2026-12-14) and awaiting leader review;
-  see [Implementation Record](#implementation-record). The plan still needs a merged PR.
-- Owner: to be assigned by the project leader (suggested: lane F and lane G under
-  [`team_plan.md`](../team_plan.md), see [Lanes And Waves](#lanes-and-waves)).
+  The project owner confirmed htran will execute both lanes and approved a v2-only self-review
+  exception for this solo implementation.
+- Owner: htran for lanes F and G; see [Lanes And Waves](#lanes-and-waves).
 - Requirements: `US-V2-001`, `US-V2-002`, `FR-V2-001` through `FR-V2-011`
   ([PRD](../../product/prd.md) §5.2, §6.4, §8.7, §9.7–9.8).
 - Sources: [PRD](../../product/prd.md), [use cases](../../product/use_cases.md),
@@ -19,19 +18,18 @@
 
 ## Baseline
 
-v1.0 is implemented on `main` across lanes A–E. The v2.0 scope is approved (PRD §5.2), so the
-gate in [Milestone W0](#milestone-w0--requirement-change-gate-blocks-everything) is closed and
-contract work may start.
+v1.0 is implemented on `main` across lanes A–E. The v2.0 scope is approved (PRD §5.2), and the
+W0 requirement gate is closed; W1 contract work may start.
 
-Two repository facts the plan depends on:
+Repository facts the plan depends on:
 
 1. **Open question 5 is answered (2026-12-14).** The project owner confirmed the car parking fee
    is **1,200,000 VND/vehicle/month**; PRD §6.4 records the confirmed amount, `FR-V2-003` is
    clarified, and the open question is closed. The car rate no longer blocks the contract.
-2. **The migration ledger is behind the working tree.** `V7__add_household_representative_accounts.sql`
-   exists but the [Migration Reservation Ledger](../../architecture/database_schema.md) ends at
-   `V6`. That row must be added when `V7` merges, and the first v2 migration then reserves the
-   next free number (`V8`). Do not reuse or renumber `V7`.
+2. **Migration order is reserved.** `V7` is merged and the
+   [Migration Reservation Ledger](../../architecture/database_schema.md) reserves `V8` for
+   parking and utility charges. Complete the V8 schema documentation and contract work before
+   implementing the migration; do not reserve another number or renumber either migration.
 
 ## Milestone W0 — Requirement Change Gate (Blocks Everything)
 
@@ -47,7 +45,7 @@ Owner: project leader, with the plan owner drafting the text. **Complete 2026-12
    (multi-family receipts) are accepted.
 4. ~~**Update `use_cases.md` and `use_case_diagram.puml`**~~ — done: the v2.0 section is marked
    approved and remains visually separated from v1.0.
-5. **Update `tasks.md`** with the lane F/G items — added on 2026-12-14.
+5. **Update `tasks.md`** with the lane F/G item — added on 2026-12-14.
 
 **Exit criterion:** satisfied. The PRD, ADRs, and use cases describe v2.0 behavior with no open
 blocker, so contract work (W1) may start.
@@ -55,18 +53,18 @@ blocker, so contract work (W1) may start.
 ## Decision Packet For The Project Leader
 
 All eight decisions were answered by the project owner (htran) on 2026-12-14. They are recorded
-as ADR-016, ADR-017, and ADR-018. No decision below still blocks a milestone; the remaining gate
-is the PRD text change itself (W0 items 2–5).
+as ADR-016, ADR-017, and ADR-018. W0 is complete; no PRD text change remains as a gate. W1
+contract work may start.
 
 | # | Decision | Answer (2026-12-14) |
 | --- | --- | --- |
 | D1 | Exact car parking fee intended by `1.200.000 nghìn đồng/xe/một tháng` | **1,200,000 VND/vehicle/month** (1.2 million, not 1.2 billion); PRD §6.4 and `FR-V2-003` updated |
 | D2 | Who owes a parking fee | **The apartment owner**, following ADR-008. The charge snapshots the apartment, its owner on the first day of the month, and the household occupancy that identifies the apartment |
-| D3 | Utility charge basis | One notice per apartment, provider, utility type, and service month, entered by staff, **storing meter readings**; no building-wide split and no provider integration |
+| D3 | Utility charge basis | One notice per apartment, provider, utility type, and service month, entered by staff; **the charge equals the notice amount**; meter readings where metered; no building-wide split and no provider integration |
 | D4 | Combined receipts | **One receipt may settle mandatory, parking, and utility charges**; contribution receipts stay separate (`FR-PAY-005` intent preserved) |
 | D5 | Mid-month proration | **No proration**: a vehicle active on the first day of the month is billed for the full month (mirrors invariant 5) |
 | D6 | Vehicle identity and limits | Plate normalized (uppercase, no spaces) and **unique system-wide while active**; `MOTORCYCLE`/`CAR`; **no per-household cap** |
-| D7 | When utility charges are posted | **On notice entry**, idempotent on `(apartment, utilityType, serviceMonth, provider)`, independent of `billing_cycle` confirmation |
+| D7 | When utility charges are posted | **On notice entry**, exact-amount and idempotent for the active `(apartment, utilityType, serviceMonth, provider)` key, independent of `billing_cycle` confirmation; corrections use an explicit replacement chain |
 | D8 | Resident-portal visibility | **Read-only parking and utility charges** in the ADR-019 portal, extending `FR-AUTH-017`/`FR-AUTH-018` |
 
 ## Scope
@@ -87,8 +85,8 @@ payment gateways, mobile app, government integration, and resident self-service 
 
 ## Target Data Model (`V8`+)
 
-Sketch only; the approved shape is written into `database_schema.md` before the migration is
-reserved. All tables follow existing conventions: `uuid` PK via UUIDv7, `timestamptz` audit
+Sketch only; the approved shape is written into `database_schema.md` before the reserved migration
+is implemented. All tables follow existing conventions: `uuid` PK via UUIDv7, `timestamptz` audit
 columns with `created_by`/`updated_by` where a human action exists, no hard deletes, and
 temporal ranges guarded by `WITHOUT OVERLAPS` where overlap is invalid.
 
@@ -98,15 +96,17 @@ temporal ranges guarded by `WITHOUT OVERLAPS` where overlap is invalid.
 | `vehicle_registration` | Temporal link vehicle → `household` and its covering `household_occupancy` | `valid_period WITHOUT OVERLAPS` per vehicle; registration only inside occupancy |
 | `vehicle_fee_rate` | Effective-dated per-vehicle rate per code | `UNIQUE (fee_code, valid_months WITHOUT OVERLAPS)`; positive whole VND; no seeding; source amounts are `MOTORCYCLE_PARKING` 70,000 and `CAR_PARKING` 1,200,000 VND/vehicle/month |
 | `parking_charge` | Monthly charge per active registration, owed by the apartment owner | Unique active charge on `(billing_cycle_id, vehicle_registration_id, fee_code)`; snapshots apartment, `owner_person_id` at month start, registration/household reference, rate, and amount; `ACTIVE`/`VOID`; `replaces_charge_id` |
-| `utility_notice` | Provider notice for one apartment and service month | Unique `(apartment_id, utility_type, service_month, provider)`; positive amount; `reading_from`/`reading_to` when the utility is metered; append-only with a `VOID` correction path |
-| `utility_charge` | Collectable charge derived from a notice, owed by the apartment owner | Unique active charge per notice; snapshots apartment, `owner_person_id` at posting, amount; `ACTIVE`/`VOID`; `replaces_charge_id` |
+| `utility_notice` | Provider notice for one apartment and service month | `ACTIVE`/`VOID`; partial unique index on `(apartment_id, utility_type, service_month, provider)` for `ACTIVE` rows; positive amount; readings where metered; immutable after posting except `ACTIVE` → `VOID`; unique `replaces_notice_id` links a replacement to its predecessor |
+| `utility_charge` | Collectable charge derived from a notice, owed by the apartment owner | Exactly one active charge per active notice; partial unique index on `utility_notice_id` for `ACTIVE` charges; amount equals notice amount; snapshots apartment and `owner_person_id` at posting; `ACTIVE`/`VOID`; `replaces_charge_id` |
 
-Schema decisions (closed 2026-12-14, recorded in ADR-018):
+Schema decisions (closed 2026-12-14, recorded in ADR-016 and ADR-018):
 
 - **Allocation reuse (D4).** `payment_allocation.mandatory_charge_id` is a single `NOT NULL` FK.
-  Add `charge_family` plus nullable `parking_charge_id`/`utility_charge_id` columns with a `CHECK`
-  that exactly one family column is present, and make `mandatory_charge_id` nullable. One receipt,
-  one reversal, and one statistics family stay intact.
+  Add `charge_family` plus nullable `parking_charge_id`/`utility_charge_id` columns, make
+  `mandatory_charge_id` nullable, and enforce with a `CHECK` that exactly one target FK is
+  non-null and matches `charge_family`. Preserve one `(receipt, target charge)` allocation per
+  family and backfill existing rows as `MANDATORY`. One receipt, one reversal, and one statistics
+  family stay intact.
 - **Receipt numbering.** Reuse the `PAY` sequence so one receipt can pay any non-contribution
   family. No per-family numbering in v2.0.
 - **Vehicle rates in `fee_rate`?** No. `fee_rate.rate_vnd_per_square_meter` is per m², so parking
@@ -118,10 +118,19 @@ Schema decisions (closed 2026-12-14, recorded in ADR-018):
   identifies the billed apartment; the household is a reference, never the debtor.
 - **No proration (D5).** Generation considers only registrations covering the first day of the
   month. Ending a registration mid-month does not refund or reduce the month's charge.
-- **Notice uniqueness (D7).** Posting is immediate and idempotent; a corrected notice is voided
-  and replaced rather than edited, matching the charge replacement pattern.
+- **Empty-month confirmation.** Extend `billing_cycle` with a nullable parking confirmation
+  timestamp and actor. Lock the cycle row and set the pair atomically with generated charges, even
+  when there are no eligible registrations; subsequent calls return the original empty result.
+- **Notice uniqueness and correction (D7).** Posting is immediate and idempotent for the active
+  business key when the request payload is identical; a different payload conflicts. A replacement
+  has the same key, references its predecessor through `replaces_notice_id`, and leaves only one
+  active notice in the chain. Replacement atomically voids an active predecessor and its
+  unallocated charge, or follows a previously voided notice with no replacement, then creates the
+  new notice/charge pair. Retries with the same payload for the same predecessor return that
+  replacement; a different payload conflicts. A utility charge cannot be voided separately from
+  its notice.
 
-New cross-row invariants to add to `database_schema.md` (continue the numbering after 10):
+New cross-row invariants in `database_schema.md` (continuing the numbering after 10):
 
 1. A parking charge requires an active vehicle registration covering the first day of the
    billing month, the apartment/household occupancy of that day, and a non-retired apartment with
@@ -129,11 +138,13 @@ New cross-row invariants to add to `database_schema.md` (continue the numbering 
 2. A parking charge amount equals the `vehicle_fee_rate` snapshot valid on the first day of the
    month; it is immutable after creation and is never prorated.
 3. A utility charge requires a non-void notice and an active apartment owner on the posting date;
-   it never exceeds the notice amount.
+   its amount equals the notice amount.
 4. A charge from the new families is voidable only while no non-reversed allocation remains, and
-   a replacement references a voided charge of the same family, month, and subject.
-5. A reversed receipt contributes zero to every new statistic, and one receipt may allocate across
-   mandatory, parking, and utility charges but never across a contribution receipt.
+   a replacement references a voided charge of the same family, month, and subject. Utility notice
+   replacement also preserves the notice business key and predecessor chain.
+5. `charge_family` matches exactly one allocation target FK; one receipt may allocate across
+   mandatory, parking, and utility charges but never across a contribution receipt. Reversed
+   receipts contribute zero to every new statistic.
 
 ## Target API Contract
 
@@ -151,15 +162,16 @@ another lane (contract-first rule). All operations declare `bearerAuth` and requ
 | POST | `/api/v1/vehicles/{id}/deregister` | `deregisterVehicle` | Closes the registration period, never deletes |
 | GET/POST | `/api/v1/vehicle-fee-rates` | `listVehicleFeeRates`, `createVehicleFeeRate` | Month-bounded, no overlap |
 | POST | `/api/v1/vehicle-fee-rates/{id}/close` | `closeVehicleFeeRate` | Same semantics as `closeFeeRate` |
-| POST | `/api/v1/parking-charges/preview` | `previewParkingCharges` | Computed, not persisted |
-| POST | `/api/v1/parking-charges/confirm` | `confirmParkingCharges` | Idempotent per month |
+| POST | `/api/v1/parking-charges/preview` | `previewParkingCharges` | Computed, not persisted; works before cycle confirmation |
+| POST | `/api/v1/parking-charges/confirm` | `confirmParkingCharges` | Requires an existing confirmed billing cycle; idempotent per month |
 | GET | `/api/v1/parking-charges` | `listParkingCharges` | Filter by month, household, apartment, status |
 | POST | `/api/v1/parking-charges/{id}/void` | `voidParkingCharge` | Reasoned, no effective allocation |
-| GET/POST | `/api/v1/utility-notices` | `listUtilityNotices`, `createUtilityNotice` | Idempotent on apartment/type/month/provider |
+| POST | `/api/v1/parking-charges/{id}/replace` | `replaceParkingCharge` | Atomic; same month/registration/code; uses first-day owner/rate; links `replaces_charge_id`; idempotent on predecessor; rejects effective allocations |
+| GET/POST | `/api/v1/utility-notices` | `listUtilityNotices`, `createUtilityNotice` | Idempotent for an identical payload on an active apartment/type/month/provider key; payload mismatch is `409` |
 | GET | `/api/v1/utility-notices/{id}` | `getUtilityNotice` | |
 | POST | `/api/v1/utility-notices/{id}/void` | `voidUtilityNotice` | Reasoned; voids the derived charge too |
+| POST | `/api/v1/utility-notices/{id}/replace` | `replaceUtilityNotice` | Atomic notice/charge replacement; same key, linked predecessor, accepts active or void predecessor with no prior replacement; retries must match payload; rejects effective allocations |
 | GET | `/api/v1/utility-charges` | `listUtilityCharges` | Filter by month, apartment, type, status |
-| POST | `/api/v1/utility-charges/{id}/void` | `voidUtilityCharge` | Reasoned, no effective allocation |
 | GET | `/api/v1/statistics/parking-fees` | `getParkingFeeStatistics` | Due, net collected, outstanding, rate |
 | GET | `/api/v1/statistics/utility-charges` | `getUtilityChargeStatistics` | Same metrics per utility type |
 | GET | `/api/v1/resident/charges` | resident read model | Extends the ADR-019 portal (D8) |
@@ -177,9 +189,14 @@ targets from D4. Error mapping stays the existing scheme: `400 MALFORMED_REQUEST
   `vn.bluemoon.fee.utility`. Collection changes stay inside `vn.bluemoon.fee.collection`.
 - Reuse the E2 pattern: date/month validation in the service, exclusion constraints authoritative
   in PostgreSQL, `JdbcTemplate` where generated ranges or month keys are involved.
-- Generation transactions lock the month, read active registrations and posted notices, snapshot
-  rate/amount/subject, and create charges atomically; confirmation is idempotent on the unique
-  month key.
+- Parking generation locks the billing month, reads active registrations and effective rates,
+  snapshots the owner and amount, and creates charges atomically; confirmation is idempotent on
+  the month key.
+- Utility posting/replacement locks the notice chain and its charge/allocation state, verifies the
+  exact notice amount and owner snapshot, then writes the notice/charge pair atomically. Identical
+  retries return the existing active notice or replacement; conflicting payloads return `409`.
+- Receipt allocation locks all target charges in a stable order and validates each family,
+  allocation total, and remaining balance in one transaction.
 - Audit columns are written from the signed-in account (never nullable for new rows), matching
   the post-A6 rule in `database_schema.md`.
 - `SecurityConfig` gets the new protected patterns; no `permitAll` development rule is added.
@@ -190,7 +207,9 @@ targets from D4. Error mapping stays the existing scheme: `400 MALFORMED_REQUEST
   dialog, plate validation mirroring the backend normalizer.
 - `src/features/parking-fee`: rate list/create/close, monthly preview and confirm wizard,
   charge list with void and replacement.
-- `src/features/utility-charge`: notice entry with readings, notice list, charge list with void.
+- `src/features/utility-charge`: notice entry with readings, notice list and detail, explicit
+  notice void/replace actions, and a charge list showing lifecycle/payment state without a
+  charge-level void action.
 - Extend `src/features/billing` (wizard and charge list), `src/features/payment-receipt`
   (allocation picker for the new families), `src/features/statistics` (two new panels), and the
   resident portal section (D8).
@@ -201,25 +220,27 @@ targets from D4. Error mapping stays the existing scheme: `400 MALFORMED_REQUEST
 
 Two new lanes keep the fee invariants with one owner and the household boundary reviewable:
 
-| Lane | Scope | Suggested owner | Suggested reviewer |
+| Lane | Scope | Owner | Review |
 | --- | --- | --- | --- |
-| F | Vehicles, parking rates, parking charges, billing integration | htran (E1–E3 owner continues the fee model) | Hùng Lâm (B, household/apartment boundary) |
-| G | Utility notices, utility charges, statistics and portal additions | Nguyễn Huy Hoàng (D + E4) | Khánh Phùng (C, household/occupancy coverage) |
+| F | Vehicles, parking rates, parking charges, billing integration | htran (confirmed by project owner) | htran self-review under the approved v2-only exception |
+| G | Utility notices, utility charges, statistics and portal additions | htran (confirmed by project owner) | htran self-review under the approved v2-only exception |
 
-Assignments are a recommendation; the project leader confirms them in W0.
+The same owner will execute and self-review both lanes sequentially. This exception is limited to
+the v2.0 delivery; contract tests, integration tests, and CI remain mandatory.
 
 | Wave | Work | Gate |
 | --- | --- | --- |
-| 0 | Decisions D1–D8, PRD scope change, ADR-016/017/018, use cases, ledger fix | Leader approves; PRD §15 rule satisfied |
-| 1 (parallel) | Contract PRs for lane F and lane G; `contracts/tests` cases | Cross-lane review approval |
-| 2 | Schema doc update, reserve `V8`, migration for the six tables + allocation change, `DatabaseSchemaIT` | Ledger entry merged; clean-schema and sequential upgrade pass |
-| 3 (parallel) | Backend F and backend G with unit, web, and PostgreSQL integration tests | Wave 2 migrations merged |
-| 4 (parallel) | Frontend F and frontend G | Wave 3 endpoints deployed locally |
-| 5 | Statistics, resident portal, cross-lane flow test (`ParkingUtilityFlowIT`) | Waves 3–4 green |
-| 6 | Review, docs, `tasks.md`, verification record | Both lanes' reviewers approve |
+| 0 (complete) | Approve decisions D1–D8; update PRD, ADRs, use cases and migration ledger; confirm htran as owner and approve the v2 self-review exception | Complete |
+| 1 | Define and self-review F, G, and shared receipt-allocation contracts; add contract tests | Contract tests pass and changes are ready for implementation |
+| 2 | Complete V8 schema documentation and implement the six tables plus allocation change | Wave 1 contract self-review and tests pass under the approved v2-only exception; clean-schema and sequential V1–V8 upgrade pass |
+| 3 | Implement shared multi-family receipt allocation and backend invariants | Allocation/FK-family and financial integration tests pass |
+| 4 | Implement lane F backend: vehicles, rates, parking preview/confirmation, charge lifecycle | Focused unit, web, and PostgreSQL integration tests pass |
+| 5 | Implement lane G backend: notices, exact-amount charges, void/replacement chain | Focused unit, web, and PostgreSQL integration tests pass |
+| 6 | Implement frontend F, then G; complete receipt allocation UI, statistics, and resident portal | Feature tests, typecheck, lint, and build pass |
+| 7 | Run `ParkingUtilityFlowIT`, owner self-review, documentation updates, and full verification | CI and documented verification are green |
 
-Lane G depends on lane F only for shared collection changes (D4); otherwise the lanes are
-independent and can run in parallel after wave 2.
+Lanes F and G have no domain dependency on each other; both depend on the shared lane E receipt
+allocation changes. With one owner, implement them sequentially after that shared foundation.
 
 ## Testing And Verification
 
@@ -244,8 +265,11 @@ Required coverage:
 
 - Contract tests for every new operation, security declaration, filter, and conflict response.
 - Integration tests for registration overlap, mid-month rules (D5), generator idempotence,
-  missing occupancy coverage, notice duplication, void/replacement chains, combined receipts,
-  and reversals affecting the new statistics.
+  missing occupancy coverage, rejection when the mandatory billing cycle is not confirmed,
+  parking replacement atomicity/idempotency and allocation guard,
+  exact utility-notice amount, one active notice per key, idempotent replacement on the same key,
+  rejection when the prior charge has an effective allocation, notice/charge atomic voiding,
+  allocation-family/FK mismatch, combined receipts, and reversals affecting the new statistics.
 - `DatabaseSchemaIT` clean-schema plus sequential `V1` → … → `V8` upgrade.
 - Frontend tests for validation helpers, list filters, wizard steps, and dialogs.
 
@@ -257,7 +281,7 @@ Required coverage:
 - `docs/architecture/database_schema.md` — entities, invariants 11+, migration ledger `V7`/`V8`.
 - `docs/architecture/api.md` — new route families and security notes.
 - `docs/architecture/frontend.md` — new feature modules and the resident-portal extension.
-- `docs/project/team_plan.md` and `docs/project/tasks.md` — lanes F/G, waves, backlog and done
+- `docs/project/team_plan.md` and `docs/project/tasks.md` — lanes F/G, owner, waves, backlog and done
   entries.
 - `contracts/openapi.yaml` — the contract itself.
 
@@ -269,7 +293,7 @@ Required coverage:
 | Owner-liable parking charges are registered by a tenant household, so the payer and the registrant differ | Collection friction, disputed charges | Charge detail shows registrant household and billed owner; receipt payer fields stay free-text; UI copy states owner liability |
 | Reusing `payment_allocation` for new families weakens ADR-008 invariants | Financial correctness regression | ADR-018 plus `CHECK` constraints and an integration test per invariant |
 | Utilities arrive after the monthly cycle is confirmed | Partial months in reports | Charges keyed by service month, independent of cycle confirmation (D7) |
-| New migrations conflict with in-flight `V7` work | Schema drift | Reserve `V8` in the ledger only after `V7` merges; never renumber |
+| V8 implementation drifts from its existing reservation or the contract | Schema drift | Reconfirm the V8 ledger entry and W1 contract before migration; never renumber or reuse versions |
 | Scope creep toward provider integration | Missed date, unapproved scope | PRD §5.3 stays authoritative; provider integration needs a separate decision |
 
 ## Exit Criteria
@@ -278,33 +302,3 @@ The plan is complete when PRD §15 is satisfied (PRD and ADRs changed first), bo
 merged with green CI, `DatabaseSchemaIT` proves the `V8` upgrade on PostgreSQL 18, the four
 verification command groups pass, the resident portal shows the new charges, and `tasks.md`
 records the delivered work with a plan reference.
-
-## Implementation Record
-
-Delivered on `feature/v2-fee-management` in one pull request (base `3e2e99e`, the `main` head when
-the work started). The order followed PRD → ADR-020 → database schema → OpenAPI → backend → tests
-→ frontend → documentation.
-
-Deviations from the plan above, each deliberate:
-
-| Plan said | Delivered | Reason |
-| --- | --- | --- |
-| Packages `vn.bluemoon.vehicle` and `vn.bluemoon.utility` | `vn.bluemoon.fee.parking` and `vn.bluemoon.fee.utility` | Both lanes reuse the fee module's `FeeException`, actor and settlement rules; a separate root package would duplicate them. |
-| Resident endpoint `/resident/charges` | Existing `/api/v1/resident/portal` gained `parkingCharges` and `utilityCharges` | One round trip and no new role rules; the portal remains read-only (FR-V2-011). |
-| Standalone utility-charge void | Void and replacement happen on the notice; the charge follows it | A charge always mirrors exactly one notice (ADR-020), so a second void path could drift. |
-| Parking confirmation may create the cycle | Confirmation requires an existing mandatory billing cycle (`409 BILLING_CYCLE_NOT_CONFIRMED`) | The parking batch shares the cycle's due date; creating a cycle implicitly would hide the mandatory-fee review. |
-| Seed 70,000 VND (and the car rate) as defaults | No parking rate is seeded; staff enter both rates (`/parking-rates`) | FR-V2-006 forbids hardcoded or seeded values; `OperatingRateInitializer` is untouched. |
-
-FR-V2-003 note: the task brief treated the car fee as unconfirmed, but PRD §6.4 and ADR-016
-already record the project owner's 2026-12-14 confirmation of 1,200,000 VND/vehicle/month. The code
-holds no amount; the leader should re-verify the figure before staff enter the first car rate.
-
-Verification (2026-12-14, JDK 21 local runtime with Java 17 target, PostgreSQL 18 in Docker, Node 24):
-
-- `python -m unittest discover -s contracts/tests`: 76 tests pass.
-- `bash scripts/backend.sh verify` against an isolated `bluemoon_test` database with
-  `APP_FEE_DEFAULT_RATES_ENABLED=false`: 290 unit/web tests and 159 integration tests pass (1 skipped:
-  `BootstrapIT` skips when accounts already exist).
-- Frontend: `npm run typecheck`, `lint`, `format:check`, `test` (316 tests in 61 files), `build`
-  all pass.
-- Not run: browser/end-to-end checks against a running stack (no E2E suite exists in the repository).

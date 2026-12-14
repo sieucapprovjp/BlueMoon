@@ -454,8 +454,10 @@ PRD §5.2 defers monthly parking-fee management to v2.0, and `FR-V2-001`/`FR-V2-
 - A registration is a temporal link to a household and to the `household_occupancy` covering its period, so the billed apartment is always the apartment the household occupies.
 - Parking rates are effective-dated per fee code with no overlap, no seeding, and no hard delete, mirroring `fee_rate`. `MOTORCYCLE_PARKING` is 70,000 and `CAR_PARKING` is 1,200,000 VND/vehicle/month in the source; both remain configurable.
 - Parking charges are owner-liable under ADR-008: each charge snapshots the apartment, its owner on the first day of the billing month, the registration, the rate, and the amount. The registrant household is displayed but never becomes the debtor.
-- Parking confirmation reuses `billing_cycle` as the month key and is idempotent per month; preview is computed and not persisted.
+- Parking confirmation requires an existing confirmed `billing_cycle`, reuses it as the month key, and is idempotent per month; preview is computed and not persisted and may run before the cycle is confirmed. V9 adds nullable `parking_confirmed_at` and `parking_confirmed_by` fields to `billing_cycle`. Confirmation locks the cycle row and sets both fields even when the month has zero eligible vehicles, so retries cannot pick up registrations added after the original confirmation.
+- V9 adds nullable `parking_confirmed_at` and `parking_confirmed_by` fields to `billing_cycle`. Confirmation locks the cycle row and sets both fields even when the month has zero eligible vehicles, so retries cannot pick up registrations added after the original confirmation.
 - No proration: a registration covering the first day of the month is billed for the whole month, and ending a registration mid-month neither refunds nor reduces that month.
+- A parking charge may be voided only when it has no non-reversed allocation. A dedicated atomic replacement operation voids the old charge and creates a linked replacement for the same month, registration, and fee code, using the rate and owner valid on the first day. Repeating the operation for the same charge is idempotent.
 - Parking fee codes use their own enum and never enter `FeeCode`, which drives per-square-meter validation and the mandatory billing loop.
 
 ### Consequences
@@ -479,10 +481,12 @@ v2.0 needs one migration, a new backend package, contract operations, and fronte
 
 ### Decision
 
-- Use option 2. A `utility_notice` is unique per `(apartment, utilityType, serviceMonth, provider)` and stores the notice amount, an optional provider reference, and `reading_from`/`reading_to` for metered utilities.
+- Use option 2. A `utility_notice` is keyed by `(apartment, utilityType, serviceMonth, provider)` and stores the notice amount, an optional provider reference, and `reading_from`/`reading_to` for metered utilities. Only one notice for that key may be active; voided notices remain as history.
 - Utility types are fixed at `ELECTRICITY`, `WATER`, and `INTERNET` for v2.0.
-- A notice immediately creates one owner-liable `utility_charge` in the same transaction. Posting is idempotent on the notice key and independent of `billing_cycle` confirmation, so a late notice does not require reopening a cycle.
-- Notices are append-only. A correction voids the notice and its unallocated charge and creates a replacement; no in-place editing of an amount that may already be partly paid.
+- A notice immediately creates one owner-liable `utility_charge` in the same transaction, with an amount exactly equal to the notice amount. An identical request for an active notice key is idempotent; a different payload for that key conflicts and must use the replacement flow. Posting is independent of `billing_cycle` confirmation, so a late notice does not require reopening a cycle.
+- Posted notices are immutable except for the `ACTIVE` to `VOID` lifecycle transition. A replacement notice has the same business key and a `replaces_notice_id` link to its predecessor; a partial unique constraint permits only one active notice for that key, and each notice may have at most one replacement.
+- Correcting a notice atomically voids an active predecessor and its derived charge, then creates the replacement notice and charge. A replacement may also follow a predecessor already voided without replacement. Both paths are allowed only if the prior charge has no non-reversed allocation. Repeating a replacement with the same payload is idempotent on the predecessor; a different payload conflicts. A notice may also be voided without replacement, but a new notice with that key must use the explicit replacement flow.
+- A utility charge cannot be voided independently of its notice. Voiding or replacing a notice also voids its derived charge in the same transaction; an allocated charge must first have its receipt reversed.
 - No provider integration, no automatic reading capture, and no building-wide allocation in v2.0.
 
 ### Consequences
@@ -506,7 +510,7 @@ ADR-008 established immutable charges, receipts, allocations, and reversals for 
 
 ### Decision
 
-- Use option 2. `payment_allocation` gains `charge_family` and nullable `parking_charge_id` and `utility_charge_id`, `mandatory_charge_id` becomes nullable, and a `CHECK` requires exactly one family column to be present.
+- Use option 2. `payment_allocation` gains `charge_family` and nullable `parking_charge_id` and `utility_charge_id`, and `mandatory_charge_id` becomes nullable. A `CHECK` requires exactly one target FK to be non-null and requires it to match `charge_family` (`MANDATORY`, `PARKING`, or `UTILITY`). Keep the existing unique `(payment_receipt_id, mandatory_charge_id)` constraint and add equivalent unique constraints for `parking_charge_id` and `utility_charge_id`, so a receipt cannot duplicate an allocation line to the same charge. Existing rows are backfilled as `MANDATORY` before the discriminator becomes required.
 - One receipt may allocate across mandatory, parking, and utility charges. Contribution receipts remain a separate table and can never share a receipt with those families.
 - Receipt numbers keep coming from the `PAY` sequence; contribution receipts keep `CON`.
 - Every existing invariant carries over unchanged: allocation sums equal the receipt total, no charge is overpaid, a receipt is reversed at most once, and a charge with a non-reversed allocation cannot be voided.

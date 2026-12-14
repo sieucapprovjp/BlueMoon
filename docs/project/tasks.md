@@ -4,12 +4,20 @@ This file tracks repository-level work until the team adopts an issue tracker. K
 
 ## Backlog
 
-Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication, B = apartment ownership/occupancy, C = person/household core, D = temporary absence/residence, E = fees/collection/statistics, and the planned v2.0 lanes F = vehicles/parking, G = utility charges.
+Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication, B = apartment ownership/occupancy, C = person/household core, D = temporary absence/residence, E = fees/collection/statistics, F = vehicles/parking, and G = utility charges. The project owner will execute and self-review both v2.0 lanes under the approved v2-only exception; contract and CI tests remain mandatory.
 
 - [x] [All] Agree on the first-release scope and acceptance criteria (accepted by ADR-015, 2026-12-14).
 - [x] Continue the contract-first workflow: each lane defined its API resources in `contracts/openapi.yaml` before implementation; closed by ADR-015 (2026-12-14).
 - [x] [B] Review the B1 ownership and occupancy contract in [`contracts/openapi.yaml`](../../contracts/openapi.yaml).
-- [x] [F/G] Implement v2.0 parking fees and utility charges from the [approved v2.0 plan](plans/v2-parking-utilities.md): delivered on `feature/v2-fee-management`; see [v2.0 Fee Management Expansion](#v20-fee-management-expansion) for the per-requirement tasks and the open leader items.
+- [x] [Leader] Confirm htran as implementation owner and approve a v2-only self-review exception for lanes F/G (2026-12-14).
+- [ ] [F] Define and self-review the vehicle, per-vehicle rate, parking preview/confirm, and atomic parking-charge replacement OpenAPI contract with contract tests.
+- [ ] [G] Define and self-review the utility notice/charge, exact-amount replacement, statistics, and resident-read OpenAPI contract with contract tests.
+- [ ] [E/F/G] Extend the receipt-allocation contract for mandatory, parking, and utility charges while keeping contributions separate. Depends on the lane F/G contracts.
+- [ ] [Shared] Complete V8 entity/constraint documentation and implement the reserved migration for six tables plus receipt allocation changes. Depends on merged contracts; verify clean-schema and sequential upgrades.
+- [ ] [E/F/G] Implement shared backend receipt allocation across fee families, including family/FK checks, locking, totals, and no-overpayment rules. Depends on V8.
+- [ ] [F] Implement vehicle registration, rates, parking preview/confirmation, and charge lifecycle in backend and frontend. Depends on shared V8 and receipt allocation.
+- [ ] [G] Implement utility posting, exact-amount charges, notice void/replacement, statistics, and resident portal view in backend and frontend. Depends on shared V8 and receipt allocation.
+- [ ] [F/G] Add `ParkingUtilityFlowIT`, complete cross-lane review, update delivery docs, and run backend, frontend, and contract verification. Depends on F and G feature work.
 - [x] [B/C] Verify ownership and occupancy through the real C3 household creation, membership, and closure APIs (2026-12-13): `CrossLaneFlowIT` runs the full B–C–D–E story on PostgreSQL. See the [final review](plans/final-review-2026-12-13.md).
 - [x] [D] Define the temporary absence/residence API and decide the FR-RES-007 authority export format with the project leader; implement after membership and occupancy exist. (D2/D3 implemented; FR-RES-007 CSV export implemented in PR #27 per ADR-013; cross-review stays under In Progress.)
 - [x] [A] Define the authentication API contract (issue, activate, login, refresh, logout, profile, password change, password reset) in `contracts/openapi.yaml` before implementing authentication (ADR-004 through ADR-006, ADR-009, ADR-012). (Completed across PRs #17, #18, #20, and #26.)
@@ -18,62 +26,6 @@ Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication,
 - [ ] [B] Follow-up, not blocking v1.0 (ADR-015): add an apartment retirement history (retire/restore audit trail) when billing or reporting needs it; v1 clears `retired_at` on restore (ADR-011).
 - [x] [B] Decide how the first owner of a new apartment is entered (2026-12-13): resolved by delegated decision and implemented in PR #27 (`first-owner-exports-rates.md`).
 - [x] [Leader] Decide the FR-RES-007 export format and enter the real operating fee rates (2026-12-13): resolved by delegated decision in PR #27 (ADR-013 CSV export, ADR-014 opt-in initial operating fee rates).
-
-## v2.0 Fee Management Expansion
-
-Branch `feature/v2-fee-management` (base `3e2e99e`); plan: [`plans/v2-parking-utilities.md`](plans/v2-parking-utilities.md); decision: ADR-020. Status is `DONE` only where the behavior is implemented **and** covered by passing tests; test evidence is in the plan's [Implementation Record](plans/v2-parking-utilities.md#implementation-record). Acceptance criteria are `AC-V2-xx` in PRD §9.9.
-
-### FR-V2-001 — Vehicle and parking fee management
-
-| Code | Task | Status | Depends on | Acceptance | Files |
-| --- | --- | --- | --- | --- | --- |
-| V2-001-A | Vehicle registration lifecycle: register, edit, deregister, history, system-wide unique open plate | DONE | ADR-020, `V8` | AC-V2-01–06 | `fee/parking/{controller,service,repository}/Vehicle*`, `PlateNumbers`; `features/vehicle` |
-| V2-001-B | Monthly parking preview and idempotent confirmation (full month, owner snapshot, blocking warnings) | DONE | V2-001-A, V2-002-A, mandatory billing cycle | AC-V2-09–12 | `ParkingBillingService`, `ParkingChargeRepository`; `features/parking-fee/pages/ParkingChargeWizardPage` |
-| V2-001-C | Parking charge list, void, and replacement | DONE | V2-001-B | AC-V2-13 | `ParkingChargeService`; `features/parking-fee/pages/ParkingChargesPage` |
-| V2-001-D | Receipts across mandatory, parking, and utility charges; parking collection statistics and portal view | DONE | V2-001-B | AC-V2-18–22 | `PaymentReceiptService`, `FamilyStatisticsService`, `ResidentPortalRepository`; `features/payment-receipt`, `features/statistics`, `features/resident-account` |
-
-### FR-V2-002 — Motorcycle parking fee
-
-| Code | Task | Status | Depends on | Acceptance | Files |
-| --- | --- | --- | --- | --- | --- |
-| V2-002-A | Effective-dated, non-overlapping per-vehicle rates (`MOTORCYCLE_PARKING`), create and close; no seeded value | DONE | `V8` | AC-V2-07 | `VehicleFeeRateService`; `features/parking-fee/pages/ParkingRates*` |
-| V2-002-B | Operational: staff enter 70,000 VND/vehicle/month from the first billable month | OPEN (data entry) | V2-002-A | `GET /vehicle-fee-rates` lists the rate | none; done through the UI after deployment |
-
-### FR-V2-003 — Car parking fee
-
-| Code | Task | Status | Depends on | Acceptance | Files |
-| --- | --- | --- | --- | --- | --- |
-| V2-003-A | Same configurable rate mechanism for `CAR_PARKING`; a billable car without a rate blocks with `PARKING_RATE_MISSING`; the amount is never in code | DONE | V2-002-A | AC-V2-08 | `ParkingBillingService`, `ParkingBillingIT` |
-| V2-003-B | Leader re-confirms 1,200,000 VND/vehicle/month (already recorded in PRD §6.4 and ADR-016 on 2026-12-14), then staff enter it | OPEN (leader) | V2-003-A | Rate visible in `/parking-rates` | none |
-
-### FR-V2-004 — Electricity, water, and internet charges
-
-| Code | Task | Status | Depends on | Acceptance | Files |
-| --- | --- | --- | --- | --- | --- |
-| V2-004-A | Provider notice per apartment, type, and service month with meter readings (electricity, water); immediate owner-liable charge; duplicate guard | DONE | `V8` | AC-V2-14–16 | `UtilityNoticeService`, `UtilityChargeService`; `features/utility-charge` |
-| V2-004-B | Void and replacement of a notice (the charge follows) | DONE | V2-004-A | AC-V2-17 | `UtilityNoticeService`; `UtilityNoticesPage`, `UtilityNoticeCreatePage` |
-| V2-004-C | Utility collection statistics and resident portal rows | DONE | V2-004-A | AC-V2-21–22 | `FamilyStatisticsService`; `UtilityChargeStatisticsPanel` |
-
-### Testing and regression
-
-| Code | Task | Status | Evidence |
-| --- | --- | --- | --- |
-| V2-T-1 | Contract tests for the 22 new operations and changed schemas | DONE | 76 contract tests pass |
-| V2-T-2 | Backend unit and web tests (plates, vehicles, billing, notices, receipts, statistics) | DONE | 290 pass |
-| V2-T-3 | PostgreSQL integration tests: `VehicleIT`, `ParkingBillingIT`, `UtilityChargeIT`, `ResidentPortalV2IT`, `DatabaseSchemaIT` V1→V8 upgrade | DONE | 159 pass, 1 pre-existing skip |
-| V2-T-4 | v1.0 regression, AC-V2-23–24 (mandatory billing, receipts, resident, authority export ITs) | DONE | Same `verify` run; v1.0 allocations stay `MANDATORY` after `V8` |
-| V2-T-5 | Frontend validation, list, wizard, form, and portal tests with loading, empty, and error states | DONE | 316 Vitest tests pass; typecheck, lint, format, build pass |
-| V2-T-6 | Browser end-to-end walkthrough on a running stack | NOT DONE | No E2E suite exists; recommended manual smoke test before release |
-
-### Documentation
-
-| Code | Task | Status |
-| --- | --- | --- |
-| V2-D-1 | PRD §9.9 requirements and acceptance criteria; FR-V2 statuses | DONE |
-| V2-D-2 | ADR-020 (vehicle, parking, and utility model) | DONE |
-| V2-D-3 | `database_schema.md`, `openapi.yaml`, `api.md`, `backend.md`, `frontend.md`, `setup.md`, v2.0 plan record | DONE |
-
-Open items for the project leader: confirm the car rate (V2-003-B); enter both rates after deployment (V2-002-B, V2-003-B); run a browser smoke test (V2-T-6); review `V8` for the production deployment.
 
 ## In Progress
 

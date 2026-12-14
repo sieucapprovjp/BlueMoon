@@ -5,12 +5,8 @@ import {
   getParkingFeeStatistics,
   getUtilityChargeStatistics,
 } from '../api/statistics'
-import type {
-  ContributionStatisticsQuery,
-  MandatoryFeeStatisticsQuery,
-  ParkingFeeStatisticsQuery,
-  UtilityChargeStatisticsQuery,
-} from '../types/statistics'
+import type { ContributionStatisticsQuery, MandatoryFeeStatisticsQuery } from '../types/statistics'
+import type { ParkingFeeStatisticsQuery, UtilityChargeStatisticsQuery } from '../types/v2Statistics'
 
 export const statisticsKeys = {
   all: ['statistics'] as const,

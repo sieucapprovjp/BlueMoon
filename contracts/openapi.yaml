@@ -3,6 +3,19 @@ info:
   title: Bluemoon API
   version: 0.1.0
   description: Backend foundation contract. Add product endpoints only after their requirements are approved.
+tags:
+  - name: Vehicles
+    description: Vehicle and household registration management for ACCOUNT_ADMIN and STAFF.
+  - name: Vehicle Fee Rates
+    description: Effective-dated parking rates managed by ACCOUNT_ADMIN and STAFF.
+  - name: Parking Charges
+    description: Owner-liable monthly parking charge management for ACCOUNT_ADMIN and STAFF.
+  - name: Utility Notices
+    description: Provider notice and atomic charge-correction workflows for ACCOUNT_ADMIN and STAFF.
+  - name: Utility Charges
+    description: Owner-liable utility charge queries for ACCOUNT_ADMIN and STAFF.
+  - name: Statistics
+    description: Collection statistics available to ACCOUNT_ADMIN and STAFF.
 paths:
   /api/v1/accounts:
     get:
@@ -503,7 +516,7 @@ paths:
       description: |
         Resident-only, read-only view. The household is derived from the authenticated resident account;
         callers cannot supply another household identifier. Returns only current member names,
-        apartment, parking, and utility charges during the household's occupancy periods, and non-reversed contributions
+        apartment charges during the household's occupancy periods, and non-reversed contributions
         attached to those occupancy periods. Mandatory charges are informational; liability remains
         with the apartment owner.
       security:
@@ -3737,12 +3750,10 @@ paths:
                 $ref: "#/components/schemas/Error"
     post:
       operationId: createPaymentReceipt
-      summary: Record a payment receipt
+      summary: Record a mandatory-fee receipt
       description: >
         Atomically creates one immutable receipt and its allocation lines
-        (FR-PAY-001/002). Since v2.0 each line names exactly one mandatory,
-        parking, or utility charge (FR-V2-009); a line with none or several
-        returns 422. The collecting account is the authenticated caller.
+        (FR-PAY-001/002). The collecting account is the authenticated caller.
         The number is taken from the PAY sequence. totalAmount must equal the
         sum of the allocation lines (422 ALLOCATION_TOTAL_MISMATCH), a charge
         may appear once per receipt, and no line may exceed the charge's
@@ -4138,18 +4149,8 @@ paths:
     get:
       operationId: listVehicles
       summary: List registered vehicles
-      description: >
-        Returns vehicles with their latest registration, newest registration first by
-        default. Requires ACCOUNT_ADMIN or STAFF. Filters are combined with AND:
-        householdId and apartmentId match the latest registration (apartmentId is the
-        apartment its household occupies on the reference date, activeOn or today),
-        vehicleType, status (ACTIVE when a registration covers today, ENDED
-        otherwise), activeOn (a registration covers that date), and plate
-        (case-insensitive contained text, normalized like a plate). Allowed sort
-        fields are plateNumber, vehicleType, startDate, and createdAt; the default is
-        startDate descending with id as tie-breaker (FR-V2-001, FR-V2-005).
-      tags:
-        - Vehicles
+      description: Returns vehicles and their registration history. activeOn filters registrations covering that date.
+      tags: [Vehicles]
       security:
         - bearerAuth: []
       parameters:
@@ -4158,39 +4159,23 @@ paths:
         - $ref: "#/components/parameters/Sort"
         - name: householdId
           in: query
-          description: "Exact household UUID of the latest registration."
           schema:
             $ref: "#/components/schemas/ResourceId"
         - name: apartmentId
           in: query
-          description: "Apartment occupied by the registrant household on the reference date."
           schema:
             $ref: "#/components/schemas/ResourceId"
         - name: vehicleType
           in: query
-          description: "Exact vehicle type."
           schema:
             $ref: "#/components/schemas/VehicleType"
-        - name: status
-          in: query
-          description: "ACTIVE when a registration covers today, ENDED otherwise."
-          schema:
-            $ref: "#/components/schemas/VehicleStatus"
         - name: activeOn
           in: query
-          description: "Only vehicles with a registration covering this date."
           schema:
-            type: string
-            format: date
-        - name: plate
-          in: query
-          description: "Contained text matched against the normalized plate."
-          schema:
-            type: string
-            minLength: 1
+            $ref: "#/components/schemas/TemporaryRecordDate"
       responses:
         "200":
-          description: "Paginated list of vehicles."
+          description: Paginated vehicles.
           content:
             application/json:
               schema:
@@ -4202,25 +4187,16 @@ paths:
         "403":
           $ref: "#/components/responses/FeeForbidden"
         "422":
-          description: "VALIDATION_FAILED: unsupported sort field, page size outside 1-100, unsupported type or status, or a plate that normalizes to nothing."
+          description: "VALIDATION_FAILED: unsupported sort field, invalid page size, or malformed date."
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
     post:
       operationId: registerVehicle
-      summary: Register a vehicle for a household
-      description: >
-        Creates the vehicle (or reuses the vehicle that already has this normalized
-        plate) and one open registration in a single transaction. The plate is
-        trimmed, uppercased, and stripped of whitespace, hyphens, and dots, then must
-        match [0-9A-Z]{4,12}. The household must be open and occupy an apartment on
-        startDate, and startDate may not be in the future. A household may register
-        any number of vehicles. A plate whose existing vehicle has a different type
-        returns 409 VEHICLE_TYPE_MISMATCH; a plate with a registration overlapping the
-        new period returns 409 VEHICLE_ALREADY_REGISTERED (ADR-016, ADR-020).
-      tags:
-        - Vehicles
+      summary: Register a vehicle to a household
+      description: Creates the vehicle and its temporal household registration atomically. The registration must be covered by the household's apartment occupancy.
+      tags: [Vehicles]
       security:
         - bearerAuth: []
       requestBody:
@@ -4231,7 +4207,7 @@ paths:
               $ref: "#/components/schemas/VehicleRegisterRequest"
       responses:
         "201":
-          description: "Vehicle registered."
+          description: Vehicle registered.
           content:
             application/json:
               schema:
@@ -4242,38 +4218,45 @@ paths:
           $ref: "#/components/responses/FeeUnauthenticated"
         "403":
           $ref: "#/components/responses/FeeForbidden"
+        "404":
+          description: Household not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "409":
-          description: "VEHICLE_ALREADY_REGISTERED or VEHICLE_TYPE_MISMATCH: the plate has an overlapping registration, or belongs to a vehicle of another type."
+          description: "VEHICLE_ALREADY_REGISTERED or REGISTRATION_OVERLAP: the plate is already registered or the vehicle's registration period overlaps."
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: "VALIDATION_FAILED: malformed plate, unsupported type, unknown or closed household, a household without an occupancy covering startDate, or a future startDate."
+          description: "VALIDATION_FAILED or OCCUPANCY_COVERAGE_REQUIRED: invalid plate/date or no covering occupancy."
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
   /api/v1/vehicles/{id}:
-    parameters:
-      - $ref: "#/components/parameters/VehicleId"
     get:
       operationId: getVehicle
-      summary: Get one vehicle with its registration history
-      description: >
-        Returns the vehicle, its latest registration, and every registration newest
-        first, including ended periods.
-      tags:
-        - Vehicles
+      summary: Get a vehicle and its registrations
+      tags: [Vehicles]
       security:
         - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ResourceId"
       responses:
         "200":
-          description: "Vehicle found."
+          description: Vehicle found.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/VehicleDetailResponse"
+                $ref: "#/components/schemas/VehicleResponse"
         "400":
           $ref: "#/components/responses/FeeMalformedRequest"
         "401":
@@ -4281,24 +4264,24 @@ paths:
         "403":
           $ref: "#/components/responses/FeeForbidden"
         "404":
-          description: "RESOURCE_NOT_FOUND: no vehicle exists for this id."
+          description: Vehicle not found.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
     patch:
       operationId: updateVehicle
-      summary: Correct a vehicle
-      description: >
-        Updates plate, type, or description; at least one field is required. A new
-        plate is normalized and must stay unique (409 VEHICLE_ALREADY_REGISTERED). The
-        type cannot change once any parking charge references one of the registrations
-        of the vehicle (409 VEHICLE_TYPE_LOCKED), because charges snapshot the fee
-        code. Registration periods change only through deregistration.
-      tags:
-        - Vehicles
+      summary: Update an actively registered vehicle
+      description: Plate and type may be corrected only while the vehicle has an open registration; plate uniqueness is enforced across open registrations.
+      tags: [Vehicles]
       security:
         - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ResourceId"
       requestBody:
         required: true
         content:
@@ -4307,7 +4290,7 @@ paths:
               $ref: "#/components/schemas/VehicleUpdateRequest"
       responses:
         "200":
-          description: "Vehicle updated."
+          description: Vehicle updated.
           content:
             application/json:
               schema:
@@ -4319,39 +4302,38 @@ paths:
         "403":
           $ref: "#/components/responses/FeeForbidden"
         "404":
-          description: "RESOURCE_NOT_FOUND: no vehicle exists for this id."
+          description: Vehicle not found.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: "VEHICLE_ALREADY_REGISTERED or VEHICLE_TYPE_LOCKED: the plate is used by another vehicle, or a parking charge references the vehicle."
+          description: "VEHICLE_NOT_ACTIVE or VEHICLE_ALREADY_REGISTERED."
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: "VALIDATION_FAILED: no field supplied, malformed plate, unsupported type, or blank description."
+          description: Invalid plate or vehicle type.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
   /api/v1/vehicles/{id}/deregister:
-    parameters:
-      - $ref: "#/components/parameters/VehicleId"
     post:
       operationId: deregisterVehicle
-      summary: End the open registration of a vehicle
-      description: >
-        Closes the current registration of the vehicle at endDate, the first day
-        outside the period ([startDate, endDate)). Nothing is deleted. endDate must be
-        after startDate and may lie in the future to plan a move-out. A month whose
-        first day is on or after endDate is no longer billed; the month containing
-        endDate stays billed in full (no proration, FR-V2-007).
-      tags:
-        - Vehicles
+      summary: End a vehicle registration
+      description: Closes the current registration at an exclusive effectiveTo date; history is retained and no parking charge is refunded.
+      tags: [Vehicles]
       security:
         - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ResourceId"
       requestBody:
         required: true
         content:
@@ -4360,7 +4342,7 @@ paths:
               $ref: "#/components/schemas/VehicleDeregisterRequest"
       responses:
         "200":
-          description: "Registration ended."
+          description: Registration ended.
           content:
             application/json:
               schema:
@@ -4372,34 +4354,29 @@ paths:
         "403":
           $ref: "#/components/responses/FeeForbidden"
         "404":
-          description: "RESOURCE_NOT_FOUND: no vehicle exists for this id."
+          description: Vehicle not found.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: "VEHICLE_REGISTRATION_ENDED: the vehicle has no open registration."
+          description: Vehicle has no open registration.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: "VALIDATION_FAILED: missing endDate, or endDate not after the registration start date."
+          description: effectiveTo must be after the registration start and within the covering occupancy.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
   /api/v1/vehicle-fee-rates:
     get:
       operationId: listVehicleFeeRates
-      summary: List effective-dated parking rates
-      description: >
-        Returns configured per-vehicle parking rates. No rate is seeded, so an empty
-        list means none has been configured. Allowed sort fields are feeCode,
-        effectiveFrom, rateVndPerVehicle, and createdAt; the default is effectiveFrom
-        ascending with id as tie-breaker (FR-V2-006).
-      tags:
-        - Vehicle Fee Rates
+      summary: List per-vehicle parking rates
+      tags: [Vehicle Fee Rates]
       security:
         - bearerAuth: []
       parameters:
@@ -4408,17 +4385,15 @@ paths:
         - $ref: "#/components/parameters/Sort"
         - name: feeCode
           in: query
-          description: "Exact parking fee code; omit for both."
           schema:
-            $ref: "#/components/schemas/ParkingFeeCode"
+            $ref: "#/components/schemas/VehicleFeeCode"
         - name: effectiveMonth
           in: query
-          description: "First day of a month; only rates covering that month."
           schema:
             $ref: "#/components/schemas/FeeMonth"
       responses:
         "200":
-          description: "Paginated list of parking rates."
+          description: Paginated vehicle fee rates.
           content:
             application/json:
               schema:
@@ -4430,24 +4405,16 @@ paths:
         "403":
           $ref: "#/components/responses/FeeForbidden"
         "422":
-          description: "VALIDATION_FAILED: unsupported sort field, page size outside 1-100, unsupported feeCode, or effectiveMonth not the first day of a month."
+          description: Invalid sort, page size, fee code, or month.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
     post:
       operationId: createVehicleFeeRate
-      summary: Create an effective-dated parking rate
-      description: >
-        Creates one rate period for MOTORCYCLE_PARKING or CAR_PARKING. Periods follow
-        the fee-rate rules: whole months, half-open [effectiveFrom, effectiveTo),
-        optional effectiveTo, no overlap for one code (409 VEHICLE_FEE_RATE_OVERLAP),
-        never hard-deleted. The amount is configured data and is never defaulted by
-        the server; the approved source amounts are 70,000 and 1,200,000 VND per
-        vehicle per month (FR-V2-002, FR-V2-003). Existing charges snapshot their
-        rate.
-      tags:
-        - Vehicle Fee Rates
+      summary: Create a per-vehicle parking rate
+      description: Rates cover whole months using a half-open range. Same-code periods may not overlap; rates are not seeded and cannot be deleted.
+      tags: [Vehicle Fee Rates]
       security:
         - bearerAuth: []
       requestBody:
@@ -4458,7 +4425,7 @@ paths:
               $ref: "#/components/schemas/VehicleFeeRateCreateRequest"
       responses:
         "201":
-          description: "Parking rate created."
+          description: Rate created.
           content:
             application/json:
               schema:
@@ -4470,39 +4437,40 @@ paths:
         "403":
           $ref: "#/components/responses/FeeForbidden"
         "409":
-          description: "VEHICLE_FEE_RATE_OVERLAP: the period overlaps an existing period of the same fee code."
+          description: Rate period overlaps an existing period for the fee code.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: "VALIDATION_FAILED: unsupported feeCode, non-positive rate, a month boundary that is not the first day of a month, or effectiveTo not after effectiveFrom."
+          description: Invalid fee code, amount, or month boundaries.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
   /api/v1/vehicle-fee-rates/{id}/close:
-    parameters:
-      - $ref: "#/components/parameters/VehicleFeeRateId"
     post:
       operationId: closeVehicleFeeRate
-      summary: Close an open-ended parking rate
-      description: >
-        Closes an open-ended rate at a month boundary without changing its amount.
-        effectiveTo is exclusive. Existing charges keep their snapshot.
-      tags:
-        - Vehicle Fee Rates
+      summary: Close an open per-vehicle rate
+      tags: [Vehicle Fee Rates]
       security:
         - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ResourceId"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/FeeRateCloseRequest"
+              $ref: "#/components/schemas/VehicleFeeRateCloseRequest"
       responses:
         "200":
-          description: "Parking rate closed."
+          description: Rate closed.
           content:
             application/json:
               schema:
@@ -4514,45 +4482,41 @@ paths:
         "403":
           $ref: "#/components/responses/FeeForbidden"
         "404":
-          description: "RESOURCE_NOT_FOUND: no parking rate exists for this id."
+          description: Rate not found.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: "VEHICLE_FEE_RATE_ALREADY_CLOSED: the rate already has an effectiveTo."
+          description: Rate is already closed.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: "VALIDATION_FAILED: effectiveTo is not the first day of a month or not after the first month of the rate."
+          description: effectiveTo must be a month boundary after effectiveFrom.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
   /api/v1/parking-charges/preview:
-    get:
+    post:
       operationId: previewParkingCharges
-      summary: Preview a month of parking charges
-      description: >
-        Computes, without persisting anything, one line per vehicle registration
-        covering the first day of the month: the apartment its household occupies that
-        day, the apartment owner that day (the debtor), the rate valid that day, and
-        the amount. Months are never prorated. Registrations that cannot be billed are
-        returned as warnings (APARTMENT_WITHOUT_OWNER, HOUSEHOLD_WITHOUT_OCCUPANCY). A
-        rate is required only for fee codes that have a billable registration (409
-        PARKING_RATE_MISSING). Does not require the billing cycle to exist
-        (FR-V2-007).
-      tags:
-        - Parking Charges
+      summary: Preview parking charges for a month
+      description: Computes charges for registrations active on the first day using the rate and apartment owner valid that day. Preview is not persisted and does not require the mandatory billing cycle to exist.
+      tags: [Parking Charges]
       security:
         - bearerAuth: []
-      parameters:
-        - $ref: "#/components/parameters/BillingMonth"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ParkingChargeMonthRequest"
       responses:
         "200":
-          description: "Computed preview; nothing is persisted."
+          description: Parking charge preview.
           content:
             application/json:
               schema:
@@ -4564,29 +4528,69 @@ paths:
         "403":
           $ref: "#/components/responses/FeeForbidden"
         "409":
-          description: "PARKING_RATE_MISSING: a fee code with billable vehicles has no effective rate in this month."
+          description: A parking rate is missing for a vehicle type.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: "VALIDATION_FAILED: month is missing or not the first day of a month."
+          description: Month must be the first day of a month.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+  /api/v1/parking-charges/confirm:
+    post:
+      operationId: confirmParkingCharges
+      summary: Confirm parking charges for a month
+      description: Creates charges atomically and idempotently for a confirmed mandatory billing cycle. Only registrations active on the first day are billed, without proration.
+      tags: [Parking Charges]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ParkingChargeMonthRequest"
+      responses:
+        "200":
+          description: The month was already confirmed; no duplicate charges were created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParkingChargeConfirmResponse"
+        "201":
+          description: Parking charges created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParkingChargeConfirmResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "409":
+          description: "BILLING_CYCLE_MISSING, VEHICLE_FEE_RATE_MISSING, or APARTMENT_WITHOUT_OWNER."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Month must be the first day of a month.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/parking-charges:
     get:
       operationId: listParkingCharges
       summary: List parking charges
-      description: >
-        Returns parking charges with derived payment state. Filters are combined with
-        AND. Allowed sort fields are billingMonth, plateNumber, apartmentCode, and
-        amountDue; the default is billingMonth descending with id as tie-breaker.
-        Payment state follows the mandatory-charge rules using the billing cycle due
-        date.
-      tags:
-        - Parking Charges
+      tags: [Parking Charges]
       security:
         - bearerAuth: []
       parameters:
@@ -4595,37 +4599,23 @@ paths:
         - $ref: "#/components/parameters/Sort"
         - name: billingMonth
           in: query
-          description: "Exact billing month."
           schema:
             $ref: "#/components/schemas/FeeMonth"
-        - name: feeCode
-          in: query
-          description: "Exact parking fee code."
-          schema:
-            $ref: "#/components/schemas/ParkingFeeCode"
-        - name: status
-          in: query
-          description: "Charge lifecycle status."
-          schema:
-            $ref: "#/components/schemas/MandatoryChargeLifecycleStatus"
-        - name: paymentStatus
-          in: query
-          description: "Derived payment state."
-          schema:
-            $ref: "#/components/schemas/MandatoryChargePaymentStatus"
-        - name: apartmentId
-          in: query
-          description: "Apartment billed."
-          schema:
-            $ref: "#/components/schemas/ResourceId"
         - name: householdId
           in: query
-          description: "Registrant household snapshot."
           schema:
             $ref: "#/components/schemas/ResourceId"
+        - name: apartmentId
+          in: query
+          schema:
+            $ref: "#/components/schemas/ResourceId"
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/ChargeLifecycleStatus"
       responses:
         "200":
-          description: "Paginated list of parking charges."
+          description: Paginated parking charges.
           content:
             application/json:
               schema:
@@ -4637,112 +4627,25 @@ paths:
         "403":
           $ref: "#/components/responses/FeeForbidden"
         "422":
-          description: "VALIDATION_FAILED: unsupported sort field, page size outside 1-100, unsupported filter value, or billingMonth not the first day of a month."
+          description: Invalid filter, sort, or page size.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-    post:
-      operationId: confirmParkingCharges
-      summary: Confirm a month of parking charges
-      description: >
-        Creates, in one transaction, one active charge for every registration billable
-        on the first day of the month, snapshotting apartment, owner, registrant
-        household, plate, rate, and amount. The billing cycle of the month must
-        already exist; this operation never creates one (409
-        BILLING_CYCLE_NOT_CONFIRMED) and the charges inherit its due date. It is
-        idempotent: when any parking charge already references the cycle, the existing
-        summary is returned with 200 and nothing is created, even if registrations
-        changed since. It returns 409 and creates nothing when a billable registration
-        has no apartment owner (APARTMENT_WITHOUT_OWNER) or its household has no
-        occupancy (HOUSEHOLD_WITHOUT_OCCUPANCY), or when a needed rate is missing
-        (PARKING_RATE_MISSING).
-      tags:
-        - Parking Charges
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ParkingChargeConfirmRequest"
-      responses:
-        "200":
-          description: "The month was already confirmed; the existing summary is returned unchanged."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ParkingChargeBatchResponse"
-        "201":
-          description: "Parking charges created."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ParkingChargeBatchResponse"
-        "400":
-          $ref: "#/components/responses/FeeMalformedRequest"
-        "401":
-          $ref: "#/components/responses/FeeUnauthenticated"
-        "403":
-          $ref: "#/components/responses/FeeForbidden"
-        "409":
-          description: "BILLING_CYCLE_NOT_CONFIRMED, PARKING_RATE_MISSING, APARTMENT_WITHOUT_OWNER, HOUSEHOLD_WITHOUT_OCCUPANCY, or PARKING_CHARGE_DUPLICATE (a concurrent confirmation billed a registration first; retry returns the confirmed batch); error.details lists affected plates or fee codes."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "422":
-          description: "VALIDATION_FAILED: month is missing or not the first day of a month."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-  /api/v1/parking-charges/{id}:
-    parameters:
-      - $ref: "#/components/parameters/ParkingChargeId"
-    get:
-      operationId: getParkingCharge
-      summary: Get one parking charge
-      description: >
-        Returns one charge with its snapshot and derived payment state.
-      tags:
-        - Parking Charges
-      security:
-        - bearerAuth: []
-      responses:
-        "200":
-          description: "Parking charge found."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ParkingChargeResponse"
-        "400":
-          $ref: "#/components/responses/FeeMalformedRequest"
-        "401":
-          $ref: "#/components/responses/FeeUnauthenticated"
-        "403":
-          $ref: "#/components/responses/FeeForbidden"
-        "404":
-          description: "RESOURCE_NOT_FOUND: no parking charge exists for this id."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+
   /api/v1/parking-charges/{id}/void:
-    parameters:
-      - $ref: "#/components/parameters/ParkingChargeId"
     post:
       operationId: voidParkingCharge
-      summary: Void an active parking charge
-      description: >
-        Marks one active charge VOID with a reason; nothing is deleted. Allowed only
-        while the charge has no allocation from a non-reversed receipt (409
-        CHARGE_HAS_EFFECTIVE_ALLOCATION).
-      tags:
-        - Parking Charges
+      summary: Void an unallocated parking charge
+      tags: [Parking Charges]
       security:
         - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ResourceId"
       requestBody:
         required: true
         content:
@@ -4751,7 +4654,7 @@ paths:
               $ref: "#/components/schemas/ChargeVoidRequest"
       responses:
         "200":
-          description: "Charge voided."
+          description: Charge voided.
           content:
             application/json:
               schema:
@@ -4763,42 +4666,53 @@ paths:
         "403":
           $ref: "#/components/responses/FeeForbidden"
         "404":
-          description: "RESOURCE_NOT_FOUND: no parking charge exists for this id."
+          description: Parking charge not found.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: "CHARGE_ALREADY_VOID or CHARGE_HAS_EFFECTIVE_ALLOCATION."
+          description: Charge is already void or has an effective allocation.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: "VALIDATION_FAILED: the reason is missing or blank."
+          description: Void reason is required.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /api/v1/parking-charges/{id}/replacement:
-    parameters:
-      - $ref: "#/components/parameters/ParkingChargeId"
+
+  /api/v1/parking-charges/{id}/replace:
     post:
-      operationId: createReplacementParkingCharge
-      summary: Recreate a voided parking charge
-      description: >
-        Creates one active replacement for a voided charge, linked through
-        replacesChargeId. The snapshot is recomputed from current data for the
-        original month: the registration must still cover the first day, the household
-        occupancy and owner on that day, and the rate valid that day. A voided charge
-        may be replaced once.
-      tags:
-        - Parking Charges
+      operationId: replaceParkingCharge
+      summary: Atomically replace a parking charge
+      description: For an ACTIVE predecessor, atomically voids the unallocated charge; for a VOID predecessor, follows it only if it has no replacement. Creates a linked replacement for the same month, registration, and fee code using the owner and rate valid on the first day. Repeating the same request returns the existing replacement.
+      tags: [Parking Charges]
       security:
         - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ResourceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChargeVoidRequest"
       responses:
+        "200":
+          description: Existing replacement returned for an idempotent retry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParkingChargeResponse"
         "201":
-          description: "Replacement charge created."
+          description: Replacement charge created.
           content:
             application/json:
               schema:
@@ -4810,28 +4724,29 @@ paths:
         "403":
           $ref: "#/components/responses/FeeForbidden"
         "404":
-          description: "RESOURCE_NOT_FOUND: no parking charge exists for this id."
+          description: Parking charge not found.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: "CHARGE_NOT_VOID, CHARGE_ALREADY_REPLACED, VEHICLE_NOT_BILLABLE (the registration no longer covers the first day of the billing month), PARKING_RATE_MISSING, APARTMENT_WITHOUT_OWNER, or HOUSEHOLD_WITHOUT_OCCUPANCY."
+          description: "PARKING_CHARGE_STATE_CONFLICT: charge has an effective allocation, already has a replacement, or cannot be recomputed."
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "422":
+          description: Replacement reason is required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/utility-notices:
     get:
       operationId: listUtilityNotices
-      summary: List utility notices
-      description: >
-        Returns provider notices. Filters are combined with AND; provider is a
-        case-insensitive contained text. Allowed sort fields are serviceMonth,
-        apartmentCode, utilityType, amountVnd, and createdAt; the default is
-        serviceMonth descending with id as tie-breaker (FR-V2-004, FR-V2-008).
-      tags:
-        - Utility Notices
+      summary: List provider utility notices
+      tags: [Utility Notices]
       security:
         - bearerAuth: []
       parameters:
@@ -4840,33 +4755,23 @@ paths:
         - $ref: "#/components/parameters/Sort"
         - name: serviceMonth
           in: query
-          description: "Exact service month."
           schema:
             $ref: "#/components/schemas/FeeMonth"
+        - name: apartmentId
+          in: query
+          schema:
+            $ref: "#/components/schemas/ResourceId"
         - name: utilityType
           in: query
-          description: "Exact utility type."
           schema:
             $ref: "#/components/schemas/UtilityType"
         - name: status
           in: query
-          description: "Notice lifecycle status."
           schema:
-            $ref: "#/components/schemas/MandatoryChargeLifecycleStatus"
-        - name: apartmentId
-          in: query
-          description: "Apartment UUID."
-          schema:
-            $ref: "#/components/schemas/ResourceId"
-        - name: provider
-          in: query
-          description: "Contained provider text."
-          schema:
-            type: string
-            minLength: 1
+            $ref: "#/components/schemas/ChargeLifecycleStatus"
       responses:
         "200":
-          description: "Paginated list of utility notices."
+          description: Paginated utility notices.
           content:
             application/json:
               schema:
@@ -4878,28 +4783,16 @@ paths:
         "403":
           $ref: "#/components/responses/FeeForbidden"
         "422":
-          description: "VALIDATION_FAILED: unsupported sort field, page size outside 1-100, unsupported filter value, or serviceMonth not the first day of a month."
+          description: Invalid filter, sort, or page size.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
     post:
       operationId: createUtilityNotice
-      summary: Record a provider notice and post its charge
-      description: >
-        Creates the notice and exactly one active charge in one transaction. The
-        charge amount equals the notice amount and is owed by the apartment owner on
-        the posting date, independently of any billing cycle. The pair (apartment,
-        utilityType, serviceMonth, provider ignoring case and surrounding spaces) is
-        unique among active notices (409 UTILITY_NOTICE_DUPLICATE); a different
-        provider for the same month is allowed. Readings are optional for ELECTRICITY
-        and WATER, both or neither with readingTo not below readingFrom, and rejected
-        for INTERNET. dueDate may not precede serviceMonth. To correct a notice, void
-        it and post a replacement with replacesNoticeId, which must reference a
-        voided, not yet replaced notice with the same apartment, type, month, and
-        provider.
-      tags:
-        - Utility Notices
+      summary: Record a provider utility notice
+      description: Creates an exact-amount owner-liable charge immediately. An identical request for an active business key is idempotent; a different payload conflicts and must use the replacement operation.
+      tags: [Utility Notices]
       security:
         - bearerAuth: []
       requestBody:
@@ -4909,45 +4802,14 @@ paths:
             schema:
               $ref: "#/components/schemas/UtilityNoticeCreateRequest"
       responses:
-        "201":
-          description: "Notice recorded and charge posted."
+        "200":
+          description: Existing notice returned for an identical retry.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/UtilityNoticeResponse"
-        "400":
-          $ref: "#/components/responses/FeeMalformedRequest"
-        "401":
-          $ref: "#/components/responses/FeeUnauthenticated"
-        "403":
-          $ref: "#/components/responses/FeeForbidden"
-        "409":
-          description: "UTILITY_NOTICE_DUPLICATE, APARTMENT_WITHOUT_OWNER, NOTICE_NOT_VOID, or NOTICE_ALREADY_REPLACED."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "422":
-          description: "VALIDATION_FAILED: unknown or retired apartment, unsupported type, serviceMonth not the first day of a month, blank provider, non-positive amount, dueDate before serviceMonth, invalid readings, or a replacement that does not match its original."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-  /api/v1/utility-notices/{id}:
-    parameters:
-      - $ref: "#/components/parameters/UtilityNoticeId"
-    get:
-      operationId: getUtilityNotice
-      summary: Get one utility notice
-      description: >
-        Returns one notice with the id of its charge.
-      tags:
-        - Utility Notices
-      security:
-        - bearerAuth: []
-      responses:
-        "200":
-          description: "Notice found."
+        "201":
+          description: Notice and utility charge created.
           content:
             application/json:
               schema:
@@ -4959,25 +4821,71 @@ paths:
         "403":
           $ref: "#/components/responses/FeeForbidden"
         "404":
-          description: "RESOURCE_NOT_FOUND: no utility notice exists for this id."
+          description: Apartment not found.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /api/v1/utility-notices/{id}/void:
-    parameters:
-      - $ref: "#/components/parameters/UtilityNoticeId"
-    post:
-      operationId: voidUtilityNotice
-      summary: Void a notice and its charge
-      description: >
-        Voids the notice and its charge together with a reason; nothing is deleted.
-        Allowed only while the charge has no allocation from a non-reversed receipt
-        (409 CHARGE_HAS_EFFECTIVE_ALLOCATION).
-      tags:
-        - Utility Notices
+        "409":
+          description: "UTILITY_NOTICE_DUPLICATE: the active business key has a different payload or voided history requires explicit replacement."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Invalid amount, service month, utility type, or meter readings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/utility-notices/{id}:
+    get:
+      operationId: getUtilityNotice
+      summary: Get a utility notice and its charge
+      tags: [Utility Notices]
       security:
         - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ResourceId"
+      responses:
+        "200":
+          description: Utility notice found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UtilityNoticeResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "404":
+          description: Utility notice not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/utility-notices/{id}/void:
+    post:
+      operationId: voidUtilityNotice
+      summary: Void a notice and its unallocated charge
+      description: The notice and its derived charge are voided atomically; utility charges cannot be voided independently.
+      tags: [Utility Notices]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ResourceId"
       requestBody:
         required: true
         content:
@@ -4986,7 +4894,7 @@ paths:
               $ref: "#/components/schemas/ChargeVoidRequest"
       responses:
         "200":
-          description: "Notice and charge voided."
+          description: Notice and charge voided.
           content:
             application/json:
               schema:
@@ -4998,34 +4906,87 @@ paths:
         "403":
           $ref: "#/components/responses/FeeForbidden"
         "404":
-          description: "RESOURCE_NOT_FOUND: no utility notice exists for this id."
+          description: Utility notice not found.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: "CHARGE_ALREADY_VOID or CHARGE_HAS_EFFECTIVE_ALLOCATION."
+          description: Notice is already void or its charge has an effective allocation.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: "VALIDATION_FAILED: the reason is missing or blank."
+          description: Void reason is required.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+  /api/v1/utility-notices/{id}/replace:
+    post:
+      operationId: replaceUtilityNotice
+      summary: Replace a utility notice and its charge
+      description: Atomically voids an active predecessor and its unallocated charge, or follows a previously voided notice with no replacement. The replacement keeps the same business key; identical retries return the existing replacement.
+      tags: [Utility Notices]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ResourceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UtilityNoticeReplaceRequest"
+      responses:
+        "200":
+          description: Existing replacement returned for an identical retry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UtilityNoticeResponse"
+        "201":
+          description: Replacement notice and charge created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UtilityNoticeResponse"
+        "400":
+          $ref: "#/components/responses/FeeMalformedRequest"
+        "401":
+          $ref: "#/components/responses/FeeUnauthenticated"
+        "403":
+          $ref: "#/components/responses/FeeForbidden"
+        "404":
+          description: Utility notice not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "UTILITY_NOTICE_STATE_CONFLICT: notice already has a replacement, payload differs from a prior retry, or its charge has an effective allocation."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Invalid replacement amount or readings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/utility-charges:
     get:
       operationId: listUtilityCharges
       summary: List utility charges
-      description: >
-        Returns charges derived from notices with payment state computed from
-        non-reversed allocations and the notice due date. Allowed sort fields are
-        serviceMonth, apartmentCode, utilityType, and amountDue; the default is
-        serviceMonth descending with id as tie-breaker.
-      tags:
-        - Utility Charges
+      tags: [Utility Charges]
       security:
         - bearerAuth: []
       parameters:
@@ -5034,32 +4995,23 @@ paths:
         - $ref: "#/components/parameters/Sort"
         - name: serviceMonth
           in: query
-          description: "Exact service month."
           schema:
             $ref: "#/components/schemas/FeeMonth"
+        - name: apartmentId
+          in: query
+          schema:
+            $ref: "#/components/schemas/ResourceId"
         - name: utilityType
           in: query
-          description: "Exact utility type."
           schema:
             $ref: "#/components/schemas/UtilityType"
         - name: status
           in: query
-          description: "Charge lifecycle status."
           schema:
-            $ref: "#/components/schemas/MandatoryChargeLifecycleStatus"
-        - name: paymentStatus
-          in: query
-          description: "Derived payment state."
-          schema:
-            $ref: "#/components/schemas/MandatoryChargePaymentStatus"
-        - name: apartmentId
-          in: query
-          description: "Apartment UUID."
-          schema:
-            $ref: "#/components/schemas/ResourceId"
+            $ref: "#/components/schemas/ChargeLifecycleStatus"
       responses:
         "200":
-          description: "Paginated list of utility charges."
+          description: Paginated utility charges.
           content:
             application/json:
               schema:
@@ -5071,56 +5023,18 @@ paths:
         "403":
           $ref: "#/components/responses/FeeForbidden"
         "422":
-          description: "VALIDATION_FAILED: unsupported sort field, page size outside 1-100, unsupported filter value, or serviceMonth not the first day of a month."
+          description: Invalid filter, sort, or page size.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /api/v1/utility-charges/{id}:
-    parameters:
-      - $ref: "#/components/parameters/UtilityChargeId"
-    get:
-      operationId: getUtilityCharge
-      summary: Get one utility charge
-      description: >
-        Returns one charge with derived payment state. Charges are corrected only
-        through their notice.
-      tags:
-        - Utility Charges
-      security:
-        - bearerAuth: []
-      responses:
-        "200":
-          description: "Utility charge found."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/UtilityChargeResponse"
-        "400":
-          $ref: "#/components/responses/FeeMalformedRequest"
-        "401":
-          $ref: "#/components/responses/FeeUnauthenticated"
-        "403":
-          $ref: "#/components/responses/FeeForbidden"
-        "404":
-          description: "RESOURCE_NOT_FOUND: no utility charge exists for this id."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+
   /api/v1/statistics/parking-fees:
     get:
       operationId: getParkingFeeStatistics
       summary: Parking-fee collection statistics
-      description: >
-        Computes, from transactional records, one row per billing month and parking
-        fee code: ACTIVE charge count and amount due, net collected from allocations
-        of non-reversed receipts, outstanding, and collection rate (null when nothing
-        is due). Voided charges and reversed receipts contribute nothing. Rows are
-        ordered by billingMonth then feeCode; totals cover the returned rows
-        (FR-V2-010).
-      tags:
-        - Statistics
+      description: Reports amount due, net collected, outstanding, and collection rate by billing month and vehicle fee code; reversed receipts and void charges do not count.
+      tags: [Statistics]
       security:
         - bearerAuth: []
       parameters:
@@ -5128,12 +5042,11 @@ paths:
         - $ref: "#/components/parameters/BillingMonthTo"
         - name: feeCode
           in: query
-          description: "Exact parking fee code."
           schema:
-            $ref: "#/components/schemas/ParkingFeeCode"
+            $ref: "#/components/schemas/VehicleFeeCode"
       responses:
         "200":
-          description: "Parking-fee statistics by month and fee code."
+          description: Parking-fee statistics.
           content:
             application/json:
               schema:
@@ -5145,21 +5058,18 @@ paths:
         "403":
           $ref: "#/components/responses/FeeForbidden"
         "422":
-          description: "VALIDATION_FAILED: monthFrom or monthTo not the first day of a month, monthFrom after monthTo, or unsupported feeCode."
+          description: Invalid month range or vehicle fee code.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
   /api/v1/statistics/utility-charges:
     get:
       operationId: getUtilityChargeStatistics
       summary: Utility-charge collection statistics
-      description: >
-        Same figures as the parking statistics, one row per service month and utility
-        type, filtered by monthFrom and monthTo (inclusive service months) and
-        utilityType (FR-V2-010).
-      tags:
-        - Statistics
+      description: Reports amount due, net collected, outstanding, and collection rate by service month and utility type; reversed receipts and void charges do not count.
+      tags: [Statistics]
       security:
         - bearerAuth: []
       parameters:
@@ -5167,12 +5077,11 @@ paths:
         - $ref: "#/components/parameters/BillingMonthTo"
         - name: utilityType
           in: query
-          description: "Exact utility type."
           schema:
             $ref: "#/components/schemas/UtilityType"
       responses:
         "200":
-          description: "Utility-charge statistics by service month and type."
+          description: Utility-charge statistics.
           content:
             application/json:
               schema:
@@ -5184,7 +5093,35 @@ paths:
         "403":
           $ref: "#/components/responses/FeeForbidden"
         "422":
-          description: "VALIDATION_FAILED: monthFrom or monthTo not the first day of a month, monthFrom after monthTo, or unsupported utilityType."
+          description: Invalid month range or utility type.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/resident/charges:
+    get:
+      operationId: getResidentCharges
+      summary: View own parking and utility charges
+      description: Resident-only read model derived from the authenticated account's current household. No household identifier is accepted; every amount is informational and does not make the household liable.
+      tags: [Resident Accounts]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Own household's informational charges.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResidentChargesResponse"
+        "401":
+          description: Missing or invalid resident authentication.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Resident account is no longer the current household head.
           content:
             application/json:
               schema:
@@ -5543,41 +5480,6 @@ components:
       description: Only contribution receipts of this household.
       schema:
         $ref: "#/components/schemas/ResourceId"
-    VehicleId:
-      name: id
-      in: path
-      required: true
-      description: Vehicle UUID.
-      schema:
-        $ref: "#/components/schemas/ResourceId"
-    VehicleFeeRateId:
-      name: id
-      in: path
-      required: true
-      description: Vehicle fee-rate UUID.
-      schema:
-        $ref: "#/components/schemas/ResourceId"
-    ParkingChargeId:
-      name: id
-      in: path
-      required: true
-      description: Parking-charge UUID.
-      schema:
-        $ref: "#/components/schemas/ResourceId"
-    UtilityNoticeId:
-      name: id
-      in: path
-      required: true
-      description: Utility-notice UUID.
-      schema:
-        $ref: "#/components/schemas/ResourceId"
-    UtilityChargeId:
-      name: id
-      in: path
-      required: true
-      description: Utility-charge UUID.
-      schema:
-        $ref: "#/components/schemas/ResourceId"
   securitySchemes:
     bearerAuth:
       type: http
@@ -5914,7 +5816,7 @@ components:
       additionalProperties: false
     ResidentPortalResponse:
       type: object
-      required: [householdId, representativeName, members, mandatoryFees, parkingCharges, utilityCharges, contributions]
+      required: [householdId, representativeName, members, mandatoryFees, contributions]
       properties:
         householdId:
           $ref: '#/components/schemas/ResourceId'
@@ -5953,70 +5855,6 @@ components:
               feeCode:
                 type: string
                 enum: [SERVICE_FEE, MANAGEMENT_FEE]
-              amountDue:
-                type: integer
-                format: int64
-                minimum: 0
-              amountCollected:
-                type: integer
-                format: int64
-                minimum: 0
-              outstanding:
-                type: integer
-                format: int64
-                minimum: 0
-              settlementStatus:
-                type: string
-                enum: [PAID, OVERDUE, PARTIALLY_PAID, UNPAID]
-            additionalProperties: false
-        parkingCharges:
-          type: array
-          description: Informational parking charges of apartments the household occupied in the charge month; the apartment owner, not the household, is the debtor.
-          items:
-            type: object
-            required: [billingMonth, dueDate, plateNumber, feeCode, amountDue, amountCollected, outstanding, settlementStatus]
-            properties:
-              billingMonth:
-                type: string
-                pattern: '^\d{4}-\d{2}$'
-              dueDate:
-                $ref: '#/components/schemas/TemporaryRecordDate'
-              plateNumber:
-                $ref: '#/components/schemas/PlateNumber'
-              feeCode:
-                $ref: '#/components/schemas/ParkingFeeCode'
-              amountDue:
-                type: integer
-                format: int64
-                minimum: 0
-              amountCollected:
-                type: integer
-                format: int64
-                minimum: 0
-              outstanding:
-                type: integer
-                format: int64
-                minimum: 0
-              settlementStatus:
-                type: string
-                enum: [PAID, OVERDUE, PARTIALLY_PAID, UNPAID]
-            additionalProperties: false
-        utilityCharges:
-          type: array
-          description: Informational utility charges of apartments the household occupied in the service month; the apartment owner, not the household, is the debtor.
-          items:
-            type: object
-            required: [serviceMonth, dueDate, utilityType, provider, amountDue, amountCollected, outstanding, settlementStatus]
-            properties:
-              serviceMonth:
-                type: string
-                pattern: '^\d{4}-\d{2}$'
-              dueDate:
-                $ref: '#/components/schemas/TemporaryRecordDate'
-              utilityType:
-                $ref: '#/components/schemas/UtilityType'
-              provider:
-                type: string
               amountDue:
                 type: integer
                 format: int64
@@ -7645,24 +7483,32 @@ components:
       maximum: 1000000000000
       description: Positive whole VND.
     PaymentAllocationRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - amount
-      properties:
-        mandatoryChargeId:
-          $ref: "#/components/schemas/ResourceId"
-        parkingChargeId:
-          $ref: "#/components/schemas/ResourceId"
-        utilityChargeId:
-          $ref: "#/components/schemas/ResourceId"
-        amount:
-          $ref: "#/components/schemas/ReceiptAmount"
       oneOf:
-        - required: [mandatoryChargeId]
-        - required: [parkingChargeId]
-        - required: [utilityChargeId]
-      description: One positive amount applied to one ACTIVE charge. Exactly one of mandatoryChargeId, parkingChargeId, and utilityChargeId identifies it (ADR-018); v1.0 requests that send only mandatoryChargeId are unchanged.
+        - type: object
+          additionalProperties: false
+          required: [mandatoryChargeId, amount]
+          properties:
+            mandatoryChargeId:
+              $ref: "#/components/schemas/ResourceId"
+            amount:
+              $ref: "#/components/schemas/ReceiptAmount"
+        - type: object
+          additionalProperties: false
+          required: [parkingChargeId, amount]
+          properties:
+            parkingChargeId:
+              $ref: "#/components/schemas/ResourceId"
+            amount:
+              $ref: "#/components/schemas/ReceiptAmount"
+        - type: object
+          additionalProperties: false
+          required: [utilityChargeId, amount]
+          properties:
+            utilityChargeId:
+              $ref: "#/components/schemas/ResourceId"
+            amount:
+              $ref: "#/components/schemas/ReceiptAmount"
+      description: One positive amount applied to exactly one ACTIVE mandatory, parking, or utility charge. Charge family and apartment must match the receipt's payer scope.
     PaymentReceiptCreateRequest:
       type: object
       additionalProperties: false
@@ -7702,27 +7548,25 @@ components:
           maxItems: 100
           items:
             $ref: "#/components/schemas/PaymentAllocationRequest"
-      description: Records one receipt allocated across one or more ACTIVE mandatory, parking, or utility charges (ADR-018); contribution receipts stay separate.
+      description: Records one collection receipt allocated across one or more ACTIVE mandatory, parking, or utility charges. Allocation amounts must sum to totalAmount.
     PaymentAllocationResponse:
       type: object
       additionalProperties: false
       required:
         - id
         - chargeFamily
-        - chargeCode
         - apartmentId
         - apartmentCode
-        - billingMonth
+        - serviceMonth
         - amount
       properties:
         id:
           $ref: "#/components/schemas/ResourceId"
         chargeFamily:
-          $ref: "#/components/schemas/ChargeFamily"
-        chargeCode:
           type: string
-          enum: [SERVICE_FEE, MANAGEMENT_FEE, MOTORCYCLE_PARKING, CAR_PARKING, ELECTRICITY, WATER, INTERNET]
-          description: Fee code, parking fee code, or utility type of the charge.
+          enum: [MANDATORY, PARKING, UTILITY]
+        serviceMonth:
+          $ref: "#/components/schemas/FeeMonth"
         mandatoryChargeId:
           $ref: "#/components/schemas/ResourceId"
         parkingChargeId:
@@ -7736,13 +7580,19 @@ components:
           minLength: 1
         billingMonth:
           $ref: "#/components/schemas/FeeMonth"
-          description: Billing month of a mandatory or parking charge; service month of a utility charge.
         feeCode:
           $ref: "#/components/schemas/FeeCode"
-          description: Present only for MANDATORY lines, for clients written before v2.0; equals chargeCode.
+        vehicleFeeCode:
+          $ref: "#/components/schemas/VehicleFeeCode"
+        vehicleRegistrationId:
+          $ref: "#/components/schemas/ResourceId"
+        utilityType:
+          $ref: "#/components/schemas/UtilityType"
+        provider:
+          type: string
         amount:
           $ref: "#/components/schemas/ReceiptAmount"
-      description: One allocation line with the charge context needed to print the receipt. Exactly one charge id is present, matching chargeFamily.
+      description: One allocation line with family-specific charge identity and context for the receipt.
     ReceiptReversal:
       type: object
       additionalProperties: false
@@ -7819,7 +7669,7 @@ components:
           $ref: "#/components/schemas/ReceiptReversal"
         createdAt:
           $ref: "#/components/schemas/Timestamp"
-      description: One immutable mandatory-fee receipt with its allocation lines.
+      description: One immutable collection receipt with its allocation lines.
     PaymentReceiptListResponse:
       allOf:
         - $ref: "#/components/schemas/PageMetadata"
@@ -7831,7 +7681,7 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/PaymentReceiptResponse"
-      description: Paginated list of mandatory-fee receipts.
+      description: Paginated list of mandatory, parking, and utility collection receipts.
     ContributionReceiptCreateRequest:
       type: object
       additionalProperties: false
@@ -8074,50 +7924,34 @@ components:
     VehicleType:
       type: string
       enum: [MOTORCYCLE, CAR]
-      description: Vehicle type. It selects the parking fee code (MOTORCYCLE_PARKING or CAR_PARKING).
-    VehicleStatus:
-      type: string
-      enum: [ACTIVE, ENDED]
-      description: ACTIVE when a registration covers today in Asia/Ho_Chi_Minh; ENDED otherwise.
-    ParkingFeeCode:
+    VehicleFeeCode:
       type: string
       enum: [MOTORCYCLE_PARKING, CAR_PARKING]
-      description: Per-vehicle monthly parking fee types (ADR-016); separate from the per-square-metre FeeCode.
+      description: Per-vehicle parking fee codes; separate from mandatory per-square-meter fee codes.
     UtilityType:
       type: string
       enum: [ELECTRICITY, WATER, INTERNET]
-    ChargeFamily:
+    ChargeLifecycleStatus:
       type: string
-      enum: [MANDATORY, PARKING, UTILITY]
-    PlateNumber:
-      type: string
-      pattern: '^[0-9A-Z]{4,12}$'
-      description: Normalized plate, uppercase without whitespace, hyphens, or dots.
-      example: "59A112345"
+      enum: [ACTIVE, VOID]
     VehicleRegisterRequest:
       type: object
       additionalProperties: false
-      required: [plateNumber, vehicleType, householdId, startDate]
+      required: [householdId, plateNumber, vehicleType, startDate]
       properties:
+        householdId:
+          $ref: "#/components/schemas/ResourceId"
         plateNumber:
           type: string
           minLength: 1
           maxLength: 32
-          description: Raw plate as written; the server normalizes it and rejects anything that does not become [0-9A-Z]{4,12}.
-          example: "59-A1 123.45"
+          pattern: '\S'
+          description: Normalized to uppercase with spaces removed; unique system-wide while a registration is open.
         vehicleType:
           $ref: "#/components/schemas/VehicleType"
-        householdId:
-          $ref: "#/components/schemas/ResourceId"
         startDate:
-          type: string
-          format: date
-          description: First day of the registration; not in the future, and inside an occupancy of the household.
-        description:
-          type: string
-          minLength: 1
-          maxLength: 255
-          pattern: '\S'
+          $ref: "#/components/schemas/TemporaryRecordDate"
+      description: Registration period must be covered by the household's apartment occupancy.
     VehicleUpdateRequest:
       type: object
       additionalProperties: false
@@ -8127,80 +7961,60 @@ components:
           type: string
           minLength: 1
           maxLength: 32
+          pattern: '\S'
         vehicleType:
           $ref: "#/components/schemas/VehicleType"
-        description:
-          type: string
-          minLength: 1
-          maxLength: 255
-          pattern: '\S'
     VehicleDeregisterRequest:
       type: object
       additionalProperties: false
-      required: [endDate]
+      required: [effectiveTo]
       properties:
-        endDate:
-          type: string
-          format: date
-          description: First day outside the registration period; must be after its start date.
+        effectiveTo:
+          $ref: "#/components/schemas/TemporaryRecordDate"
+      description: Exclusive end date; must be after startDate and within the covering occupancy.
     VehicleRegistrationResponse:
       type: object
       additionalProperties: false
-      required: [id, householdId, startDate, status]
+      required: [id, householdId, apartmentId, apartmentCode, startDate, status]
       properties:
         id:
           $ref: "#/components/schemas/ResourceId"
         householdId:
           $ref: "#/components/schemas/ResourceId"
-        headName:
-          type: string
-          description: Current head of the household when one exists.
         apartmentId:
           $ref: "#/components/schemas/ResourceId"
         apartmentCode:
           type: string
-          description: Apartment the household occupies on the reference date, when any.
+          minLength: 1
         startDate:
-          type: string
+          $ref: "#/components/schemas/TemporaryRecordDate"
+        effectiveTo:
+          type: [string, "null"]
           format: date
-        endDate:
-          type: string
-          format: date
-          description: Exclusive end; omitted while the registration is open-ended.
         status:
-          $ref: "#/components/schemas/VehicleStatus"
+          type: string
+          enum: [ACTIVE, ENDED]
+      description: Temporal vehicle-to-household registration; periods are half-open.
     VehicleResponse:
       type: object
-      required: [id, plateNumber, vehicleType, status, registration, createdAt, updatedAt]
+      additionalProperties: false
+      required: [id, plateNumber, vehicleType, registrations, createdAt, updatedAt]
       properties:
         id:
           $ref: "#/components/schemas/ResourceId"
         plateNumber:
-          $ref: "#/components/schemas/PlateNumber"
+          type: string
+          minLength: 1
         vehicleType:
           $ref: "#/components/schemas/VehicleType"
-        description:
-          type: string
-        status:
-          $ref: "#/components/schemas/VehicleStatus"
-        registration:
-          $ref: "#/components/schemas/VehicleRegistrationResponse"
+        registrations:
+          type: array
+          items:
+            $ref: "#/components/schemas/VehicleRegistrationResponse"
         createdAt:
           $ref: "#/components/schemas/Timestamp"
         updatedAt:
           $ref: "#/components/schemas/Timestamp"
-      description: A vehicle with its latest registration.
-    VehicleDetailResponse:
-      allOf:
-        - $ref: "#/components/schemas/VehicleResponse"
-        - type: object
-          required: [registrations]
-          properties:
-            registrations:
-              type: array
-              description: Every registration, newest first.
-              items:
-                $ref: "#/components/schemas/VehicleRegistrationResponse"
     VehicleListResponse:
       allOf:
         - $ref: "#/components/schemas/PageMetadata"
@@ -8211,6 +8025,30 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/VehicleResponse"
+    VehicleFeeRateCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [feeCode, rateVndPerVehicle, effectiveFrom]
+      properties:
+        feeCode:
+          $ref: "#/components/schemas/VehicleFeeCode"
+        rateVndPerVehicle:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 1000000000
+        effectiveFrom:
+          $ref: "#/components/schemas/FeeMonth"
+        effectiveTo:
+          $ref: "#/components/schemas/FeeMonth"
+      description: Effective dates are month boundaries with an exclusive effectiveTo; overlapping periods of the same feeCode are rejected.
+    VehicleFeeRateCloseRequest:
+      type: object
+      additionalProperties: false
+      required: [effectiveTo]
+      properties:
+        effectiveTo:
+          $ref: "#/components/schemas/FeeMonth"
     VehicleFeeRateResponse:
       type: object
       additionalProperties: false
@@ -8219,38 +8057,19 @@ components:
         id:
           $ref: "#/components/schemas/ResourceId"
         feeCode:
-          $ref: "#/components/schemas/ParkingFeeCode"
+          $ref: "#/components/schemas/VehicleFeeCode"
         rateVndPerVehicle:
           type: integer
           format: int64
           minimum: 1
-          description: Whole VND per vehicle per month.
         effectiveFrom:
           $ref: "#/components/schemas/FeeMonth"
         effectiveTo:
-          allOf:
-            - $ref: "#/components/schemas/FeeMonth"
-          description: Exclusive first day of the month after the final covered month; omitted while open-ended.
+          $ref: "#/components/schemas/FeeMonth"
         createdAt:
           $ref: "#/components/schemas/Timestamp"
         updatedAt:
           $ref: "#/components/schemas/Timestamp"
-    VehicleFeeRateCreateRequest:
-      type: object
-      additionalProperties: false
-      required: [feeCode, rateVndPerVehicle, effectiveFrom]
-      properties:
-        feeCode:
-          $ref: "#/components/schemas/ParkingFeeCode"
-        rateVndPerVehicle:
-          type: integer
-          format: int64
-          minimum: 1
-          description: Whole VND per vehicle per month.
-        effectiveFrom:
-          $ref: "#/components/schemas/FeeMonth"
-        effectiveTo:
-          $ref: "#/components/schemas/FeeMonth"
     VehicleFeeRateListResponse:
       allOf:
         - $ref: "#/components/schemas/PageMetadata"
@@ -8261,126 +8080,56 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/VehicleFeeRateResponse"
-    ParkingRateSnapshot:
+    ParkingChargeMonthRequest:
       type: object
       additionalProperties: false
-      required: [feeCode, vehicleFeeRateId, rateVndPerVehicle]
+      required: [billingMonth]
       properties:
-        feeCode:
-          $ref: "#/components/schemas/ParkingFeeCode"
-        vehicleFeeRateId:
-          $ref: "#/components/schemas/ResourceId"
-        rateVndPerVehicle:
-          type: integer
-          format: int64
-          minimum: 1
-    ParkingPreviewLine:
+        billingMonth:
+          $ref: "#/components/schemas/FeeMonth"
+    ParkingChargePreviewRow:
       type: object
       additionalProperties: false
-      required: [vehicleRegistrationId, plateNumber, vehicleType, householdId, apartmentId, apartmentCode, ownerPersonId, feeCode, vehicleFeeRateId, rateVndPerVehicle, amountDue]
+      required: [apartmentId, apartmentCode, ownerPersonId, vehicleId, vehicleRegistrationId, plateNumber, vehicleType, feeCode, rateVndPerVehicle, amountDue]
       properties:
-        vehicleRegistrationId:
-          $ref: "#/components/schemas/ResourceId"
-        plateNumber:
-          $ref: "#/components/schemas/PlateNumber"
-        vehicleType:
-          $ref: "#/components/schemas/VehicleType"
-        householdId:
-          $ref: "#/components/schemas/ResourceId"
         apartmentId:
           $ref: "#/components/schemas/ResourceId"
         apartmentCode:
           type: string
         ownerPersonId:
           $ref: "#/components/schemas/ResourceId"
-        feeCode:
-          $ref: "#/components/schemas/ParkingFeeCode"
-        vehicleFeeRateId:
+        vehicleId:
           $ref: "#/components/schemas/ResourceId"
+        vehicleRegistrationId:
+          $ref: "#/components/schemas/ResourceId"
+        plateNumber:
+          type: string
+        vehicleType:
+          $ref: "#/components/schemas/VehicleType"
+        feeCode:
+          $ref: "#/components/schemas/VehicleFeeCode"
         rateVndPerVehicle:
           type: integer
           format: int64
+          minimum: 1
         amountDue:
           type: integer
           format: int64
           minimum: 1
-    ParkingFeeTotal:
-      type: object
-      additionalProperties: false
-      required: [feeCode, vehicleCount, totalAmount]
-      properties:
-        feeCode:
-          $ref: "#/components/schemas/ParkingFeeCode"
-        vehicleCount:
-          type: integer
-          minimum: 0
-        totalAmount:
-          type: integer
-          format: int64
-          minimum: 0
-    ParkingPreviewWarningCode:
-      type: string
-      enum: [APARTMENT_WITHOUT_OWNER, HOUSEHOLD_WITHOUT_OCCUPANCY]
-    ParkingPreviewWarning:
-      type: object
-      additionalProperties: false
-      required: [code, vehicleRegistrationId, plateNumber]
-      properties:
-        code:
-          $ref: "#/components/schemas/ParkingPreviewWarningCode"
-        vehicleRegistrationId:
-          $ref: "#/components/schemas/ResourceId"
-        plateNumber:
-          $ref: "#/components/schemas/PlateNumber"
-        apartmentCode:
-          type: string
     ParkingChargePreviewResponse:
       type: object
       additionalProperties: false
-      required: [month, rates, totals, items, warnings]
+      required: [billingMonth, items, vehicleCount, totalAmountDue]
       properties:
-        month:
+        billingMonth:
           $ref: "#/components/schemas/FeeMonth"
-        rates:
-          type: array
-          description: Rates used, one per fee code that has a billable registration.
-          items:
-            $ref: "#/components/schemas/ParkingRateSnapshot"
-        totals:
-          type: array
-          items:
-            $ref: "#/components/schemas/ParkingFeeTotal"
         items:
           type: array
           items:
-            $ref: "#/components/schemas/ParkingPreviewLine"
-        warnings:
-          type: array
-          items:
-            $ref: "#/components/schemas/ParkingPreviewWarning"
-      description: Computed only; nothing is persisted.
-    ParkingChargeConfirmRequest:
-      type: object
-      additionalProperties: false
-      required: [month]
-      properties:
-        month:
-          $ref: "#/components/schemas/FeeMonth"
-    ParkingChargeBatchResponse:
-      type: object
-      additionalProperties: false
-      required: [billingCycleId, billingMonth, dueDate, chargeCount, totalAmountDue]
-      properties:
-        billingCycleId:
-          $ref: "#/components/schemas/ResourceId"
-        billingMonth:
-          $ref: "#/components/schemas/FeeMonth"
-        dueDate:
-          $ref: "#/components/schemas/BillingDueDate"
-        chargeCount:
+            $ref: "#/components/schemas/ParkingChargePreviewRow"
+        vehicleCount:
           type: integer
           minimum: 0
-          description: Active parking charges of the month.
         totalAmountDue:
           type: integer
           format: int64
@@ -8388,7 +8137,7 @@ components:
     ParkingChargeResponse:
       type: object
       additionalProperties: false
-      required: [id, billingCycleId, billingMonth, dueDate, vehicleRegistrationId, plateNumber, householdId, apartmentId, apartmentCode, ownerPersonId, vehicleFeeRateId, feeCode, rateVndPerVehicle, amountDue, lifecycleStatus, paymentStatus, paidAmount, outstandingAmount, createdAt]
+      required: [id, billingCycleId, billingMonth, dueDate, apartmentId, apartmentCode, ownerPersonId, vehicleId, vehicleRegistrationId, plateNumber, vehicleType, feeRateId, feeCode, rateVndPerVehicle, amountDue, lifecycleStatus, paymentStatus, paidAmount, outstandingAmount, createdAt]
       properties:
         id:
           $ref: "#/components/schemas/ResourceId"
@@ -8398,32 +8147,34 @@ components:
           $ref: "#/components/schemas/FeeMonth"
         dueDate:
           $ref: "#/components/schemas/BillingDueDate"
-        vehicleRegistrationId:
-          $ref: "#/components/schemas/ResourceId"
-        plateNumber:
-          $ref: "#/components/schemas/PlateNumber"
-        householdId:
-          $ref: "#/components/schemas/ResourceId"
-          description: Registrant household snapshot; the apartment owner, not this household, is the debtor.
         apartmentId:
           $ref: "#/components/schemas/ResourceId"
         apartmentCode:
           type: string
         ownerPersonId:
           $ref: "#/components/schemas/ResourceId"
-        vehicleFeeRateId:
+        vehicleId:
+          $ref: "#/components/schemas/ResourceId"
+        vehicleRegistrationId:
+          $ref: "#/components/schemas/ResourceId"
+        plateNumber:
+          type: string
+        vehicleType:
+          $ref: "#/components/schemas/VehicleType"
+        feeRateId:
           $ref: "#/components/schemas/ResourceId"
         feeCode:
-          $ref: "#/components/schemas/ParkingFeeCode"
+          $ref: "#/components/schemas/VehicleFeeCode"
         rateVndPerVehicle:
           type: integer
           format: int64
+          minimum: 1
         amountDue:
           type: integer
           format: int64
           minimum: 1
         lifecycleStatus:
-          $ref: "#/components/schemas/MandatoryChargeLifecycleStatus"
+          $ref: "#/components/schemas/ChargeLifecycleStatus"
         paymentStatus:
           $ref: "#/components/schemas/MandatoryChargePaymentStatus"
         paidAmount:
@@ -8442,6 +8193,24 @@ components:
           type: string
         createdAt:
           $ref: "#/components/schemas/Timestamp"
+    ParkingChargeConfirmResponse:
+      type: object
+      additionalProperties: false
+      required: [billingMonth, chargeCount, totalAmountDue, items]
+      properties:
+        billingMonth:
+          $ref: "#/components/schemas/FeeMonth"
+        chargeCount:
+          type: integer
+          minimum: 0
+        totalAmountDue:
+          type: integer
+          format: int64
+          minimum: 0
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ParkingChargeResponse"
     ParkingChargeListResponse:
       allOf:
         - $ref: "#/components/schemas/PageMetadata"
@@ -8455,7 +8224,7 @@ components:
     UtilityNoticeCreateRequest:
       type: object
       additionalProperties: false
-      required: [apartmentId, utilityType, serviceMonth, provider, amountVnd, dueDate]
+      required: [apartmentId, utilityType, serviceMonth, provider, amount]
       properties:
         apartmentId:
           $ref: "#/components/schemas/ResourceId"
@@ -8466,36 +8235,95 @@ components:
         provider:
           type: string
           minLength: 1
-          maxLength: 128
+          maxLength: 120
           pattern: '\S'
         providerReference:
           type: string
-          minLength: 1
           maxLength: 128
           pattern: '\S'
-        amountVnd:
+        amount:
+          $ref: "#/components/schemas/ReceiptAmount"
+        readingFrom:
           type: integer
           format: int64
-          minimum: 1
-          description: Whole VND exactly as billed by the provider.
-        dueDate:
-          type: string
-          format: date
-          description: Payment deadline; on or after serviceMonth.
-        readingFrom:
-          type: number
           minimum: 0
-          description: Meter reading at the start of the period; ELECTRICITY and WATER only; with readingTo.
         readingTo:
-          type: number
+          type: integer
+          format: int64
           minimum: 0
-          description: Meter reading at the end of the period; not below readingFrom.
-        replacesNoticeId:
+      allOf:
+        - if:
+            properties:
+              utilityType:
+                enum: [ELECTRICITY, WATER]
+          then:
+            required: [readingFrom, readingTo]
+        - if:
+            properties:
+              utilityType:
+                const: INTERNET
+          then:
+            not:
+              anyOf:
+                - required: [readingFrom]
+                - required: [readingTo]
+      description: One notice per active apartment, utilityType, serviceMonth, and provider key. Meter readings are required for electricity and water, and forbidden for internet; readingTo must not be less than readingFrom.
+    UtilityNoticeReplaceRequest:
+      type: object
+      additionalProperties: false
+      required: [apartmentId, utilityType, serviceMonth, provider, amount, reason]
+      properties:
+        apartmentId:
           $ref: "#/components/schemas/ResourceId"
+        utilityType:
+          $ref: "#/components/schemas/UtilityType"
+        serviceMonth:
+          $ref: "#/components/schemas/FeeMonth"
+        provider:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '\S'
+        providerReference:
+          type: string
+          maxLength: 128
+          pattern: '\S'
+        amount:
+          $ref: "#/components/schemas/ReceiptAmount"
+        readingFrom:
+          type: integer
+          format: int64
+          minimum: 0
+        readingTo:
+          type: integer
+          format: int64
+          minimum: 0
+        reason:
+          type: string
+          minLength: 1
+          pattern: '\S'
+          description: Correction reason retained on the predecessor.
+      allOf:
+        - if:
+            properties:
+              utilityType:
+                enum: [ELECTRICITY, WATER]
+          then:
+            required: [readingFrom, readingTo]
+        - if:
+            properties:
+              utilityType:
+                const: INTERNET
+          then:
+            not:
+              anyOf:
+                - required: [readingFrom]
+                - required: [readingTo]
+      description: Replacement must keep the predecessor's business key, include a correction reason, and use readingTo not less than readingFrom.
     UtilityNoticeResponse:
       type: object
       additionalProperties: false
-      required: [id, apartmentId, apartmentCode, utilityType, serviceMonth, provider, amountVnd, dueDate, lifecycleStatus, chargeId, createdAt]
+      required: [id, apartmentId, apartmentCode, ownerPersonId, utilityType, serviceMonth, provider, amount, lifecycleStatus, utilityChargeId, createdAt]
       properties:
         id:
           $ref: "#/components/schemas/ResourceId"
@@ -8503,6 +8331,8 @@ components:
           $ref: "#/components/schemas/ResourceId"
         apartmentCode:
           type: string
+        ownerPersonId:
+          $ref: "#/components/schemas/ResourceId"
         utilityType:
           $ref: "#/components/schemas/UtilityType"
         serviceMonth:
@@ -8511,24 +8341,22 @@ components:
           type: string
         providerReference:
           type: string
-        amountVnd:
-          type: integer
-          format: int64
-        dueDate:
-          type: string
-          format: date
+        amount:
+          $ref: "#/components/schemas/ReceiptAmount"
         readingFrom:
-          type: number
+          type: [integer, "null"]
+          format: int64
+          minimum: 0
         readingTo:
-          type: number
+          type: [integer, "null"]
+          format: int64
+          minimum: 0
         lifecycleStatus:
-          $ref: "#/components/schemas/MandatoryChargeLifecycleStatus"
+          $ref: "#/components/schemas/ChargeLifecycleStatus"
+        utilityChargeId:
+          $ref: "#/components/schemas/ResourceId"
         replacesNoticeId:
           $ref: "#/components/schemas/ResourceId"
-        chargeId:
-          $ref: "#/components/schemas/ResourceId"
-        voidedAt:
-          $ref: "#/components/schemas/Timestamp"
         voidReason:
           type: string
         createdAt:
@@ -8546,11 +8374,11 @@ components:
     UtilityChargeResponse:
       type: object
       additionalProperties: false
-      required: [id, utilityNoticeId, apartmentId, apartmentCode, ownerPersonId, utilityType, serviceMonth, provider, dueDate, amountDue, lifecycleStatus, paymentStatus, paidAmount, outstandingAmount, createdAt]
+      required: [id, noticeId, apartmentId, apartmentCode, ownerPersonId, utilityType, serviceMonth, provider, amountDue, lifecycleStatus, paymentStatus, paidAmount, outstandingAmount, createdAt]
       properties:
         id:
           $ref: "#/components/schemas/ResourceId"
-        utilityNoticeId:
+        noticeId:
           $ref: "#/components/schemas/ResourceId"
         apartmentId:
           $ref: "#/components/schemas/ResourceId"
@@ -8564,15 +8392,11 @@ components:
           $ref: "#/components/schemas/FeeMonth"
         provider:
           type: string
-        dueDate:
-          type: string
-          format: date
         amountDue:
-          type: integer
-          format: int64
-          minimum: 1
+          $ref: "#/components/schemas/ReceiptAmount"
+          description: Exactly the amount on the source utility notice.
         lifecycleStatus:
-          $ref: "#/components/schemas/MandatoryChargeLifecycleStatus"
+          $ref: "#/components/schemas/ChargeLifecycleStatus"
         paymentStatus:
           $ref: "#/components/schemas/MandatoryChargePaymentStatus"
         paidAmount:
@@ -8583,6 +8407,8 @@ components:
           type: integer
           format: int64
           minimum: 0
+        replacesChargeId:
+          $ref: "#/components/schemas/ResourceId"
         voidedAt:
           $ref: "#/components/schemas/Timestamp"
         voidReason:
@@ -8599,36 +8425,15 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/UtilityChargeResponse"
-    FamilyStatisticsTotals:
-      type: object
-      additionalProperties: false
-      required: [amountDue, netCollected, outstanding, collectionRate]
-      properties:
-        amountDue:
-          type: integer
-          format: int64
-          minimum: 0
-        netCollected:
-          type: integer
-          format: int64
-          minimum: 0
-        outstanding:
-          type: integer
-          format: int64
-          minimum: 0
-        collectionRate:
-          type: [number, "null"]
-          minimum: 0
-          maximum: 1
     ParkingFeeStatisticsRow:
       type: object
       additionalProperties: false
-      required: [billingMonth, feeCode, chargeCount, amountDue, netCollected, outstanding, collectionRate]
+      required: [serviceMonth, feeCode, chargeCount, amountDue, netCollected, outstanding, collectionRate]
       properties:
-        billingMonth:
+        serviceMonth:
           $ref: "#/components/schemas/FeeMonth"
         feeCode:
-          $ref: "#/components/schemas/ParkingFeeCode"
+          $ref: "#/components/schemas/VehicleFeeCode"
         chargeCount:
           type: integer
           minimum: 0
@@ -8648,17 +8453,6 @@ components:
           type: [number, "null"]
           minimum: 0
           maximum: 1
-    ParkingFeeStatisticsResponse:
-      type: object
-      additionalProperties: false
-      required: [items, totals]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/ParkingFeeStatisticsRow"
-        totals:
-          $ref: "#/components/schemas/FamilyStatisticsTotals"
     UtilityChargeStatisticsRow:
       type: object
       additionalProperties: false
@@ -8687,6 +8481,38 @@ components:
           type: [number, "null"]
           minimum: 0
           maximum: 1
+    CollectionStatisticsTotals:
+      type: object
+      additionalProperties: false
+      required: [amountDue, netCollected, outstanding, collectionRate]
+      properties:
+        amountDue:
+          type: integer
+          format: int64
+          minimum: 0
+        netCollected:
+          type: integer
+          format: int64
+          minimum: 0
+        outstanding:
+          type: integer
+          format: int64
+          minimum: 0
+        collectionRate:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 1
+    ParkingFeeStatisticsResponse:
+      type: object
+      additionalProperties: false
+      required: [items, totals]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ParkingFeeStatisticsRow"
+        totals:
+          $ref: "#/components/schemas/CollectionStatisticsTotals"
     UtilityChargeStatisticsResponse:
       type: object
       additionalProperties: false
@@ -8697,4 +8523,73 @@ components:
           items:
             $ref: "#/components/schemas/UtilityChargeStatisticsRow"
         totals:
-          $ref: "#/components/schemas/FamilyStatisticsTotals"
+          $ref: "#/components/schemas/CollectionStatisticsTotals"
+    ResidentChargeItem:
+      type: object
+      additionalProperties: false
+      required: [chargeFamily, serviceMonth, apartmentId, apartmentCode, amountDue, amountCollected, outstanding, paymentStatus, informational]
+      properties:
+        chargeFamily:
+          type: string
+          enum: [PARKING, UTILITY]
+        serviceMonth:
+          $ref: "#/components/schemas/FeeMonth"
+        apartmentId:
+          $ref: "#/components/schemas/ResourceId"
+        apartmentCode:
+          type: string
+        vehicleType:
+          $ref: "#/components/schemas/VehicleType"
+        plateNumber:
+          type: string
+        utilityType:
+          $ref: "#/components/schemas/UtilityType"
+        provider:
+          type: string
+        amountDue:
+          type: integer
+          format: int64
+          minimum: 0
+        amountCollected:
+          type: integer
+          format: int64
+          minimum: 0
+        outstanding:
+          type: integer
+          format: int64
+          minimum: 0
+        paymentStatus:
+          $ref: "#/components/schemas/MandatoryChargePaymentStatus"
+        informational:
+          type: boolean
+          const: true
+    ResidentParkingChargeItem:
+      allOf:
+        - $ref: "#/components/schemas/ResidentChargeItem"
+        - type: object
+          properties:
+            chargeFamily:
+              const: PARKING
+    ResidentUtilityChargeItem:
+      allOf:
+        - $ref: "#/components/schemas/ResidentChargeItem"
+        - type: object
+          properties:
+            chargeFamily:
+              const: UTILITY
+    ResidentChargesResponse:
+      type: object
+      additionalProperties: false
+      required: [householdId, parkingCharges, utilityCharges]
+      properties:
+        householdId:
+          $ref: "#/components/schemas/ResourceId"
+        parkingCharges:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResidentParkingChargeItem"
+        utilityCharges:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResidentUtilityChargeItem"
+      description: Read-only charges derived from the authenticated household; apartment owners remain liable.
