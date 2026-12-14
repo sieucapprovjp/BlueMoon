@@ -10,13 +10,13 @@ Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication,
 - [ ] Continue the contract-first workflow: each lane defines its API resources in `contracts/openapi.yaml` before implementation (next: cross-lane review of the drafted contracts).
 - [ ] [B] Review the B1 ownership and occupancy contract in [`contracts/openapi.yaml`](../../contracts/openapi.yaml).
 - [x] [B/C] Verify ownership and occupancy through the real C3 household creation, membership, and closure APIs (2026-12-13): `CrossLaneFlowIT` runs the full B–C–D–E story on PostgreSQL. See the [final review](plans/final-review-2026-12-13.md).
-- [ ] [D] Define the temporary absence/residence API and decide the FR-RES-007 authority export format with the project leader; implement after membership and occupancy exist.
-- [ ] [A] Define the authentication API contract (issue, activate, login, refresh, logout, profile, password change, password reset) in `contracts/openapi.yaml` before implementing authentication (ADR-004 through ADR-006, ADR-009, ADR-012).
-- [ ] [A] Implement the idempotent, concurrency-safe initial administrator bootstrap after the account schema and email delivery are approved: backend-only enable/email settings, empty-store guard, pending `ACCOUNT_ADMIN`, post-commit activation email, safe logging, and explicit pending-admin recovery (ADR-006; FR-AUTH-006). Bootstrap, activation tokens, and the operator recovery option are implemented in PR #17; activation email delivery (SMTP) is done in the lane A branches listed under Done.
+- [x] [D] Define the temporary absence/residence API and decide the FR-RES-007 authority export format with the project leader; implement after membership and occupancy exist. (D2/D3 implemented; FR-RES-007 CSV export implemented in PR #27 per ADR-013; cross-review stays under In Progress.)
+- [x] [A] Define the authentication API contract (issue, activate, login, refresh, logout, profile, password change, password reset) in `contracts/openapi.yaml` before implementing authentication (ADR-004 through ADR-006, ADR-009, ADR-012). (Completed across PRs #17, #18, #20, and #26.)
+- [x] [A] Implement the idempotent, concurrency-safe initial administrator bootstrap after the account schema and email delivery are approved: backend-only enable/email settings, empty-store guard, pending `ACCOUNT_ADMIN`, post-commit activation email, safe logging, and explicit pending-admin recovery (ADR-006; FR-AUTH-006). Bootstrap, activation tokens, and the operator recovery option are implemented in PR #17; activation email delivery (SMTP) is done in PR #20.
 - [ ] [All] Verify the completed foundation setup on another team member's machine using `docs/development/onboarding_checklist.md`.
 - [ ] [B] Add an apartment retirement history (retire/restore audit trail) when billing or reporting needs it; v1 clears `retired_at` on restore (ADR-011).
-- [ ] [B] Decide how the first owner of a new apartment is entered. The API has no initial-owner operation, so billing is blocked with `APARTMENT_WITHOUT_OWNER` until ownership is imported (see the [final review](plans/final-review-2026-12-13.md)).
-- [ ] [Leader] Decide the FR-RES-007 export format and enter the real operating fee rates; neither is implemented or guessed.
+- [x] [B] Decide how the first owner of a new apartment is entered (2026-12-13): resolved by delegated decision and implemented in PR #27 (`first-owner-exports-rates.md`).
+- [x] [Leader] Decide the FR-RES-007 export format and enter the real operating fee rates (2026-12-13): resolved by delegated decision in PR #27 (ADR-013 CSV export, ADR-014 opt-in initial operating fee rates).
 
 ## In Progress
 
