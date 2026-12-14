@@ -65,6 +65,8 @@ class CollectionContractTest(unittest.TestCase):
     def allocation(self):
         return {
             "id": "019ac400-0000-7000-8000-000000000061",
+            "chargeFamily": "MANDATORY",
+            "chargeCode": "SERVICE_FEE",
             "mandatoryChargeId": CHARGE_ID,
             "apartmentId": "019ac400-0000-7000-8000-000000000010",
             "apartmentCode": "A-0101",

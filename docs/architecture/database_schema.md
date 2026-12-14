@@ -2,9 +2,9 @@
 
 ## Status
 
-The v1.0 logical schema approved under ADR-007 through ADR-009 is implemented by Flyway migrations `V1` through `V6`. `V7` adds the separate household-representative account domain approved by ADR-019. The migrations create the approved domain tables, required extensions, temporal constraints, indexes, and receipt-number sequences. `DatabaseSchemaIT` verifies sequential upgrade and core integrity behavior against PostgreSQL 18 when the integration-test environment is available.
+The v1.0 logical schema approved under ADR-007 through ADR-009 is implemented by Flyway migrations `V1` through `V6`. `V7` adds the separate household-representative account domain approved by ADR-019. `V8` adds the v2.0 vehicle, parking, and utility tables and extends `payment_allocation` (ADR-016 through ADR-018, ADR-020). The migrations create the approved domain tables, required extensions, temporal constraints, indexes, and receipt-number sequences. `DatabaseSchemaIT` verifies sequential upgrade and core integrity behavior against PostgreSQL 18 when the integration-test environment is available.
 
-No JPA entity, repository, product API, default administrator, fee rate, or other seed data is included in this database milestone.
+No default administrator, fee rate, vehicle rate, or other seed data is included in any migration.
 
 Verified on 2026-10-14 against Docker PostgreSQL 18.6: clean-schema migration, sequential `V1` → `V2` → `V3` upgrade, and all current integration tests pass. See `backend.md` for the runtime and verification record.
 
@@ -41,10 +41,12 @@ PostgreSQL 18 temporal constraints use `WITHOUT OVERLAPS` for temporal unique ke
 | Resident account | `resident_account`, `resident_account_activation_token`, `resident_refresh_session` |
 | Apartment and population | `person`, `apartment`, `apartment_ownership`, `household`, `household_occupancy`, `household_membership`, `household_head_term`, `temporary_absence`, `temporary_residence` |
 | Fee collection | `fee_rate`, `billing_cycle`, `mandatory_charge`, `payment_receipt`, `payment_allocation`, `payment_receipt_reversal`, `contribution_campaign`, `contribution_receipt`, `contribution_receipt_reversal` |
+| Vehicles and parking (v2.0) | `vehicle`, `vehicle_registration`, `vehicle_fee_rate`, `parking_charge` |
+| Utility charges (v2.0) | `utility_notice`, `utility_charge` |
 
 There is intentionally no `population_change` table: population changes are derived from temporal occupancy, membership, and head histories.
 
-No parking, vehicle, electricity, water, or internet entity exists in v1.0. The approved v2.0 release adds `vehicle`, `vehicle_registration`, `vehicle_fee_rate`, `parking_charge`, `utility_notice`, and `utility_charge`, and extends `payment_allocation` (ADR-016 through ADR-018; migration `V8`, reserved). See the [v2.0 plan](../project/plans/v2-parking-utilities.md).
+No parking, vehicle, electricity, water, or internet entity exists in v1.0. Migration `V8` adds `vehicle`, `vehicle_registration`, `vehicle_fee_rate`, `parking_charge`, `utility_notice`, and `utility_charge`, and extends `payment_allocation` (ADR-016 through ADR-018, ADR-020). See the [v2.0 plan](../project/plans/v2-parking-utilities.md).
 
 ## Entity Relationship Diagram
 
@@ -217,6 +219,23 @@ erDiagram
     PERSON o|--o{ PAYMENT_RECEIPT : may_pay
     PAYMENT_RECEIPT ||--o| PAYMENT_RECEIPT_REVERSAL : may_be_reversed
 
+    HOUSEHOLD ||--o{ VEHICLE_REGISTRATION : registers
+    VEHICLE ||--o{ VEHICLE_REGISTRATION : registered_during
+    BILLING_CYCLE ||--o{ PARKING_CHARGE : month_key_for
+    VEHICLE_REGISTRATION ||--o{ PARKING_CHARGE : billed_by
+    VEHICLE_FEE_RATE ||--o{ PARKING_CHARGE : snapshots
+    HOUSEHOLD ||--o{ PARKING_CHARGE : registrant_of
+    APARTMENT ||--o{ PARKING_CHARGE : incurs
+    PERSON ||--o{ PARKING_CHARGE : owes
+    PARKING_CHARGE o|--o| PARKING_CHARGE : replaces
+    APARTMENT ||--o{ UTILITY_NOTICE : receives
+    UTILITY_NOTICE o|--o| UTILITY_NOTICE : replaces
+    UTILITY_NOTICE ||--o| UTILITY_CHARGE : posts
+    APARTMENT ||--o{ UTILITY_CHARGE : incurs
+    PERSON ||--o{ UTILITY_CHARGE : owes
+    PARKING_CHARGE ||--o{ PAYMENT_ALLOCATION : receives
+    UTILITY_CHARGE ||--o{ PAYMENT_ALLOCATION : receives
+
     CONTRIBUTION_CAMPAIGN ||--o{ CONTRIBUTION_RECEIPT : receives
     HOUSEHOLD_OCCUPANCY ||--o{ CONTRIBUTION_RECEIPT : contributes_during
     PERSON o|--o{ CONTRIBUTION_RECEIPT : may_pay
@@ -239,6 +258,12 @@ erDiagram
     ACCOUNT o|--o{ CONTRIBUTION_CAMPAIGN : audits
     ACCOUNT ||--o{ CONTRIBUTION_RECEIPT : collects
     ACCOUNT ||--o{ CONTRIBUTION_RECEIPT_REVERSAL : reverses
+    ACCOUNT ||--o{ VEHICLE : audits
+    ACCOUNT ||--o{ VEHICLE_REGISTRATION : audits
+    ACCOUNT ||--o{ VEHICLE_FEE_RATE : audits
+    ACCOUNT ||--o{ PARKING_CHARGE : records_or_voids
+    ACCOUNT ||--o{ UTILITY_NOTICE : records_or_voids
+    ACCOUNT ||--o{ UTILITY_CHARGE : records_or_voids
 ```
 
 ## Account Entities
@@ -591,11 +616,14 @@ Indexes: unique `receipt_number`, btree `paid_at`, `payer_person_id`, `collected
 | --- | --- | --- | --- |
 | `id` | `uuid` | No | Primary key |
 | `payment_receipt_id` | `uuid` | No | FK to `payment_receipt` |
-| `mandatory_charge_id` | `uuid` | No | FK to active `mandatory_charge` |
+| `charge_family` | `varchar(16)` | No | `MANDATORY` (default, all v1.0 rows), `PARKING`, or `UTILITY` (V8) |
+| `mandatory_charge_id` | `uuid` | Yes | FK to active `mandatory_charge`; present only when `charge_family = 'MANDATORY'` (nullable since V8) |
+| `parking_charge_id` | `uuid` | Yes | FK to active `parking_charge`; present only for `PARKING` (V8) |
+| `utility_charge_id` | `uuid` | Yes | FK to active `utility_charge`; present only for `UTILITY` (V8) |
 | `amount` | `bigint` | No | Positive allocated VND |
 | `created_at` | `timestamptz` | No | Same transaction as receipt |
 
-Constraints/indexes: unique `(payment_receipt_id, mandatory_charge_id)`; btree on charge; receipt allocation sum equals receipt total; effective allocations across receipts cannot exceed `amount_due`. Cross-row totals are enforced by locked backend transaction and integration tests, not an invalid cross-table `CHECK`.
+Constraints/indexes: unique `(payment_receipt_id, mandatory_charge_id)`, `(payment_receipt_id, parking_charge_id)`, and `(payment_receipt_id, utility_charge_id)`; `ck_payment_allocation_single_charge` requires exactly the one charge column that matches `charge_family`; btree on each charge column; receipt allocation sum equals receipt total; effective allocations across receipts cannot exceed `amount_due`. Cross-row totals are enforced by locked backend transaction and integration tests, not an invalid cross-table `CHECK`.
 
 ### `payment_receipt_reversal`
 
@@ -658,6 +686,102 @@ Indexes: unique `receipt_number`; btree on campaign, occupancy, `paid_at`, payer
 
 This table is append-only. Reversed contribution receipts do not contribute to campaign totals.
 
+## Vehicle, Parking, And Utility Entities (v2.0, `V8`)
+
+All rows below record the signed-in account in `created_by`; none is hard-deleted. Rates and charges are never rewritten: they are closed or voided.
+
+### `vehicle`
+
+| Field | Type | Null | Constraints / meaning |
+| --- | --- | --- | --- |
+| `id` | `uuid` | No | Primary key |
+| `plate_number` | `varchar(12)` | No | Unique normalized plate: uppercase, no whitespace, `-` or `.`, matching `^[0-9A-Z]{4,12}$` (ADR-020) |
+| `vehicle_type` | `varchar(16)` | No | `MOTORCYCLE` or `CAR` |
+| `description` | `text` | Yes | Optional free text; nonblank when present |
+| `created_at`, `updated_at` | `timestamptz` | No | Audit instants |
+| `created_by`, `updated_by` | `uuid` | No | FKs to `account` |
+
+### `vehicle_registration`
+
+| Field | Type | Null | Constraints / meaning |
+| --- | --- | --- | --- |
+| `id` | `uuid` | No | Primary key |
+| `vehicle_id` | `uuid` | No | FK to `vehicle` |
+| `household_id` | `uuid` | No | FK to the registrant `household` |
+| `valid_period` | `daterange` | No | `[startDate, endDate)`; open-ended while current; nonempty with finite lower bound |
+| `created_at`, `updated_at`, `created_by`, `updated_by` | | No | Audit |
+
+Constraints/indexes: `UNIQUE (vehicle_id, valid_period WITHOUT OVERLAPS)` guarantees a vehicle has one registration covering any date; btree on vehicle and household; GiST on `valid_period`. Coverage by a `household_occupancy` is checked by the service at registration and resolved again at billing; it is not a foreign key, so ending an occupancy in v1.0 is never blocked (ADR-020).
+
+### `vehicle_fee_rate`
+
+| Field | Type | Null | Constraints / meaning |
+| --- | --- | --- | --- |
+| `id` | `uuid` | No | Primary key |
+| `fee_code` | `varchar(32)` | No | `MOTORCYCLE_PARKING` or `CAR_PARKING` |
+| `rate_vnd_per_vehicle` | `bigint` | No | Positive whole VND/vehicle/month |
+| `valid_months` | `daterange` | No | Same month-boundary rules as `fee_rate.valid_months` |
+| audit columns | | No | As `fee_rate` |
+
+Constraints: `UNIQUE (fee_code, valid_months WITHOUT OVERLAPS)`. Nothing is seeded; the amounts 70,000 (motorcycle) and 1,200,000 (car) are entered through the application.
+
+### `parking_charge`
+
+| Field | Type | Null | Constraints / meaning |
+| --- | --- | --- | --- |
+| `id` | `uuid` | No | Primary key |
+| `billing_cycle_id` | `uuid` | No | FK to the month's existing `billing_cycle`; supplies month and due date |
+| `vehicle_registration_id` | `uuid` | No | FK to the billed registration |
+| `household_id` | `uuid` | No | Registrant household snapshot (display only; never the debtor) |
+| `plate_number` | `varchar(12)` | No | Plate snapshot |
+| `apartment_id` | `uuid` | No | FK to the apartment the household occupied on the first day |
+| `owner_person_id` | `uuid` | No | FK to the apartment owner on the first day (the debtor) |
+| `vehicle_fee_rate_id` | `uuid` | No | FK to the selected `vehicle_fee_rate` |
+| `fee_code` | `varchar(32)` | No | Snapshot matching the rate code |
+| `rate_vnd_per_vehicle` | `bigint` | No | Positive rate snapshot |
+| `amount_due` | `bigint` | No | Equals `rate_vnd_per_vehicle` (one vehicle, no proration) |
+| `lifecycle_status` | `varchar(16)` | No | `ACTIVE` or `VOID` |
+| `replaces_charge_id` | `uuid` | Yes | Unique self-FK to one voided charge |
+| `voided_at`, `voided_by`, `void_reason` | | Yes | All present and nonblank exactly when void |
+| `created_at`, `created_by` | | No | Creation instant and account |
+
+Constraints/indexes: partial unique active charge on `(billing_cycle_id, vehicle_registration_id, fee_code)`; lifecycle/void consistency; one replacement per charge; indexes on every foreign key, fee code, and lifecycle.
+
+### `utility_notice`
+
+| Field | Type | Null | Constraints / meaning |
+| --- | --- | --- | --- |
+| `id` | `uuid` | No | Primary key |
+| `apartment_id` | `uuid` | No | FK to `apartment` |
+| `utility_type` | `varchar(16)` | No | `ELECTRICITY`, `WATER`, or `INTERNET` |
+| `service_month` | `date` | No | First day of the service month |
+| `provider` | `text` | No | Trimmed, nonblank provider name |
+| `provider_reference` | `text` | Yes | Trimmed, nonblank provider notice reference |
+| `amount_vnd` | `bigint` | No | Positive whole VND from the provider notice |
+| `due_date` | `date` | No | On or after `service_month` |
+| `reading_from`, `reading_to` | `numeric(14,3)` | Yes | Both or neither; `0 <= from <= to`; never for `INTERNET` |
+| `lifecycle_status` | `varchar(16)` | No | `ACTIVE` or `VOID` |
+| `replaces_notice_id` | `uuid` | Yes | Unique self-FK to one voided notice |
+| `voided_at`, `voided_by`, `void_reason` | | Yes | All present and nonblank exactly when void |
+| `created_at`, `created_by` | | No | Creation instant and account |
+
+Constraints/indexes: partial unique active notice on `(apartment_id, utility_type, service_month, lower(provider))`; indexes on apartment, month, type, lifecycle, and actors.
+
+### `utility_charge`
+
+| Field | Type | Null | Constraints / meaning |
+| --- | --- | --- | --- |
+| `id` | `uuid` | No | Primary key |
+| `utility_notice_id` | `uuid` | No | Unique FK to the source notice (one charge per notice) |
+| `apartment_id` | `uuid` | No | FK to `apartment` |
+| `owner_person_id` | `uuid` | No | FK to the owner on the posting date (the debtor) |
+| `amount_due` | `bigint` | No | Positive; equals the notice amount |
+| `lifecycle_status` | `varchar(16)` | No | `ACTIVE` or `VOID`; voided only together with its notice |
+| `voided_at`, `voided_by`, `void_reason` | | Yes | All present and nonblank exactly when void |
+| `created_at`, `created_by` | | No | Creation instant and account |
+
+A replacement is expressed by the new notice's `replaces_notice_id`; the charge has no independent void, edit, or replacement.
+
 ## Sequences And Derived Queries
 
 - `payment_receipt_number_seq` formats its next value as `PAY-` plus a ten-digit zero-padded number.
@@ -668,7 +792,8 @@ This table is append-only. Reversed contribution receipts do not contribute to c
   - `OVERDUE` when outstanding is positive and current date is after the cycle due date;
   - `PARTIALLY_PAID` when outstanding is positive, not overdue, and net collected is positive;
   - `UNPAID` otherwise.
-- Monthly/type statistics aggregate active charges and net non-reversed allocations into amount due, collected, outstanding, and collection rate.
+- Parking and utility settlement state uses the same four values: parking charges use the due date of their `billing_cycle`, utility charges use `utility_notice.due_date`.
+- Monthly/type statistics aggregate active charges and net non-reversed allocations into amount due, collected, outstanding, and collection rate. Parking statistics group by billing month and `fee_code`; utility statistics group by service month and `utility_type`.
 - Campaign statistics aggregate non-reversed contribution receipts by campaign and requested payment-time range.
 - These are query/view definitions, not persistent summary tables. A later migration may create ordinary SQL views after query shapes are finalized; materialized views require a separate performance decision.
 
@@ -684,6 +809,9 @@ This table is append-only. Reversed contribution receipts do not contribute to c
 | Temporary records by person/household/status/time | Btree FK/status indexes and GiST effective-period indexes |
 | Charge list/statistics by month/type/apartment/owner | Billing-month unique index plus charge indexes on cycle, type, apartment, owner, lifecycle |
 | Receipt lookup and time filtering | Unique receipt-number and btree paid-at indexes |
+| Vehicle by plate, type, household, or active period | Unique `plate_number`; btree on type and registration household; GiST on registration period |
+| Parking charges by month, apartment, owner, fee code | Btree on cycle, apartment, owner, fee code, lifecycle; unique active partial index guards duplicates |
+| Utility notices by apartment, month, type, provider | Unique active partial index on `(apartment_id, utility_type, service_month, lower(provider))`; btree on month and type |
 | Campaign totals | Campaign/date/status and contribution campaign/paid-at indexes |
 
 Allowed API sort fields and default orders remain contract decisions; indexes should be revisited with the approved endpoints and actual query plans rather than added speculatively.
@@ -702,6 +830,11 @@ The following cannot be expressed safely as single-row `CHECK` constraints and m
 8. A receipt may be reversed once; a charge with any non-reversed allocation may not be voided.
 9. A replacement charge references a voided charge for the same apartment, month, and fee code.
 10. A contribution receipt's payment date belongs to its campaign and household-occupancy periods.
+11. A parking charge requires a registration covering the first day of its billing month, the registrant household's occupancy covering that day, a non-retired apartment, and an owner on that day, which is the snapshotted debtor. The month's `billing_cycle` must already exist.
+12. A parking charge's rate is the `vehicle_fee_rate` valid on the first day of the month for the vehicle type; `amount_due` equals the snapshot and is never prorated, rewritten, or recomputed after creation.
+13. A utility charge requires an active notice and an apartment owner on the posting date, and its amount equals the notice amount. Posting is idempotent on the notice key and independent of billing-cycle confirmation.
+14. A parking or utility charge is voided only while it has no non-reversed allocation; a replacement references a voided charge (or notice) of the same family, month, and subject, at most once.
+15. One receipt may allocate across mandatory, parking, and utility charges but never to a contribution campaign; a reversed receipt contributes zero to every family's paid amount, statistic, and portal figure.
 
 ## Migration Policy
 
@@ -726,4 +859,4 @@ Flyway migrations are immutable after they have been shared. New changes require
 | `V5` | Relax E2 billing actor columns and void-actor check until A6 | Lane E | merged |
 | `V6` | Password-reset token table (FR-AUTH-015) | Lane A | merged |
 | `V7` | Household-representative account tables (ADR-019) | Lane A/C | merged |
-| `V8` | Parking and utility charge schema (ADR-016 through ADR-018) | Lane F/G | reserved for the approved v2.0 release; do not start before W1 contract work merges |
+| `V8` | Parking and utility charge schema and multi-family `payment_allocation` (ADR-016 through ADR-018, ADR-020) | Lane F/G | in review on `feature/v2-fee-management`; merges with the v2.0 pull request |

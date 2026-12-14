@@ -538,3 +538,71 @@ The project owner requested a resident-facing portal distinct from the Managemen
 
 This decision supersedes ADR-004's exclusion of resident login accounts, without changing its internal provisioning rules for Management Board staff. It adds one Flyway migration and separate account/authentication APIs, requires a resident-only token principal and strict server-side household scoping, and adds a resident portal plus staff invitation control. Existing apartment owner liability, collection rules, and staff authorization remain unchanged.
 
+
+## ADR-020: Specify The v2.0 Vehicle, Parking-Cycle, And Utility-Notice Mechanics
+
+- Date: 2026-12-14
+- Status: Accepted (implementation-level clarification of ADR-016, ADR-017, and ADR-018; no approved product decision is changed)
+
+### Context
+
+ADR-016 through ADR-018 fix the v2.0 product decisions: owner-liable parking charges, per-apartment utility notices, and receipts shared across fee families. Writing the contract, schema, and services exposed mechanics those ADRs leave open, and three of them interact with v1.0 behavior:
+
+1. `billing_cycle` is created by `confirmBillingCycle` and is the idempotency key of the mandatory run. That operation returns an existing cycle without creating charges. A parking confirmation that created the cycle itself would leave the month with no mandatory charges forever.
+2. A temporal foreign key from a registration to `household_occupancy` (the pattern used by `temporary_residence`) would make PostgreSQL reject ending an occupancy while a registration spans the end, breaking the v1.0 occupancy-end flow.
+3. The car rate is confirmed (ADR-016), but a deployment may configure rates in any order. A missing rate for a vehicle type that has no billable vehicle must not block a month.
+
+### Decisions
+
+**A. Vehicle model**
+
+- `vehicle` is a physical vehicle identified by its normalized plate; `vehicle_registration` is the temporal link to a household. One vehicle row per plate, so a vehicle can be re-registered by another household after its previous registration ends. A household may hold any number of registrations; there is no cap.
+- Fields: `plate_number` (trim, uppercase, remove whitespace, `-` and `.`; then `^[0-9A-Z]{4,12}$`), `vehicle_type` (`MOTORCYCLE` or `CAR`), optional `description`. This refines ADR-016's "uppercase, no spaces" so `59A1-123.45` and `59A1 12345` cannot coexist.
+- A registration stores `household_id`, `valid_period` (`[startDate, endDate)`, open-ended while current), and audit columns. `UNIQUE (vehicle_id, valid_period WITHOUT OVERLAPS)` makes "unique among open registrations" a database guarantee.
+- The registration is checked against `household_occupancy` in the service when it is created (household open, occupancy covering `startDate`). It is not a database foreign key (context item 2). The billed apartment is always resolved at billing time through the household's occupancy covering the first day of the month, so a household that changes apartment carries its vehicles.
+- Deregistering sets the upper bound to a supplied `endDate` (the first day outside the period, after `startDate`). Nothing is deleted. `vehicle_type` cannot change once a parking charge references one of the vehicle's registrations; a plate typo may be corrected at any time while the new plate stays unique.
+
+**B. Parking fees**
+
+- A vehicle is billable for month M when a registration's period contains the first day of M, the household's occupancy contains that day, and the apartment has an owner that day. No proration (D5).
+- `confirmParkingCharges` requires the month's `billing_cycle` to exist (`409 BILLING_CYCLE_NOT_CONFIRMED` otherwise) and never creates one (context item 1). Charges reference the cycle and inherit its due date. Preview does not require a cycle.
+- Confirmation is idempotent: if any parking charge (any lifecycle status) already references the cycle, it returns the existing set with `200` and creates nothing; otherwise it creates the charges atomically and returns `201`. A registration that starts after the first day is picked up by the next month; a missed or corrected vehicle is handled by void and replacement, never by a second confirmation.
+- Confirmation is blocked with `409` and creates nothing when a billable registration cannot be resolved: no occupancy (`HOUSEHOLD_WITHOUT_OCCUPANCY`) or no owner (`APARTMENT_WITHOUT_OWNER`). Preview lists the same cases as warnings. Staff resolve them by fixing the data or deregistering.
+- A rate is required only for fee codes that have at least one billable registration in the month (`409 PARKING_RATE_MISSING`). A deployment with no car registrations is never blocked by an unconfigured car rate.
+- `vehicle_fee_rate` mirrors `fee_rate` with `rate_vnd_per_vehicle`: whole VND, positive, `UNIQUE (fee_code, valid_months WITHOUT OVERLAPS)`, month boundaries, no seed, no hard delete, closed rather than rewritten. The rate amounts live only in configured data; code and migrations contain neither 70,000 nor 1,200,000.
+- `PARKING_CHARGE` uniqueness: one active charge per `(billing_cycle_id, vehicle_registration_id, fee_code)`.
+
+**C. Utility notices**
+
+- A notice is entered by staff, manually, per apartment (not per household). No import and no provider integration in v2.0; amounts are what the provider billed.
+- Fields: apartment, `utility_type`, `service_month` (first day of month), `provider` (trimmed text), optional `provider_reference`, `amount_vnd`, `due_date` (on or after the service month, so overdue status is derivable like mandatory charges), optional `reading_from` and `reading_to`.
+- Readings: stored for `ELECTRICITY` and `WATER`, both or neither, `reading_to >= reading_from`, scale 3; rejected for `INTERNET`. They are an audit trail and never recomputed into the amount.
+- Duplicate guard: unique active notice on `(apartment_id, utility_type, service_month, lower(provider))`. A second notice for the same key returns `409 UTILITY_NOTICE_DUPLICATE`; different providers for the same month are allowed.
+- Posting creates the notice and its single `utility_charge` in one transaction, snapshotting the apartment owner on the posting date (the building-timezone business date), as required by invariant 13 in `database_schema.md`. An ownerless apartment returns `409 APARTMENT_WITHOUT_OWNER`.
+- Corrections: `voidUtilityNotice` voids the notice and its charge together, only when the charge has no non-reversed allocation. A replacement is a new notice that supplies `replacesNoticeId` of a voided, not-yet-replaced notice for the same apartment, type, month, and provider; amounts, readings, reference, and due date may differ. Utility charges have no independent void or edit.
+
+**D. Reuse of the v1.0 collection system**
+
+- Reused: `billing_cycle` (month key and due date for parking), `payment_receipt`, `payment_allocation`, `payment_receipt_reversal`, the `PAY` sequence, reversal semantics, and the lock-then-verify transaction pattern. Not reused: `mandatory_charge` and `fee_rate`, whose per-square-meter shape is wrong for these families.
+- Families are distinguished by `payment_allocation.charge_family` (`MANDATORY`, `PARKING`, `UTILITY`) and by the table each charge lives in. Receipt allocation lines carry exactly one of `mandatoryChargeId`, `parkingChargeId`, `utilityChargeId`; existing clients that send only `mandatoryChargeId` are unaffected.
+- A receipt locks all referenced charge rows in a fixed order (mandatory, parking, utility; ids ascending within a family) so concurrent receipts and voids cannot deadlock or interleave.
+- The resident portal extends `GET /api/v1/resident/portal` with `parkingCharges` and `utilityCharges` instead of adding `GET /api/v1/resident/charges` (a superseded draft in the v2.0 plan). The change is additive and backward compatible.
+
+**E. Database (`V8`)**
+
+- New tables: `vehicle`, `vehicle_registration`, `vehicle_fee_rate`, `parking_charge`, `utility_notice`, `utility_charge`. Changed table: `payment_allocation` (add `charge_family` default `MANDATORY`, nullable `parking_charge_id` and `utility_charge_id`, make `mandatory_charge_id` nullable, add a `CHECK` that exactly one family column is present and matches `charge_family`, add per-family unique and index constraints).
+- Every new row records its creating account. History is append-only: charges and notices are voided with actor, time, and reason; registrations end instead of being deleted; rates are closed.
+- `V8` only adds objects and relaxes one `NOT NULL`; it deletes and rewrites no data, so v1.0 rows remain valid and v1.0 queries on `mandatory_charge_id` are unchanged.
+
+### Alternatives Considered
+
+- Let parking confirmation create `billing_cycle`: rejected, it silently disables mandatory billing for that month (context item 1).
+- Separate parking `billing_run` table: rejected, the cycle plus existing-charge check provides the same idempotency without a seventh table.
+- Temporal FK from registration to occupancy: rejected (context item 2); the service check plus billing-time resolution gives the same guarantee without blocking v1.0 flows.
+- Store the apartment on the registration: rejected, it would go stale when the household moves.
+- Separate void/replacement endpoints for utility charges: rejected, the notice is the source document, so the correction happens there.
+- Edit utility notices in place: rejected by ADR-017.
+
+### Consequences and Trade-offs
+
+Staff confirm mandatory fees before parking fees for a month, which matches the order a billing office already works in, at the price of one extra precondition. A registration that begins after the first day waits for the next month, and a vehicle missed at confirmation needs a manual void-and-replace or a note, which is the same correction path as every other charge. Blocking confirmation on unresolved registrations favors correct data over a best-effort run, and staff can always deregister the offender. Without a database foreign key, the occupancy rule is enforced by service code and covered by integration tests rather than by PostgreSQL alone.
