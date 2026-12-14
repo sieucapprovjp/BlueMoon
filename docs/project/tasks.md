@@ -4,12 +4,20 @@ This file tracks repository-level work until the team adopts an issue tracker. K
 
 ## Backlog
 
-Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication, B = apartment ownership/occupancy, C = person/household core, D = temporary absence/residence, E = fees/collection/statistics, and the planned v2.0 lanes F = vehicles/parking, G = utility charges.
+Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication, B = apartment ownership/occupancy, C = person/household core, D = temporary absence/residence, E = fees/collection/statistics, F = vehicles/parking, and G = utility charges. The project owner will execute and self-review both v2.0 lanes under the approved v2-only exception; contract and CI tests remain mandatory.
 
 - [x] [All] Agree on the first-release scope and acceptance criteria (accepted by ADR-015, 2026-12-14).
 - [x] Continue the contract-first workflow: each lane defined its API resources in `contracts/openapi.yaml` before implementation; closed by ADR-015 (2026-12-14).
 - [x] [B] Review the B1 ownership and occupancy contract in [`contracts/openapi.yaml`](../../contracts/openapi.yaml).
-- [ ] [F/G] Implement v2.0 parking fees and utility charges from the [approved v2.0 plan](plans/v2-parking-utilities.md): contract first (vehicle registration, per-vehicle rates, parking preview/confirm, utility notices, multi-family receipts), then migration `V8`, backend, frontend, statistics, and portal. Lane owners to be assigned (suggested: F = htran, G = Nguyễn Huy Hoàng).
+- [x] [Leader] Confirm htran as implementation owner and approve a v2-only self-review exception for lanes F/G (2026-12-14).
+- [ ] [F] Define and self-review the vehicle, per-vehicle rate, parking preview/confirm, and atomic parking-charge replacement OpenAPI contract with contract tests.
+- [ ] [G] Define and self-review the utility notice/charge, exact-amount replacement, statistics, and resident-read OpenAPI contract with contract tests.
+- [ ] [E/F/G] Extend the receipt-allocation contract for mandatory, parking, and utility charges while keeping contributions separate. Depends on the lane F/G contracts.
+- [ ] [Shared] Complete V8 entity/constraint documentation and implement the reserved migration for six tables plus receipt allocation changes. Depends on merged contracts; verify clean-schema and sequential upgrades.
+- [ ] [E/F/G] Implement shared backend receipt allocation across fee families, including family/FK checks, locking, totals, and no-overpayment rules. Depends on V8.
+- [ ] [F] Implement vehicle registration, rates, parking preview/confirmation, and charge lifecycle in backend and frontend. Depends on shared V8 and receipt allocation.
+- [ ] [G] Implement utility posting, exact-amount charges, notice void/replacement, statistics, and resident portal view in backend and frontend. Depends on shared V8 and receipt allocation.
+- [ ] [F/G] Add `ParkingUtilityFlowIT`, complete cross-lane review, update delivery docs, and run backend, frontend, and contract verification. Depends on F and G feature work.
 - [x] [B/C] Verify ownership and occupancy through the real C3 household creation, membership, and closure APIs (2026-12-13): `CrossLaneFlowIT` runs the full B–C–D–E story on PostgreSQL. See the [final review](plans/final-review-2026-12-13.md).
 - [x] [D] Define the temporary absence/residence API and decide the FR-RES-007 authority export format with the project leader; implement after membership and occupancy exist. (D2/D3 implemented; FR-RES-007 CSV export implemented in PR #27 per ADR-013; cross-review stays under In Progress.)
 - [x] [A] Define the authentication API contract (issue, activate, login, refresh, logout, profile, password change, password reset) in `contracts/openapi.yaml` before implementing authentication (ADR-004 through ADR-006, ADR-009, ADR-012). (Completed across PRs #17, #18, #20, and #26.)

@@ -65,9 +65,11 @@ class CollectionContractTest(unittest.TestCase):
     def allocation(self):
         return {
             "id": "019ac400-0000-7000-8000-000000000061",
+            "chargeFamily": "MANDATORY",
             "mandatoryChargeId": CHARGE_ID,
             "apartmentId": "019ac400-0000-7000-8000-000000000010",
             "apartmentCode": "A-0101",
+            "serviceMonth": "2027-01-01",
             "billingMonth": "2027-01-01",
             "feeCode": "SERVICE_FEE",
             "amount": 125501,
@@ -264,6 +266,31 @@ class CollectionContractTest(unittest.TestCase):
         }
         self.assertFalse(self.errors("PaymentReceiptCreateRequest", with_options))
 
+        for allocation in [
+            {"parkingChargeId": CHARGE_ID, "amount": 125501},
+            {"utilityChargeId": CHARGE_ID, "amount": 125501},
+        ]:
+            with self.subTest(allocation=allocation):
+                self.assertFalse(
+                    self.errors(
+                        "PaymentReceiptCreateRequest",
+                        {**valid, "allocations": [allocation]},
+                    )
+                )
+        self.assertFalse(
+            self.errors(
+                "PaymentReceiptCreateRequest",
+                {
+                    **valid,
+                    "allocations": [
+                        self.allocation_request(),
+                        {"parkingChargeId": CHARGE_ID, "amount": 1},
+                        {"utilityChargeId": CHARGE_ID, "amount": 1},
+                    ],
+                },
+            )
+        )
+
         for payload in [
             {},
             {k: v for k, v in valid.items() if k != "totalAmount"},
@@ -272,6 +299,16 @@ class CollectionContractTest(unittest.TestCase):
             {**valid, "allocations": []},
             {**valid, "allocations": [self.allocation_request(0)]},
             {**valid, "allocations": [{"mandatoryChargeId": CHARGE_ID}]},
+            {
+                **valid,
+                "allocations": [
+                    {
+                        "mandatoryChargeId": CHARGE_ID,
+                        "parkingChargeId": CHARGE_ID,
+                        "amount": 1,
+                    }
+                ],
+            },
             {**valid, "allocations": [{**self.allocation_request(), "extra": 1}]},
             {**valid, "totalAmount": 0},
             {**valid, "paymentMethod": "CARD"},

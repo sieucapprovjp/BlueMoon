@@ -22,15 +22,17 @@ Lane E is split by milestone rather than by feature: E1–E3 (rates, campaigns, 
 
 ## Lane Overview
 
-| Lane | Feature | Tables (all exist in V1–V3) | Primary requirements | Cross-row invariants |
+| Lane | Feature | Tables (current or planned) | Primary requirements | Cross-row invariants |
 | --- | --- | --- | --- | --- |
 | A | Account and authentication | `account`, `account_activation_token`, `refresh_session`, `account_status_event` | US-AUTH-001…004, FR-AUTH-001…014, ADR-004/005/006/009 | — |
 | B | Apartment ownership and occupancy | `apartment` (slice complete), `apartment_ownership`, `household_occupancy` | US-APT-001 remainder, FR-APT-002…004, FR-SEARCH-002, ADR-007/011 | 3, 4 |
 | C | Person and household core | `person`, `household`, `household_membership`, `household_head_term` | US-RES-001, US-POP-001, FR-RES-001…004, FR-SEARCH-001, ADR-007 | 1, 2 |
 | D | Temporary absence and residence | `temporary_absence`, `temporary_residence` | US-POP-002/003, FR-RES-005…007, ADR-007 | — |
 | E | Fees, collection, and statistics | `fee_rate`, `billing_cycle`, `mandatory_charge`, `payment_receipt`, `payment_allocation`, `payment_receipt_reversal`, `contribution_campaign`, `contribution_receipt`, `contribution_receipt_reversal` | US-FEE-001…003, US-PAY-001, US-STAT-001, FR-FEE/PAY/STAT-*, ADR-008 | 5–10 |
+| F (v2.0) | Vehicles and parking | Planned V8: `vehicle`, `vehicle_registration`, `vehicle_fee_rate`, `parking_charge`; shared `payment_allocation` change | US-V2-001, FR-V2-001 through FR-V2-003, FR-V2-005 through FR-V2-007, ADR-016/018 | 11, 12, 14, 15 |
+| G (v2.0) | Utility notices and charges | Planned V8: `utility_notice`, `utility_charge`; shared `payment_allocation` change | US-V2-002, FR-V2-004, FR-V2-008 through FR-V2-011, ADR-017/018 | 13–15 |
 
-Invariant numbers refer to the cross-row transaction invariants in [`database_schema.md`](../architecture/database_schema.md).
+Invariant numbers refer to the cross-row transaction invariants in [`database_schema.md`](../architecture/database_schema.md). The project owner confirmed htran will execute and self-review lanes F and G under a v2-only exception approved on 2026-12-14; contract and CI tests remain mandatory.
 
 ## Lane A — Account And Authentication
 
@@ -99,6 +101,43 @@ Critical path: B2/B3 and D2 wait on this lane.
 **Dependencies:** B2 → E2 → E3; E1 has none and starts immediately.
 
 **Definition of done:** integration tests cover `HALF_UP` rounding, idempotent confirmation, overpayment and allocation-sum rejection, reversal accounting, and contribution receipts outside campaign or occupancy windows (`422`). The leader must approve operational rates (PRD open question 3) before the first confirmed cycle.
+
+## Lane F — Vehicles And Parking (v2.0)
+
+**Owner:** htran (confirmed by the project leader on 2026-12-14).
+
+**Review:** htran self-review under the approved v2-only exception.
+
+**Milestones:**
+
+1. **F1 — Contract.** Define vehicle registration, per-vehicle rate, parking preview/confirmation,
+   charge listing, and void/replacement operations in `contracts/openapi.yaml`.
+2. **F2 — Backend.** Implement temporal vehicle registration, rate validity, owner snapshots,
+   full-month charging, and idempotent generation with PostgreSQL integration coverage.
+3. **F3 — Frontend.** Implement vehicle/rate management and parking preview, confirmation, and
+   charge-history screens.
+
+**Dependencies:** household/occupancy boundaries from lanes B/C and shared receipt allocation
+changes from lane E. Use documented service interfaces; do not access another lane's repositories.
+
+## Lane G — Utility Notices And Charges (v2.0)
+
+**Owner:** htran (confirmed by the project leader on 2026-12-14).
+
+**Review:** htran self-review under the approved v2-only exception.
+
+**Milestones:**
+
+1. **G1 — Contract.** Define notice create/list/get/void/replace, charge listing, utility
+   statistics, and resident read-model operations in `contracts/openapi.yaml`.
+2. **G2 — Backend.** Implement exact-amount posting, one active notice per business key,
+   idempotent replacement chains, owner snapshots, and receipt integration with PostgreSQL tests.
+3. **G3 — Frontend.** Implement notice entry and correction, utility charge/history views,
+   statistics, and the read-only informational resident-portal view.
+
+**Dependencies:** apartment/owner boundaries from lane B and shared receipt allocation changes
+from lane E. The feature domains are independent, but htran owns both lanes, so the execution plan
+sequences them after the shared collection foundation.
 
 ## Delivery Waves
 
