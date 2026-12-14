@@ -18,16 +18,17 @@ const ACTIVE: Vehicle = {
   id: 'vehicle-1',
   plateNumber: '59A112345',
   vehicleType: 'MOTORCYCLE',
-  status: 'ACTIVE',
-  registration: {
-    id: 'registration-1',
-    householdId: 'household-1',
-    headName: 'Tran Thi B',
-    apartmentId: 'apartment-1',
-    apartmentCode: 'A-0101',
-    startDate: '2027-01-01',
-    status: 'ACTIVE',
-  },
+  registrations: [
+    {
+      id: 'registration-1',
+      householdId: 'household-1',
+      apartmentId: 'apartment-1',
+      apartmentCode: 'A-0101',
+      startDate: '2027-01-01',
+      effectiveTo: null,
+      status: 'ACTIVE',
+    },
+  ],
   createdAt: '2027-01-01T00:00:00Z',
   updatedAt: '2027-01-01T00:00:00Z',
 }
@@ -37,8 +38,7 @@ const ENDED: Vehicle = {
   id: 'vehicle-2',
   plateNumber: '30F99999',
   vehicleType: 'CAR',
-  status: 'ENDED',
-  registration: { ...ACTIVE.registration, endDate: '2027-03-01', status: 'ENDED' },
+  registrations: [{ ...ACTIVE.registrations[0]!, effectiveTo: '2027-03-01', status: 'ENDED' }],
 }
 
 function result(items: Vehicle[]): VehicleListResponse {
@@ -55,7 +55,7 @@ beforeEach(() => {
 })
 
 describe('VehicleListPage', () => {
-  it('lists vehicles with type, household, and registration state', async () => {
+  it('lists vehicles with type, apartment, and registration state', async () => {
     renderPage()
 
     expect(await screen.findByText('59A112345')).toBeInTheDocument()
@@ -63,7 +63,7 @@ describe('VehicleListPage', () => {
     const table = within(screen.getByRole('grid', { name: 'Danh sách phương tiện' }))
     expect(table.getByText('Xe máy')).toBeInTheDocument()
     expect(table.getByText('Ô tô')).toBeInTheDocument()
-    expect(table.getAllByText('Tran Thi B').length).toBe(2)
+    expect(table.getAllByText('A-0101').length).toBe(2)
     expect(table.getByText('Đang đăng ký')).toBeInTheDocument()
     expect(table.getByText('Đã ngừng')).toBeInTheDocument()
     expect(table.getByText('01/03/2027')).toBeInTheDocument()
@@ -77,14 +77,16 @@ describe('VehicleListPage', () => {
     expect(screen.queryByRole('button', { name: 'Ngừng đăng ký xe 30F99999' })).toBeNull()
   })
 
-  it('searches by the normalized plate', async () => {
+  it('filters by vehicle type and the date a registration must cover', async () => {
     renderPage()
     await screen.findByText('59A112345')
 
-    await userEvent.type(screen.getByLabelText('Biển số'), '59a1-123')
+    await userEvent.type(screen.getByLabelText('Đang đăng ký vào ngày'), '2027-02-01')
     await userEvent.click(screen.getByRole('button', { name: 'Tìm kiếm' }))
 
-    expect(listVehicles).toHaveBeenLastCalledWith(expect.objectContaining({ plate: '59A1123' }))
+    expect(listVehicles).toHaveBeenLastCalledWith(
+      expect.objectContaining({ activeOn: '2027-02-01', page: 0 }),
+    )
   })
 
   it('refuses an end date that is not after the start and sends a valid one', async () => {
@@ -101,7 +103,7 @@ describe('VehicleListPage', () => {
     await userEvent.type(input, '2027-02-01')
     await userEvent.click(screen.getAllByRole('button', { name: 'Ngừng đăng ký' }).at(-1)!)
 
-    expect(deregisterVehicle).toHaveBeenCalledWith('vehicle-1', { endDate: '2027-02-01' })
+    expect(deregisterVehicle).toHaveBeenCalledWith('vehicle-1', { effectiveTo: '2027-02-01' })
   })
 
   it('explains an empty list and offers registration', async () => {

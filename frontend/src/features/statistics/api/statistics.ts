@@ -4,10 +4,6 @@ import type {
   ContributionStatisticsQuery,
   MandatoryFeeStatistics,
   MandatoryFeeStatisticsQuery,
-  ParkingFeeStatistics,
-  ParkingFeeStatisticsQuery,
-  UtilityChargeStatistics,
-  UtilityChargeStatisticsQuery,
 } from '../types/statistics'
 import type {
   ParkingFeeStatistics,

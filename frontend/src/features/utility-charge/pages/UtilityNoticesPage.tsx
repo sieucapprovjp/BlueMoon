@@ -44,7 +44,6 @@ export function UtilityNoticesPage() {
       </header>
 
       <UtilityFiltersForm
-        mode="notices"
         value={draft}
         onChange={setDraft}
         onApply={() => {

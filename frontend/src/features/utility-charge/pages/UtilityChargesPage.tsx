@@ -43,7 +43,6 @@ export function UtilityChargesPage() {
       </header>
 
       <UtilityFiltersForm
-        mode="charges"
         value={draft}
         onChange={setDraft}
         onApply={() => {

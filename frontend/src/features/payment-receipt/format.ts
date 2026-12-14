@@ -1,7 +1,12 @@
 import { FEE_CODE_LABELS } from '@/features/fee-rate/format'
 import { PARKING_FEE_LABELS } from '@/features/parking-fee/format'
 import { UTILITY_TYPE_LABELS } from '@/features/utility-charge/format'
-import type { ChargeFamily, PaymentMethod, ReceiptStatus } from './types/paymentReceipt'
+import type {
+  ChargeFamily,
+  PaymentAllocation,
+  PaymentMethod,
+  ReceiptStatus,
+} from './types/paymentReceipt'
 
 export const METHOD_LABELS: Record<PaymentMethod, string> = {
   CASH: 'Tiền mặt',
@@ -31,12 +36,13 @@ export const FAMILY_OPTIONS: { id: ChargeFamily; label: string }[] = [
 ]
 
 /** Readable name of what a receipt line paid, whichever charge family it belongs to. */
-export function chargeCodeLabel(family: ChargeFamily, code: string): string {
-  const labels: Record<string, string> =
-    family === 'PARKING'
-      ? PARKING_FEE_LABELS
-      : family === 'UTILITY'
-        ? UTILITY_TYPE_LABELS
-        : FEE_CODE_LABELS
-  return labels[code] ?? code
+export function allocationLabel(line: PaymentAllocation): string {
+  if (line.chargeFamily === 'PARKING') {
+    return line.vehicleFeeCode ? PARKING_FEE_LABELS[line.vehicleFeeCode] : 'Phí gửi xe'
+  }
+  if (line.chargeFamily === 'UTILITY') {
+    const type = line.utilityType ? UTILITY_TYPE_LABELS[line.utilityType] : 'Tiện ích'
+    return line.provider ? `${type} (${line.provider})` : type
+  }
+  return line.feeCode ? FEE_CODE_LABELS[line.feeCode] : 'Phí bắt buộc'
 }

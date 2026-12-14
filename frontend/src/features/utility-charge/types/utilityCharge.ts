@@ -14,14 +14,13 @@ export interface UtilityNotice {
   serviceMonth: string
   provider: string
   providerReference?: string
-  amountVnd: number
-  dueDate: string
-  readingFrom?: number
-  readingTo?: number
+  ownerPersonId: string
+  amount: number
+  readingFrom: number | null
+  readingTo: number | null
   lifecycleStatus: ChargeLifecycleStatus
+  utilityChargeId: string
   replacesNoticeId?: string
-  chargeId: string
-  voidedAt?: string
   voidReason?: string
   createdAt: string
 }
@@ -36,7 +35,6 @@ export interface UtilityNoticeListQuery {
   utilityType?: UtilityType
   status?: ChargeLifecycleStatus
   apartmentId?: string
-  provider?: string
 }
 
 export interface UtilityNoticeRequest {
@@ -45,28 +43,31 @@ export interface UtilityNoticeRequest {
   serviceMonth: string
   provider: string
   providerReference?: string
-  amountVnd: number
-  dueDate: string
+  amount: number
   readingFrom?: number
   readingTo?: number
-  replacesNoticeId?: string
+}
+
+/** A replacement keeps the predecessor's business key and records why it was corrected. */
+export interface UtilityNoticeReplaceRequest extends UtilityNoticeRequest {
+  reason: string
 }
 
 export interface UtilityCharge {
   id: string
-  utilityNoticeId: string
+  noticeId: string
   apartmentId: string
   apartmentCode: string
   ownerPersonId: string
   utilityType: UtilityType
   serviceMonth: string
   provider: string
-  dueDate: string
   amountDue: number
   lifecycleStatus: ChargeLifecycleStatus
   paymentStatus: PaymentStatus
   paidAmount: number
   outstandingAmount: number
+  replacesChargeId?: string
   voidedAt?: string
   voidReason?: string
   createdAt: string
@@ -81,6 +82,5 @@ export interface UtilityChargeListQuery {
   serviceMonth?: string
   utilityType?: UtilityType
   status?: ChargeLifecycleStatus
-  paymentStatus?: PaymentStatus
   apartmentId?: string
 }

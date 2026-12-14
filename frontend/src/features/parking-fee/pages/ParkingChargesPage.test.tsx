@@ -22,13 +22,14 @@ const ACTIVE: ParkingCharge = {
   billingCycleId: 'cycle-1',
   billingMonth: '2027-02-01',
   dueDate: '2027-02-28',
-  vehicleRegistrationId: 'reg-1',
-  plateNumber: '59A112345',
-  householdId: 'household-1',
   apartmentId: 'apartment-1',
   apartmentCode: 'A-0101',
   ownerPersonId: 'person-1',
-  vehicleFeeRateId: 'rate-1',
+  vehicleId: 'vehicle-1',
+  vehicleRegistrationId: 'reg-1',
+  plateNumber: '59A112345',
+  vehicleType: 'MOTORCYCLE',
+  feeRateId: 'rate-1',
   feeCode: 'MOTORCYCLE_PARKING',
   rateVndPerVehicle: 70000,
   amountDue: 70000,
@@ -89,15 +90,20 @@ describe('ParkingChargesPage', () => {
     expect(voidParkingCharge).toHaveBeenCalledWith('charge-1', 'Nhập sai biển số')
   })
 
-  it('recreates a voided charge and does not offer it for an active one', async () => {
-    vi.mocked(replaceParkingCharge).mockResolvedValueOnce(ACTIVE)
+  it('recreates a voided charge only with a reason and does not offer it for an active one', async () => {
+    vi.mocked(replaceParkingCharge).mockResolvedValueOnce({ ...ACTIVE, id: 'charge-3' })
     renderPage()
     await screen.findByText('59A112345')
 
     expect(screen.queryByRole('button', { name: 'Tạo lại khoản phí xe 59A112345' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Tạo lại khoản phí xe 30F99999' }))
+    const confirm = await screen.findByRole('button', { name: 'Tạo lại khoản phí' })
+    expect(confirm).toBeDisabled()
 
-    expect(replaceParkingCharge).toHaveBeenCalledWith('charge-2')
+    await userEvent.type(screen.getByLabelText('Lý do'), ' Đã sửa đăng ký xe ')
+    await userEvent.click(screen.getByRole('button', { name: 'Tạo lại khoản phí' }))
+
+    expect(replaceParkingCharge).toHaveBeenCalledWith('charge-2', 'Đã sửa đăng ký xe')
   })
 
   it('filters by month and shows an empty state', async () => {

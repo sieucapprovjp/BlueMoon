@@ -3,7 +3,7 @@ import {
   EMPTY_NOTICE_FORM,
   toNoticeRequest,
   validateNotice,
-  validateVoidReason,
+  validateReason,
   type UtilityNoticeFormValues,
 } from './validation'
 
@@ -15,21 +15,31 @@ function form(overrides: Partial<UtilityNoticeFormValues> = {}): UtilityNoticeFo
     serviceMonth: '2027-01-01',
     provider: 'EVN',
     amount: 850000,
-    dueDate: '2027-02-10',
+    readingFrom: 100,
+    readingTo: 220,
     ...overrides,
   }
 }
 
+function internet(overrides: Partial<UtilityNoticeFormValues> = {}): UtilityNoticeFormValues {
+  return form({
+    utilityType: 'INTERNET',
+    readingFrom: undefined,
+    readingTo: undefined,
+    ...overrides,
+  })
+}
+
 describe('validateNotice', () => {
-  it('accepts a complete notice without readings', () => {
+  it('accepts a complete metered notice and a complete internet notice without readings', () => {
     expect(validateNotice(form())).toEqual({})
+    expect(validateNotice(internet())).toEqual({})
   })
 
   it('reports every missing required field', () => {
     expect(Object.keys(validateNotice(EMPTY_NOTICE_FORM)).sort()).toEqual([
       'amount',
       'apartmentId',
-      'dueDate',
       'provider',
       'serviceMonth',
       'utilityType',
@@ -42,64 +52,66 @@ describe('validateNotice', () => {
     expect(validateNotice(form({ serviceMonth: '2027-01-20' })).serviceMonth).toBeTruthy()
   })
 
-  it('does not accept a due date before the service month', () => {
-    expect(validateNotice(form({ dueDate: '2026-12-31' })).dueDate).toBeTruthy()
+  it('limits the provider and reference lengths', () => {
+    expect(validateNotice(form({ provider: 'x'.repeat(121) })).provider).toBeTruthy()
+    expect(
+      validateNotice(form({ providerReference: 'x'.repeat(129) })).providerReference,
+    ).toBeTruthy()
   })
 
-  it('accepts readings given as a pair and rejects half a pair', () => {
-    expect(validateNotice(form({ readingFrom: 100, readingTo: 250.5 }))).toEqual({})
-    expect(validateNotice(form({ readingFrom: 100 })).readingTo).toBeTruthy()
-    expect(validateNotice(form({ readingTo: 100 })).readingTo).toBeTruthy()
+  it('requires both readings for electricity and water', () => {
+    expect(validateNotice(form({ readingFrom: undefined, readingTo: undefined }))).toMatchObject({
+      readingFrom: expect.any(String),
+      readingTo: expect.any(String),
+    })
+    expect(validateNotice(form({ readingTo: undefined })).readingTo).toBeTruthy()
+    expect(
+      validateNotice(form({ utilityType: 'WATER', readingFrom: undefined })).readingFrom,
+    ).toBeTruthy()
   })
 
-  it('rejects descending, negative, and over-precise readings', () => {
+  it('rejects descending, negative, and fractional readings', () => {
     expect(validateNotice(form({ readingFrom: 200, readingTo: 100 })).readingTo).toBeTruthy()
     expect(validateNotice(form({ readingFrom: -1, readingTo: 5 })).readingFrom).toBeTruthy()
-    expect(validateNotice(form({ readingFrom: 1, readingTo: 2.0001 })).readingFrom).toBeTruthy()
+    expect(validateNotice(form({ readingFrom: 1, readingTo: 2.5 })).readingTo).toBeTruthy()
+    expect(validateNotice(form({ readingFrom: 1.5, readingTo: 2 })).readingFrom).toBeTruthy()
+    expect(validateNotice(form({ readingFrom: 100, readingTo: 100 }))).toEqual({})
   })
 
   it('rejects readings for internet, which has no meter', () => {
-    expect(
-      validateNotice(form({ utilityType: 'INTERNET', readingFrom: 1, readingTo: 2 })).readingFrom,
-    ).toBeTruthy()
+    expect(validateNotice(internet({ readingFrom: 1, readingTo: 2 })).readingFrom).toBeTruthy()
   })
 })
 
 describe('toNoticeRequest', () => {
-  it('builds the request, trimming text and omitting empty optionals', () => {
+  it('builds the request, trimming text and omitting an empty reference', () => {
     expect(toNoticeRequest(form({ provider: ' EVN ', providerReference: ' ' }))).toEqual({
       apartmentId: 'apartment-1',
       utilityType: 'ELECTRICITY',
       serviceMonth: '2027-01-01',
       provider: 'EVN',
-      amountVnd: 850000,
-      dueDate: '2027-02-10',
+      amount: 850000,
+      readingFrom: 100,
+      readingTo: 220,
     })
   })
 
-  it('includes readings for metered types and the replaced notice id', () => {
-    const request = toNoticeRequest(
-      form({ providerReference: 'INV-9', readingFrom: 100, readingTo: 220 }),
-      'notice-0',
-    )
-    expect(request).toMatchObject({
+  it('keeps a trimmed provider reference', () => {
+    expect(toNoticeRequest(form({ providerReference: ' INV-9 ' }))).toMatchObject({
       providerReference: 'INV-9',
-      readingFrom: 100,
-      readingTo: 220,
-      replacesNoticeId: 'notice-0',
     })
   })
 
   it('never sends readings for internet', () => {
-    const request = toNoticeRequest(form({ utilityType: 'INTERNET', readingFrom: 1, readingTo: 2 }))
+    const request = toNoticeRequest(internet({ readingFrom: 1, readingTo: 2 }))
     expect(request).not.toHaveProperty('readingFrom')
     expect(request).not.toHaveProperty('readingTo')
   })
 })
 
-describe('validateVoidReason', () => {
+describe('validateReason', () => {
   it('requires a non-blank reason', () => {
-    expect(validateVoidReason('  ')).toBeTruthy()
-    expect(validateVoidReason('Sai số tiền')).toBeUndefined()
+    expect(validateReason('  ')).toBeTruthy()
+    expect(validateReason('Sai số tiền')).toBeUndefined()
   })
 })

@@ -85,7 +85,7 @@ export function useVoidParkingCharge(id: string) {
 export function useReplaceParkingCharge(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () => replaceParkingCharge(id),
+    mutationFn: (reason: string) => replaceParkingCharge(id, reason),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: parkingFeeKeys.all }),
   })
 }

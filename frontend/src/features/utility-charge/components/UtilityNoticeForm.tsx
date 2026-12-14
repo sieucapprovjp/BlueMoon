@@ -8,6 +8,7 @@ import {
   ListBox,
   NumberField,
   Select,
+  TextArea,
   TextField,
   buttonVariants,
 } from '@heroui/react'
@@ -16,27 +17,30 @@ import { Link } from 'react-router'
 import { ApartmentPicker } from '@/components/pickers/ApartmentPicker'
 import type { ApiError } from '@/lib/api/errors'
 import { UTILITY_TYPE_OPTIONS, isMetered } from '../format'
-import type { UtilityNoticeRequest, UtilityType } from '../types/utilityCharge'
+import { UTILITY_TYPE_LABELS } from '../format'
+import { formatMonth } from '@/lib/format/date'
+import type { UtilityNotice, UtilityNoticeRequest, UtilityType } from '../types/utilityCharge'
 import {
   EMPTY_NOTICE_FORM,
   toNoticeRequest,
   validateNotice,
+  validateReason,
   type UtilityNoticeFormErrors,
   type UtilityNoticeFormValues,
 } from '../validation'
 
 interface UtilityNoticeFormProps {
   initial?: Partial<UtilityNoticeFormValues>
-  /** Set when the form replaces a voided notice. */
-  replacesNoticeId?: string
+  /** Set when the form corrects an existing notice: the business key is kept and a reason is due. */
+  replaces?: UtilityNotice
   isSubmitting: boolean
   serverError: ApiError | null
-  onSubmit: (request: UtilityNoticeRequest) => void
+  onSubmit: (request: UtilityNoticeRequest, reason?: string) => void
 }
 
 export function UtilityNoticeForm({
   initial,
-  replacesNoticeId,
+  replaces,
   isSubmitting,
   serverError,
   onSubmit,
@@ -46,6 +50,8 @@ export function UtilityNoticeForm({
     ...initial,
   })
   const [clientErrors, setClientErrors] = useState<UtilityNoticeFormErrors>({})
+  const [reason, setReason] = useState('')
+  const [reasonError, setReasonError] = useState<string | undefined>()
 
   const serverFieldErrors = serverError?.fieldErrors ?? {}
   const errors: UtilityNoticeFormErrors = {
@@ -54,8 +60,7 @@ export function UtilityNoticeForm({
     serviceMonth: clientErrors.serviceMonth ?? serverFieldErrors.serviceMonth,
     provider: clientErrors.provider ?? serverFieldErrors.provider,
     providerReference: clientErrors.providerReference ?? serverFieldErrors.providerReference,
-    amount: clientErrors.amount ?? serverFieldErrors.amountVnd,
-    dueDate: clientErrors.dueDate ?? serverFieldErrors.dueDate,
+    amount: clientErrors.amount ?? serverFieldErrors.amount,
     readingFrom: clientErrors.readingFrom ?? serverFieldErrors.readingFrom,
     readingTo: clientErrors.readingTo ?? serverFieldErrors.readingTo,
   }
@@ -78,69 +83,84 @@ export function UtilityNoticeForm({
     event.preventDefault()
     const nextErrors = validateNotice(values)
     setClientErrors(nextErrors)
-    if (Object.keys(nextErrors).length > 0) return
-    onSubmit(toNoticeRequest(values, replacesNoticeId))
+    const nextReasonError = replaces ? validateReason(reason) : undefined
+    setReasonError(nextReasonError)
+    if (Object.keys(nextErrors).length > 0 || nextReasonError) return
+    onSubmit(toNoticeRequest(values), replaces ? reason.trim() : undefined)
   }
 
   return (
     <Form className="flex max-w-xl flex-col gap-5" onSubmit={handleSubmit}>
-      <ApartmentPicker
-        value={values.apartmentId}
-        onChange={(apartmentId) => patch({ apartmentId })}
-        error={errors.apartmentId}
-      />
+      {replaces ? (
+        <div className="rounded-xl border border-default p-4 text-sm">
+          <p className="font-medium">
+            {UTILITY_TYPE_LABELS[replaces.utilityType]} · căn hộ {replaces.apartmentCode} · tháng{' '}
+            {formatMonth(replaces.serviceMonth)} · {replaces.provider}
+          </p>
+          <p className="text-default-500">
+            Căn hộ, loại, tháng và nhà cung cấp được giữ nguyên khi thay thế thông báo.
+          </p>
+        </div>
+      ) : (
+        <>
+          <ApartmentPicker
+            value={values.apartmentId}
+            onChange={(apartmentId) => patch({ apartmentId })}
+            error={errors.apartmentId}
+          />
 
-      <Select
-        selectedKey={values.utilityType || null}
-        onSelectionChange={(key) => {
-          const utilityType = key === null ? '' : (String(key) as UtilityType)
-          // Internet has no meter, so stale readings must not be sent.
-          patch(
-            isMetered(utilityType)
-              ? { utilityType }
-              : { utilityType, readingFrom: undefined, readingTo: undefined },
-          )
-        }}
-        isInvalid={Boolean(errors.utilityType)}
-      >
-        <Label>Loại tiện ích</Label>
-        <Select.Trigger>
-          <Select.Value />
-          <Select.Indicator />
-        </Select.Trigger>
-        <Select.Popover>
-          <ListBox>
-            {UTILITY_TYPE_OPTIONS.map((option) => (
-              <ListBox.Item key={option.id} id={option.id} textValue={option.label}>
-                {option.label}
-              </ListBox.Item>
-            ))}
-          </ListBox>
-        </Select.Popover>
-        <FieldError>{errors.utilityType}</FieldError>
-      </Select>
+          <Select
+            selectedKey={values.utilityType || null}
+            onSelectionChange={(key) => {
+              const utilityType = key === null ? '' : (String(key) as UtilityType)
+              // Internet has no meter, so stale readings must not be sent.
+              patch(
+                isMetered(utilityType)
+                  ? { utilityType }
+                  : { utilityType, readingFrom: undefined, readingTo: undefined },
+              )
+            }}
+            isInvalid={Boolean(errors.utilityType)}
+          >
+            <Label>Loại tiện ích</Label>
+            <Select.Trigger>
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                {UTILITY_TYPE_OPTIONS.map((option) => (
+                  <ListBox.Item key={option.id} id={option.id} textValue={option.label}>
+                    {option.label}
+                  </ListBox.Item>
+                ))}
+              </ListBox>
+            </Select.Popover>
+            <FieldError>{errors.utilityType}</FieldError>
+          </Select>
 
-      <TextField
-        value={values.serviceMonth}
-        onChange={(serviceMonth) => patch({ serviceMonth })}
-        type="date"
-        isInvalid={Boolean(errors.serviceMonth)}
-      >
-        <Label>Tháng sử dụng dịch vụ (ngày đầu tháng)</Label>
-        <Input />
-        <FieldError>{errors.serviceMonth}</FieldError>
-      </TextField>
+          <TextField
+            value={values.serviceMonth}
+            onChange={(serviceMonth) => patch({ serviceMonth })}
+            type="date"
+            isInvalid={Boolean(errors.serviceMonth)}
+          >
+            <Label>Tháng sử dụng dịch vụ (ngày đầu tháng)</Label>
+            <Input />
+            <FieldError>{errors.serviceMonth}</FieldError>
+          </TextField>
 
-      <TextField
-        value={values.provider}
-        onChange={(provider) => patch({ provider })}
-        isInvalid={Boolean(errors.provider)}
-      >
-        <Label>Nhà cung cấp</Label>
-        <Input />
-        <FieldError>{errors.provider}</FieldError>
-      </TextField>
-
+          <TextField
+            value={values.provider}
+            onChange={(provider) => patch({ provider })}
+            isInvalid={Boolean(errors.provider)}
+          >
+            <Label>Nhà cung cấp</Label>
+            <Input />
+            <FieldError>{errors.provider}</FieldError>
+          </TextField>
+        </>
+      )}
       <TextField
         value={values.providerReference}
         onChange={(providerReference) => patch({ providerReference })}
@@ -164,17 +184,6 @@ export function UtilityNoticeForm({
         <FieldError>{errors.amount}</FieldError>
       </NumberField>
 
-      <TextField
-        value={values.dueDate}
-        onChange={(dueDate) => patch({ dueDate })}
-        type="date"
-        isInvalid={Boolean(errors.dueDate)}
-      >
-        <Label>Hạn nộp</Label>
-        <Input />
-        <FieldError>{errors.dueDate}</FieldError>
-      </TextField>
-
       {metered ? (
         <div className="grid gap-4 sm:grid-cols-2">
           <NumberField
@@ -185,7 +194,7 @@ export function UtilityNoticeForm({
             minValue={0}
             isInvalid={Boolean(errors.readingFrom)}
           >
-            <Label>Chỉ số đầu (không bắt buộc)</Label>
+            <Label>Chỉ số đầu</Label>
             <NumberField.Group>
               <NumberField.Input />
             </NumberField.Group>
@@ -199,7 +208,7 @@ export function UtilityNoticeForm({
             minValue={0}
             isInvalid={Boolean(errors.readingTo)}
           >
-            <Label>Chỉ số cuối (không bắt buộc)</Label>
+            <Label>Chỉ số cuối</Label>
             <NumberField.Group>
               <NumberField.Input />
             </NumberField.Group>
@@ -208,6 +217,20 @@ export function UtilityNoticeForm({
         </div>
       ) : null}
 
+      {replaces ? (
+        <TextField
+          value={reason}
+          onChange={(next) => {
+            setReason(next)
+            setReasonError(undefined)
+          }}
+          isInvalid={Boolean(reasonError)}
+        >
+          <Label>Lý do điều chỉnh</Label>
+          <TextArea />
+          <FieldError>{reasonError}</FieldError>
+        </TextField>
+      ) : null}
       {generalError ? (
         <Alert status="danger">
           <Alert.Content>
@@ -218,11 +241,7 @@ export function UtilityNoticeForm({
 
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" isDisabled={isSubmitting}>
-          {isSubmitting
-            ? 'Đang lưu…'
-            : replacesNoticeId
-              ? 'Ghi thông báo thay thế'
-              : 'Ghi thông báo'}
+          {isSubmitting ? 'Đang lưu…' : replaces ? 'Ghi thông báo thay thế' : 'Ghi thông báo'}
         </Button>
         <Link to="/utility-notices" className={buttonVariants({ variant: 'ghost' })}>
           Hủy

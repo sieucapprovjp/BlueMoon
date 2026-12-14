@@ -23,12 +23,12 @@ const ACTIVE: UtilityNotice = {
   serviceMonth: '2027-01-01',
   provider: 'EVN',
   providerReference: 'INV-1',
-  amountVnd: 850000,
-  dueDate: '2027-02-10',
+  ownerPersonId: 'person-1',
+  amount: 850000,
   readingFrom: 100,
-  readingTo: 320.5,
+  readingTo: 320,
   lifecycleStatus: 'ACTIVE',
-  chargeId: 'charge-1',
+  utilityChargeId: 'charge-1',
   createdAt: '2027-02-01T00:00:00Z',
 }
 const VOIDED: UtilityNotice = {
@@ -36,8 +36,8 @@ const VOIDED: UtilityNotice = {
   id: 'notice-2',
   utilityType: 'INTERNET',
   providerReference: undefined,
-  readingFrom: undefined,
-  readingTo: undefined,
+  readingFrom: null,
+  readingTo: null,
   lifecycleStatus: 'VOID',
 }
 
@@ -62,7 +62,7 @@ describe('UtilityNoticesPage', () => {
     renderPage()
 
     const table = within(await screen.findByRole('grid', { name: 'Danh sách thông báo tiện ích' }))
-    expect(await table.findByText('100 → 320.5')).toBeInTheDocument()
+    expect(await table.findByText('100 → 320')).toBeInTheDocument()
     expect(table.getAllByText('850.000 đ')).toHaveLength(2)
     expect(table.getByText('Mã: INV-1')).toBeInTheDocument()
     expect(table.getByText('Đã hủy')).toBeInTheDocument()
@@ -80,12 +80,21 @@ describe('UtilityNoticesPage', () => {
     expect(voidUtilityNotice).toHaveBeenCalledWith('notice-1', 'Nhà cung cấp gửi lại thông báo')
   })
 
-  it('links a voided notice to its replacement form and not an active one', async () => {
+  it('links every notice to the replacement form, since an active notice can be replaced atomically', async () => {
     renderPage()
-    const link = await screen.findByRole('link', { name: 'Thay thế thông báo Internet A-0101' })
+    const voided = await screen.findByRole('link', { name: 'Thay thế thông báo Internet A-0101' })
+    const active = screen.getByRole('link', { name: 'Thay thế thông báo Điện A-0101' })
 
-    expect(link).toHaveAttribute('href', '/utility-notices/new?replaces=notice-2')
-    expect(screen.queryByRole('link', { name: 'Thay thế thông báo Điện A-0101' })).toBeNull()
+    expect(voided).toHaveAttribute('href', '/utility-notices/new?replaces=notice-2')
+    expect(active).toHaveAttribute('href', '/utility-notices/new?replaces=notice-1')
+  })
+
+  it('offers voiding only for an active notice', async () => {
+    renderPage()
+    await screen.findByRole('link', { name: 'Thay thế thông báo Internet A-0101' })
+
+    expect(screen.getByRole('button', { name: 'Hủy thông báo Điện A-0101' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hủy thông báo Internet A-0101' })).toBeNull()
   })
 
   it('shows an empty state and a retryable error', async () => {

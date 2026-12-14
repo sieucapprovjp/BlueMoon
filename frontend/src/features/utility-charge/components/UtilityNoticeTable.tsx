@@ -3,34 +3,35 @@ import { Link } from 'react-router'
 import { LIFECYCLE_LABELS } from '@/features/billing/format'
 import { ReasonDialog } from '@/components/ui/ReasonDialog'
 import { formatVnd } from '@/lib/format/currency'
-import { formatDate, formatMonth } from '@/lib/format/date'
+import { formatMonth } from '@/lib/format/date'
 import { UTILITY_TYPE_LABELS } from '../format'
 import { useVoidUtilityNotice } from '../queries/utilityChargeQueries'
 import type { UtilityNotice } from '../types/utilityCharge'
 
 function NoticeActions({ notice }: { notice: UtilityNotice }) {
   const voidNotice = useVoidUtilityNotice(notice.id)
-  if (notice.lifecycleStatus === 'VOID') {
-    return (
+  const label = `${UTILITY_TYPE_LABELS[notice.utilityType]} ${notice.apartmentCode}`
+  return (
+    <div className="flex flex-wrap gap-2">
       <Link
         to={`/utility-notices/new?replaces=${notice.id}`}
-        aria-label={`Thay thế thông báo ${UTILITY_TYPE_LABELS[notice.utilityType]} ${notice.apartmentCode}`}
+        aria-label={`Thay thế thông báo ${label}`}
         className={buttonVariants({ variant: 'secondary', size: 'sm' })}
       >
         Thay thế
       </Link>
-    )
-  }
-  return (
-    <ReasonDialog
-      triggerLabel="Hủy"
-      triggerAriaLabel={`Hủy thông báo ${UTILITY_TYPE_LABELS[notice.utilityType]} ${notice.apartmentCode}`}
-      heading="Hủy thông báo tiện ích này?"
-      description="Khoản phí tiện ích đi kèm cũng bị hủy. Nếu đã có phiếu thu chưa hoàn tác thì phải hoàn tác phiếu trước. Sau khi hủy có thể ghi thông báo thay thế."
-      confirmLabel="Hủy thông báo"
-      successMessage="Đã hủy thông báo tiện ích."
-      onConfirm={(reason) => voidNotice.mutateAsync(reason)}
-    />
+      {notice.lifecycleStatus === 'ACTIVE' ? (
+        <ReasonDialog
+          triggerLabel="Hủy"
+          triggerAriaLabel={`Hủy thông báo ${label}`}
+          heading="Hủy thông báo tiện ích này?"
+          description="Khoản phí tiện ích đi kèm cũng bị hủy. Nếu đã có phiếu thu chưa hoàn tác thì phải hoàn tác phiếu trước."
+          confirmLabel="Hủy thông báo"
+          successMessage="Đã hủy thông báo tiện ích."
+          onConfirm={(reason) => voidNotice.mutateAsync(reason)}
+        />
+      ) : null}
+    </div>
   )
 }
 
@@ -46,7 +47,6 @@ export function UtilityNoticeTable({ items }: { items: UtilityNotice[] }) {
             <Table.Column>Nhà cung cấp</Table.Column>
             <Table.Column>Chỉ số</Table.Column>
             <Table.Column>Số tiền</Table.Column>
-            <Table.Column>Hạn nộp</Table.Column>
             <Table.Column>Hiệu lực</Table.Column>
             <Table.Column>Thao tác</Table.Column>
           </Table.Header>
@@ -65,12 +65,11 @@ export function UtilityNoticeTable({ items }: { items: UtilityNotice[] }) {
                   ) : null}
                 </Table.Cell>
                 <Table.Cell>
-                  {notice.readingFrom !== undefined && notice.readingTo !== undefined
+                  {notice.readingFrom !== null && notice.readingTo !== null
                     ? `${notice.readingFrom} → ${notice.readingTo}`
                     : '—'}
                 </Table.Cell>
-                <Table.Cell>{formatVnd(notice.amountVnd)}</Table.Cell>
-                <Table.Cell>{formatDate(notice.dueDate)}</Table.Cell>
+                <Table.Cell>{formatVnd(notice.amount)}</Table.Cell>
                 <Table.Cell>
                   <Chip
                     size="sm"
@@ -80,7 +79,7 @@ export function UtilityNoticeTable({ items }: { items: UtilityNotice[] }) {
                     <Chip.Label>{LIFECYCLE_LABELS[notice.lifecycleStatus]}</Chip.Label>
                   </Chip>
                   {notice.replacesNoticeId ? (
-                    <p className="text-default-500 mt-1 text-xs">Thay thế thông báo đã hủy</p>
+                    <p className="text-default-500 mt-1 text-xs">Thay thế thông báo trước</p>
                   ) : null}
                 </Table.Cell>
                 <Table.Cell>

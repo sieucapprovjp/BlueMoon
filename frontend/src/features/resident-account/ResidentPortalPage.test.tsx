@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getResidentPortal } from './api'
+import { getResidentCharges, getResidentPortal } from './api'
 import { ResidentPortalPage } from './ResidentPortalPage'
-import type { ResidentPortal } from './types'
+import type { ResidentCharges, ResidentPortal } from './types'
 
-vi.mock('./api', () => ({ getResidentPortal: vi.fn() }))
+vi.mock('./api', () => ({ getResidentPortal: vi.fn(), getResidentCharges: vi.fn() }))
 
 const PORTAL: ResidentPortal = {
   householdId: 'household-1',
@@ -14,31 +15,41 @@ const PORTAL: ResidentPortal = {
   occupancyType: 'OWNER_OCCUPIED',
   members: [{ id: 'person-1', fullName: 'Tran Thi B', currentHead: true }],
   mandatoryFees: [],
+  contributions: [],
+}
+
+const CHARGES: ResidentCharges = {
+  householdId: 'household-1',
   parkingCharges: [
     {
-      billingMonth: '2027-02-01',
-      dueDate: '2027-02-28',
+      chargeFamily: 'PARKING',
+      serviceMonth: '2027-02-01',
+      apartmentId: 'apartment-1',
+      apartmentCode: 'A-0101',
+      vehicleType: 'MOTORCYCLE',
       plateNumber: '59A112345',
-      feeCode: 'MOTORCYCLE_PARKING',
       amountDue: 70000,
       amountCollected: 20000,
       outstanding: 50000,
-      settlementStatus: 'PARTIALLY_PAID',
+      paymentStatus: 'PARTIALLY_PAID',
+      informational: true,
     },
   ],
   utilityCharges: [
     {
+      chargeFamily: 'UTILITY',
       serviceMonth: '2027-01-01',
-      dueDate: '2027-02-10',
+      apartmentId: 'apartment-1',
+      apartmentCode: 'A-0101',
       utilityType: 'ELECTRICITY',
       provider: 'EVN',
       amountDue: 850000,
       amountCollected: 0,
       outstanding: 850000,
-      settlementStatus: 'OVERDUE',
+      paymentStatus: 'UNPAID',
+      informational: true,
     },
   ],
-  contributions: [],
 }
 
 function renderPage() {
@@ -54,39 +65,46 @@ function renderPage() {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(getResidentPortal).mockResolvedValue(PORTAL)
+  vi.mocked(getResidentCharges).mockResolvedValue(CHARGES)
 })
 
 describe('ResidentPortalPage', () => {
-  it('shows read-only parking and utility charges of the apartment', async () => {
+  it('shows read-only parking and utility charges from /resident/charges', async () => {
     renderPage()
 
-    const parking = within(await screen.findByRole('grid', { name: 'Phí gửi xe của căn hộ' }))
-    expect(parking.getByText('59A112345')).toBeInTheDocument()
-    expect(parking.getByText('Phí gửi xe máy')).toBeInTheDocument()
-    expect(parking.getByText('Đã thu một phần')).toBeInTheDocument()
+    const parking = await screen.findByRole('grid', { name: 'Phí gửi xe của căn hộ' })
+    expect(within(parking).getByText(/59A112345/)).toBeInTheDocument()
+    expect(within(parking).getByText(/Xe máy/)).toBeInTheDocument()
+    expect(within(parking).getByText('Đã thu một phần')).toBeInTheDocument()
 
-    const utility = within(screen.getByRole('grid', { name: 'Phí tiện ích của căn hộ' }))
-    expect(utility.getByText('Điện')).toBeInTheDocument()
-    expect(utility.getByText('EVN')).toBeInTheDocument()
-    expect(utility.getByText('Quá hạn')).toBeInTheDocument()
+    const utility = await screen.findByRole('grid', { name: 'Điện, nước, Internet của căn hộ' })
+    expect(within(utility).getByText(/Điện/)).toBeInTheDocument()
+    expect(within(utility).getByText(/EVN/)).toBeInTheDocument()
+    expect(within(utility).getByText('Chưa thu')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /thanh toán|thu tiền/i })).not.toBeInTheDocument()
   })
 
-  it('states when the apartment has no parking or utility charges', async () => {
-    vi.mocked(getResidentPortal).mockResolvedValue({
-      ...PORTAL,
+  it('shows empty messages when nothing has been billed', async () => {
+    vi.mocked(getResidentCharges).mockResolvedValue({
+      householdId: 'household-1',
       parkingCharges: [],
       utilityCharges: [],
     })
     renderPage()
 
     expect(await screen.findByText('Chưa có phí gửi xe cho căn hộ.')).toBeInTheDocument()
-    expect(screen.getByText('Chưa có phí tiện ích cho căn hộ.')).toBeInTheDocument()
+    expect(screen.getByText('Chưa có khoản tiện ích cho căn hộ.')).toBeInTheDocument()
   })
 
-  it('shows a retryable error', async () => {
-    vi.mocked(getResidentPortal).mockRejectedValueOnce(new Error('network'))
+  it('keeps the household page usable and offers a retry when charges fail to load', async () => {
+    vi.mocked(getResidentCharges).mockRejectedValueOnce(new Error('boom'))
     renderPage()
 
-    expect(await screen.findByText('Không tải được thông tin hộ gia đình')).toBeInTheDocument()
+    expect(await screen.findByText('Không tải được phí gửi xe và tiện ích')).toBeInTheDocument()
+    expect(screen.getByText('Hộ gia đình của Tran Thi B')).toBeInTheDocument()
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Thử lại' })[0]!)
+    await waitFor(() => expect(getResidentCharges).toHaveBeenCalledTimes(2))
+    expect(await screen.findByRole('grid', { name: 'Phí gửi xe của căn hộ' })).toBeInTheDocument()
   })
 })

@@ -38,30 +38,32 @@ export interface ResidentPortal {
     outstanding: number
     settlementStatus: 'PAID' | 'OVERDUE' | 'PARTIALLY_PAID' | 'UNPAID'
   }>
-  parkingCharges: Array<{
-    billingMonth: string
-    dueDate: string
-    plateNumber: string
-    feeCode: 'MOTORCYCLE_PARKING' | 'CAR_PARKING'
-    amountDue: number
-    amountCollected: number
-    outstanding: number
-    settlementStatus: 'PAID' | 'OVERDUE' | 'PARTIALLY_PAID' | 'UNPAID'
-  }>
-  utilityCharges: Array<{
-    serviceMonth: string
-    dueDate: string
-    utilityType: 'ELECTRICITY' | 'WATER' | 'INTERNET'
-    provider: string
-    amountDue: number
-    amountCollected: number
-    outstanding: number
-    settlementStatus: 'PAID' | 'OVERDUE' | 'PARTIALLY_PAID' | 'UNPAID'
-  }>
   contributions: Array<{
     receiptNumber: string
     campaignName: string
     amount: number
     paidAt: string
   }>
+}
+
+export interface ResidentChargeItem {
+  chargeFamily: 'PARKING' | 'UTILITY'
+  serviceMonth: string
+  apartmentId: string
+  apartmentCode: string
+  vehicleType?: 'MOTORCYCLE' | 'CAR'
+  plateNumber?: string
+  utilityType?: 'ELECTRICITY' | 'WATER' | 'INTERNET'
+  provider?: string
+  amountDue: number
+  amountCollected: number
+  outstanding: number
+  paymentStatus: 'PAID' | 'OVERDUE' | 'PARTIALLY_PAID' | 'UNPAID'
+  informational: true
+}
+
+export interface ResidentCharges {
+  householdId: string
+  parkingCharges: ResidentChargeItem[]
+  utilityCharges: ResidentChargeItem[]
 }

@@ -1,11 +1,11 @@
 import { apiClient } from '@/lib/api/client'
 import type {
-  UtilityCharge,
   UtilityChargeListQuery,
   UtilityChargeListResponse,
   UtilityNotice,
   UtilityNoticeListQuery,
   UtilityNoticeListResponse,
+  UtilityNoticeReplaceRequest,
   UtilityNoticeRequest,
 } from '../types/utilityCharge'
 
@@ -24,7 +24,6 @@ export async function listUtilityNotices(
   if (query.utilityType) params.utilityType = query.utilityType
   if (query.status) params.status = query.status
   if (query.apartmentId) params.apartmentId = query.apartmentId
-  if (query.provider) params.provider = query.provider
   const response = await apiClient.get<UtilityNoticeListResponse>(NOTICES, { params })
   return response.data
 }
@@ -55,13 +54,15 @@ export async function listUtilityCharges(
   if (query.serviceMonth) params.serviceMonth = query.serviceMonth
   if (query.utilityType) params.utilityType = query.utilityType
   if (query.status) params.status = query.status
-  if (query.paymentStatus) params.paymentStatus = query.paymentStatus
   if (query.apartmentId) params.apartmentId = query.apartmentId
   const response = await apiClient.get<UtilityChargeListResponse>(CHARGES, { params })
   return response.data
 }
 
-export async function getUtilityCharge(id: string): Promise<UtilityCharge> {
-  const response = await apiClient.get<UtilityCharge>(`${CHARGES}/${id}`)
+export async function replaceUtilityNotice(
+  id: string,
+  body: UtilityNoticeReplaceRequest,
+): Promise<UtilityNotice> {
+  const response = await apiClient.post<UtilityNotice>(`${NOTICES}/${id}/replace`, body)
   return response.data
 }

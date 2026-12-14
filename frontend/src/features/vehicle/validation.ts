@@ -1,26 +1,18 @@
 import { isFirstOfMonth } from '@/features/fee-rate/validation'
 import type { VehicleRegisterRequest, VehicleType, VehicleUpdateRequest } from './types/vehicle'
 
-const PLATE_PATTERN = /^[0-9A-Z]{4,12}$/
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+export const MAX_PLATE_LENGTH = 32
 
-/** Mirrors the server (ADR-020): trim, uppercase, drop whitespace, hyphens, and dots. */
+/** Mirrors the server: uppercase and remove whitespace; other characters are kept as typed. */
 export function normalizePlate(raw: string): string {
-  return raw
-    .trim()
-    .toUpperCase()
-    .replace(/[\p{Z}\s.-]/gu, '')
-}
-
-export function isValidPlate(normalized: string): boolean {
-  return PLATE_PATTERN.test(normalized)
+  return raw.toUpperCase().replace(/[\p{Z}\s]/gu, '')
 }
 
 export function validatePlate(raw: string): string | undefined {
-  if (!raw.trim()) return 'Nhập biển số xe.'
-  if (!isValidPlate(normalizePlate(raw))) {
-    return 'Biển số gồm 4–12 chữ cái hoặc chữ số sau khi bỏ khoảng trắng, dấu gạch ngang và dấu chấm.'
-  }
+  const plate = normalizePlate(raw)
+  if (!plate) return 'Nhập biển số xe.'
+  if (plate.length > MAX_PLATE_LENGTH) return `Biển số tối đa ${MAX_PLATE_LENGTH} ký tự.`
   return undefined
 }
 
@@ -33,7 +25,6 @@ export interface VehicleFormValues {
   vehicleType: '' | VehicleType
   householdId: string
   startDate: string
-  description: string
 }
 
 export const EMPTY_VEHICLE_FORM: VehicleFormValues = {
@@ -41,42 +32,32 @@ export const EMPTY_VEHICLE_FORM: VehicleFormValues = {
   vehicleType: '',
   householdId: '',
   startDate: '',
-  description: '',
 }
 
 export type VehicleFormErrors = Partial<Record<keyof VehicleFormValues, string>>
 
-/** `today` is the business date (YYYY-MM-DD); a registration cannot start after it. */
-export function validateVehicleForm(values: VehicleFormValues, today: string): VehicleFormErrors {
+export function validateVehicleForm(values: VehicleFormValues): VehicleFormErrors {
   const errors: VehicleFormErrors = {}
   const plateError = validatePlate(values.plateNumber)
   if (plateError) errors.plateNumber = plateError
   if (!values.vehicleType) errors.vehicleType = 'Chọn loại xe.'
   if (!values.householdId) errors.householdId = 'Chọn hộ gia đình đăng ký xe.'
-  if (!isIsoDate(values.startDate)) {
-    errors.startDate = 'Chọn ngày bắt đầu đăng ký.'
-  } else if (values.startDate > today) {
-    errors.startDate = 'Ngày bắt đầu không được ở tương lai.'
-  }
-  if (values.description.trim().length > 255) errors.description = 'Mô tả tối đa 255 ký tự.'
+  if (!isIsoDate(values.startDate)) errors.startDate = 'Chọn ngày bắt đầu đăng ký.'
   return errors
 }
 
 export function toRegisterRequest(values: VehicleFormValues): VehicleRegisterRequest {
-  const description = values.description.trim()
   return {
+    householdId: values.householdId,
     plateNumber: normalizePlate(values.plateNumber),
     vehicleType: values.vehicleType as VehicleType,
-    householdId: values.householdId,
     startDate: values.startDate,
-    ...(description ? { description } : {}),
   }
 }
 
 export interface VehicleEditValues {
   plateNumber: string
   vehicleType: VehicleType
-  description: string
 }
 
 export type VehicleEditErrors = Partial<Record<keyof VehicleEditValues, string>>
@@ -85,28 +66,25 @@ export function validateVehicleEdit(values: VehicleEditValues): VehicleEditError
   const errors: VehicleEditErrors = {}
   const plateError = validatePlate(values.plateNumber)
   if (plateError) errors.plateNumber = plateError
-  if (values.description.trim().length > 255) errors.description = 'Mô tả tối đa 255 ký tự.'
   return errors
 }
 
-/** Sends only what changed, so the server's type lock never triggers for an untouched type. */
+/** Sends only what changed. */
 export function toUpdateRequest(
   original: VehicleEditValues,
   values: VehicleEditValues,
 ): VehicleUpdateRequest {
   const plate = normalizePlate(values.plateNumber)
-  const description = values.description.trim()
   return {
     ...(plate !== original.plateNumber ? { plateNumber: plate } : {}),
     ...(values.vehicleType !== original.vehicleType ? { vehicleType: values.vehicleType } : {}),
-    ...(description !== original.description.trim() && description ? { description } : {}),
   }
 }
 
 /** The end date is the first day outside the registration, so it must follow the start date. */
-export function validateEndDate(endDate: string, startDate: string): string | undefined {
-  if (!isIsoDate(endDate)) return 'Chọn ngày kết thúc đăng ký.'
-  if (endDate <= startDate) return 'Ngày kết thúc phải sau ngày bắt đầu đăng ký.'
+export function validateEffectiveTo(effectiveTo: string, startDate: string): string | undefined {
+  if (!isIsoDate(effectiveTo)) return 'Chọn ngày kết thúc đăng ký.'
+  if (effectiveTo <= startDate) return 'Ngày kết thúc phải sau ngày bắt đầu đăng ký.'
   return undefined
 }
 

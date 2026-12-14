@@ -5,7 +5,7 @@ import {
   PAYMENT_STATUS_LABELS,
 } from '@/features/billing/format'
 import { formatVnd } from '@/lib/format/currency'
-import { formatDate, formatMonth } from '@/lib/format/date'
+import { formatMonth } from '@/lib/format/date'
 import { UTILITY_TYPE_LABELS } from '../format'
 import type { UtilityCharge } from '../types/utilityCharge'
 
@@ -33,7 +33,6 @@ export function UtilityChargeTable({
             <Table.Column>Phải thu</Table.Column>
             <Table.Column>Đã thu</Table.Column>
             <Table.Column>Còn lại</Table.Column>
-            <Table.Column>Hạn nộp</Table.Column>
             <Table.Column>Trạng thái</Table.Column>
             {action ? <Table.Column>{actionLabel}</Table.Column> : null}
           </Table.Header>
@@ -47,7 +46,6 @@ export function UtilityChargeTable({
                 <Table.Cell>{formatVnd(charge.amountDue)}</Table.Cell>
                 <Table.Cell>{formatVnd(charge.paidAmount)}</Table.Cell>
                 <Table.Cell>{formatVnd(charge.outstandingAmount)}</Table.Cell>
-                <Table.Cell>{formatDate(charge.dueDate)}</Table.Cell>
                 <Table.Cell>
                   {charge.lifecycleStatus === 'VOID' ? (
                     <Chip size="sm" variant="soft" color="default">

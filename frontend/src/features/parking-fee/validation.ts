@@ -1,7 +1,7 @@
 import { isFirstOfMonth } from '@/features/fee-rate/validation'
 import type { ParkingFeeCode, ParkingRateRequest } from './types/parkingFee'
 
-const MAX_RATE = 1_000_000_000_000
+const MAX_RATE = 1_000_000_000
 
 export interface ParkingRateFormValues {
   feeCode: '' | ParkingFeeCode

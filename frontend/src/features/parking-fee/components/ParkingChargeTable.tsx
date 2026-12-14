@@ -1,11 +1,10 @@
-import { Button, Chip, Table, Toast } from '@heroui/react'
+import { Chip, Table } from '@heroui/react'
 import {
   LIFECYCLE_LABELS,
   PAYMENT_STATUS_COLORS,
   PAYMENT_STATUS_LABELS,
 } from '@/features/billing/format'
 import { ReasonDialog } from '@/components/ui/ReasonDialog'
-import { toApiError } from '@/lib/api/errors'
 import { formatVnd } from '@/lib/format/currency'
 import { formatMonth } from '@/lib/format/date'
 import { PARKING_FEE_LABELS } from '../format'
@@ -18,20 +17,15 @@ function ChargeActions({ charge }: { charge: ParkingCharge }) {
 
   if (charge.lifecycleStatus === 'VOID') {
     return (
-      <Button
-        size="sm"
-        variant="secondary"
-        aria-label={`Tạo lại khoản phí xe ${charge.plateNumber}`}
-        isDisabled={replace.isPending}
-        onPress={() =>
-          replace.mutate(undefined, {
-            onSuccess: () => Toast.toast.success('Đã tạo lại khoản phí gửi xe.'),
-            onError: (failure) => Toast.toast.danger(toApiError(failure).message),
-          })
-        }
-      >
-        Tạo lại
-      </Button>
+      <ReasonDialog
+        triggerLabel="Tạo lại"
+        triggerAriaLabel={`Tạo lại khoản phí xe ${charge.plateNumber}`}
+        heading={`Tạo lại khoản phí gửi xe ${charge.plateNumber}?`}
+        description="Tạo khoản phí thay thế theo đăng ký xe và đơn giá hiện hành của tháng này. Thao tác lặp lại không tạo thêm khoản phí."
+        confirmLabel="Tạo lại khoản phí"
+        successMessage="Đã tạo lại khoản phí gửi xe."
+        onConfirm={(reason) => replace.mutateAsync(reason)}
+      />
     )
   }
   return (

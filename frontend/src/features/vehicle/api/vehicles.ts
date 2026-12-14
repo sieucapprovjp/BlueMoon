@@ -2,7 +2,6 @@ import { apiClient } from '@/lib/api/client'
 import type {
   Vehicle,
   VehicleDeregisterRequest,
-  VehicleDetail,
   VehicleListQuery,
   VehicleListResponse,
   VehicleRegisterRequest,
@@ -15,20 +14,18 @@ export async function listVehicles(query: VehicleListQuery): Promise<VehicleList
   const params: Record<string, string | number> = {
     page: query.page,
     size: query.size,
-    sort: query.sort ?? 'startDate,desc',
+    sort: query.sort ?? 'createdAt,desc',
   }
   if (query.householdId) params.householdId = query.householdId
   if (query.apartmentId) params.apartmentId = query.apartmentId
   if (query.vehicleType) params.vehicleType = query.vehicleType
-  if (query.status) params.status = query.status
   if (query.activeOn) params.activeOn = query.activeOn
-  if (query.plate) params.plate = query.plate
   const response = await apiClient.get<VehicleListResponse>(BASE_PATH, { params })
   return response.data
 }
 
-export async function getVehicle(id: string): Promise<VehicleDetail> {
-  const response = await apiClient.get<VehicleDetail>(`${BASE_PATH}/${id}`)
+export async function getVehicle(id: string): Promise<Vehicle> {
+  const response = await apiClient.get<Vehicle>(`${BASE_PATH}/${id}`)
   return response.data
 }
 

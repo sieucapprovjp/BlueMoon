@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderRoute } from '@/test/renderRoute'
 import { confirmParkingCharges, previewParkingCharges } from '../api/parkingFee'
-import type { ParkingPreview } from '../types/parkingFee'
+import type { ParkingBatch, ParkingPreview } from '../types/parkingFee'
 import { ParkingChargeWizardPage } from './ParkingChargeWizardPage'
 
 vi.mock('../api/parkingFee', () => ({
@@ -18,46 +18,49 @@ vi.mock('../api/parkingFee', () => ({
 }))
 
 const PREVIEW: ParkingPreview = {
-  month: '2027-02-01',
-  rates: [{ feeCode: 'MOTORCYCLE_PARKING', vehicleFeeRateId: 'rate-1', rateVndPerVehicle: 70000 }],
-  totals: [{ feeCode: 'MOTORCYCLE_PARKING', vehicleCount: 2, totalAmount: 140000 }],
+  billingMonth: '2027-02-01',
+  vehicleCount: 2,
+  totalAmountDue: 140000,
   items: [
     {
-      vehicleRegistrationId: 'reg-1',
-      plateNumber: '59A112345',
-      vehicleType: 'MOTORCYCLE',
-      householdId: 'household-1',
       apartmentId: 'apartment-1',
       apartmentCode: 'A-0101',
       ownerPersonId: 'person-1',
+      vehicleId: 'vehicle-1',
+      vehicleRegistrationId: 'reg-1',
+      plateNumber: '59A112345',
+      vehicleType: 'MOTORCYCLE',
       feeCode: 'MOTORCYCLE_PARKING',
-      vehicleFeeRateId: 'rate-1',
       rateVndPerVehicle: 70000,
       amountDue: 70000,
     },
     {
-      vehicleRegistrationId: 'reg-2',
-      plateNumber: '59B167890',
-      vehicleType: 'MOTORCYCLE',
-      householdId: 'household-2',
       apartmentId: 'apartment-2',
       apartmentCode: 'A-0102',
       ownerPersonId: 'person-2',
+      vehicleId: 'vehicle-2',
+      vehicleRegistrationId: 'reg-2',
+      plateNumber: '59B167890',
+      vehicleType: 'MOTORCYCLE',
       feeCode: 'MOTORCYCLE_PARKING',
-      vehicleFeeRateId: 'rate-1',
       rateVndPerVehicle: 70000,
       amountDue: 70000,
     },
   ],
-  warnings: [],
 }
 
-const BATCH = {
-  billingCycleId: 'cycle-1',
+const BATCH: ParkingBatch = {
   billingMonth: '2027-02-01',
-  dueDate: '2027-02-28',
   chargeCount: 2,
   totalAmountDue: 140000,
+  items: [],
+}
+
+function apiError(status: number, code: string) {
+  return {
+    isAxiosError: true,
+    response: { status, data: { error: { code, message: 'raw', details: [] } } },
+  }
 }
 
 function renderPage() {
@@ -87,12 +90,13 @@ describe('ParkingChargeWizardPage', () => {
     expect(previewParkingCharges).not.toHaveBeenCalled()
   })
 
-  it('previews rates, totals, and vehicles before anything is saved', async () => {
+  it('previews the vehicles, their rate, and the total before anything is saved', async () => {
     renderPage()
     await startPreview()
 
     expect(await screen.findByText('59A112345')).toBeInTheDocument()
-    expect(screen.getByText('Phí gửi xe máy: 70.000 đ/xe')).toBeInTheDocument()
+    expect(screen.getByText('59B167890')).toBeInTheDocument()
+    expect(screen.getAllByText('70.000 đ').length).toBeGreaterThanOrEqual(4)
     expect(screen.getByText('140.000 đ')).toBeInTheDocument()
     expect(screen.getByText('2 xe')).toBeInTheDocument()
     expect(previewParkingCharges).toHaveBeenCalledWith('2027-02-01')
@@ -120,34 +124,21 @@ describe('ParkingChargeWizardPage', () => {
     expect(screen.getByText(/không có khoản nào bị tính hai lần/)).toBeInTheDocument()
   })
 
-  it('blocks confirmation while a vehicle has no owner to bill', async () => {
-    vi.mocked(previewParkingCharges).mockResolvedValue({
-      ...PREVIEW,
-      warnings: [
-        {
-          code: 'APARTMENT_WITHOUT_OWNER',
-          vehicleRegistrationId: 'reg-3',
-          plateNumber: '51C100000',
-          apartmentCode: 'B-0201',
-        },
-      ],
-    })
+  it('offers no confirmation while an apartment has no owner to bill', async () => {
+    vi.mocked(previewParkingCharges).mockRejectedValueOnce(apiError(409, 'APARTMENT_WITHOUT_OWNER'))
     renderPage()
     await startPreview()
 
-    expect(await screen.findByText('Không thể chốt phí gửi xe')).toBeInTheDocument()
-    expect(screen.getByText(/51C100000/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Chốt phí gửi xe' })).toBeDisabled()
+    expect(await screen.findByText('Không tính được phí gửi xe')).toBeInTheDocument()
+    expect(screen.getByText(/chưa có chủ sở hữu/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Chốt phí gửi xe' })).toBeNull()
+    expect(confirmParkingCharges).not.toHaveBeenCalled()
   })
 
   it('explains a missing rate returned by the server', async () => {
-    vi.mocked(previewParkingCharges).mockRejectedValueOnce({
-      isAxiosError: true,
-      response: {
-        status: 409,
-        data: { error: { code: 'PARKING_RATE_MISSING', message: 'raw', details: [] } },
-      },
-    })
+    vi.mocked(previewParkingCharges).mockRejectedValueOnce(
+      apiError(409, 'VEHICLE_FEE_RATE_MISSING'),
+    )
     renderPage()
     await startPreview()
 
@@ -155,13 +146,24 @@ describe('ParkingChargeWizardPage', () => {
     expect(screen.getByText(/Chưa cấu hình mức phí gửi xe hiệu lực/)).toBeInTheDocument()
   })
 
+  it('tells the clerk to confirm the mandatory cycle first when it is missing', async () => {
+    vi.mocked(confirmParkingCharges).mockRejectedValueOnce(apiError(409, 'BILLING_CYCLE_MISSING'))
+    renderPage()
+    await startPreview()
+    await userEvent.click(await screen.findByRole('button', { name: 'Chốt phí gửi xe' }))
+
+    expect(
+      await screen.findByText(/chốt kỳ thu phí bắt buộc của tháng này trước/),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Đã chốt phí gửi xe')).toBeNull()
+  })
+
   it('shows a message when no vehicle is registered in the month', async () => {
     vi.mocked(previewParkingCharges).mockResolvedValue({
-      month: '2027-02-01',
-      rates: [],
-      totals: [],
+      billingMonth: '2027-02-01',
+      vehicleCount: 0,
+      totalAmountDue: 0,
       items: [],
-      warnings: [],
     })
     renderPage()
     await startPreview()

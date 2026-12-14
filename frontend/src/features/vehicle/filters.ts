@@ -1,28 +1,24 @@
-import { normalizePlate } from './validation'
-import type { VehicleListQuery, VehicleStatus, VehicleType } from './types/vehicle'
+import type { VehicleListQuery, VehicleType } from './types/vehicle'
 
 export interface VehicleFilters {
-  plate: string
   vehicleType: '' | VehicleType
-  status: '' | VehicleStatus
+  /** Business date (YYYY-MM-DD) the registration must cover. */
+  activeOn: string
 }
 
-export const EMPTY_VEHICLE_FILTERS: VehicleFilters = { plate: '', vehicleType: '', status: '' }
-
+export const EMPTY_VEHICLE_FILTERS: VehicleFilters = { vehicleType: '', activeOn: '' }
 export const VEHICLE_PAGE_SIZE = 20
 
 export function hasActiveVehicleFilters(filters: VehicleFilters): boolean {
-  return Boolean(filters.plate.trim() || filters.vehicleType || filters.status)
+  return Boolean(filters.vehicleType || filters.activeOn)
 }
 
 export function toVehicleQuery(filters: VehicleFilters, page: number): VehicleListQuery {
-  const plate = normalizePlate(filters.plate)
   return {
     page,
     size: VEHICLE_PAGE_SIZE,
-    sort: 'startDate,desc',
-    ...(plate ? { plate } : {}),
+    sort: 'createdAt,desc',
     ...(filters.vehicleType ? { vehicleType: filters.vehicleType } : {}),
-    ...(filters.status ? { status: filters.status } : {}),
+    ...(filters.activeOn ? { activeOn: filters.activeOn } : {}),
   }
 }

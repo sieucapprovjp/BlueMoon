@@ -13,18 +13,18 @@ import { toApiError } from '@/lib/api/errors'
 import { formatDate } from '@/lib/format/date'
 import { useDeregisterVehicle } from '../queries/vehicleQueries'
 import type { Vehicle } from '../types/vehicle'
-import { validateEndDate } from '../validation'
+import { validateEffectiveTo } from '../validation'
 
 /** Ends the open registration; the end date is the first day the vehicle is no longer billed. */
 export function DeregisterVehicleDialog({ vehicle }: { vehicle: Vehicle }) {
   const [endDate, setEndDate] = useState('')
   const deregister = useDeregisterVehicle(vehicle.id)
-  const startDate = vehicle.registration.startDate
-  const error = endDate ? validateEndDate(endDate, startDate) : undefined
+  const startDate = vehicle.registrations[0]?.startDate ?? ''
+  const error = endDate ? validateEffectiveTo(endDate, startDate) : undefined
 
   function handleConfirm() {
     deregister.mutate(
-      { endDate },
+      { effectiveTo: endDate },
       {
         onSuccess: () => Toast.toast.success(`Đã ngừng đăng ký xe ${vehicle.plateNumber}.`),
         onError: (failure) => Toast.toast.danger(toApiError(failure).message),

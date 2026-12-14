@@ -16,14 +16,13 @@ vi.mock('../api/utilityCharge', () => ({
 
 const CHARGE: UtilityCharge = {
   id: 'charge-1',
-  utilityNoticeId: 'notice-1',
+  noticeId: 'notice-1',
   apartmentId: 'apartment-1',
   apartmentCode: 'A-0101',
   ownerPersonId: 'person-1',
   utilityType: 'WATER',
   serviceMonth: '2027-01-01',
   provider: 'Cấp nước',
-  dueDate: '2027-02-10',
   amountDue: 180000,
   lifecycleStatus: 'ACTIVE',
   paymentStatus: 'UNPAID',

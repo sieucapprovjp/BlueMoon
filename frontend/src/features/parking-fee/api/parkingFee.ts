@@ -43,13 +43,13 @@ export async function closeParkingRate(
   return response.data
 }
 
-export async function previewParkingCharges(month: string): Promise<ParkingPreview> {
-  const response = await apiClient.get<ParkingPreview>(`${CHARGES}/preview`, { params: { month } })
+export async function previewParkingCharges(billingMonth: string): Promise<ParkingPreview> {
+  const response = await apiClient.post<ParkingPreview>(`${CHARGES}/preview`, { billingMonth })
   return response.data
 }
 
-export async function confirmParkingCharges(month: string): Promise<ParkingConfirmation> {
-  const response = await apiClient.post<ParkingBatch>(CHARGES, { month })
+export async function confirmParkingCharges(billingMonth: string): Promise<ParkingConfirmation> {
+  const response = await apiClient.post<ParkingBatch>(`${CHARGES}/confirm`, { billingMonth })
   return { batch: response.data, created: response.status === 201 }
 }
 
@@ -62,9 +62,7 @@ export async function listParkingCharges(
     sort: query.sort ?? 'billingMonth,desc',
   }
   if (query.billingMonth) params.billingMonth = query.billingMonth
-  if (query.feeCode) params.feeCode = query.feeCode
   if (query.status) params.status = query.status
-  if (query.paymentStatus) params.paymentStatus = query.paymentStatus
   if (query.apartmentId) params.apartmentId = query.apartmentId
   if (query.householdId) params.householdId = query.householdId
   const response = await apiClient.get<ParkingChargeListResponse>(CHARGES, { params })
@@ -76,7 +74,7 @@ export async function voidParkingCharge(id: string, reason: string): Promise<Par
   return response.data
 }
 
-export async function replaceParkingCharge(id: string): Promise<ParkingCharge> {
-  const response = await apiClient.post<ParkingCharge>(`${CHARGES}/${id}/replacement`, {})
+export async function replaceParkingCharge(id: string, reason: string): Promise<ParkingCharge> {
+  const response = await apiClient.post<ParkingCharge>(`${CHARGES}/${id}/replace`, { reason })
   return response.data
 }

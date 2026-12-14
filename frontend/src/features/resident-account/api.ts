@@ -1,5 +1,6 @@
 import type {
   ResidentInvitationResult,
+  ResidentCharges,
   ResidentPortal,
   ResidentAccountStatus,
   TokenPair,
@@ -28,6 +29,11 @@ export async function residentLogout(): Promise<void> {
 
 export async function getResidentPortal(): Promise<ResidentPortal> {
   const { data } = await residentApiClient.get<ResidentPortal>('/api/v1/resident/portal')
+  return data
+}
+
+export async function getResidentCharges(): Promise<ResidentCharges> {
+  const { data } = await residentApiClient.get<ResidentCharges>('/api/v1/resident/charges')
   return data
 }
 

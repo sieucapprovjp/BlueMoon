@@ -26,14 +26,12 @@ import {
 } from '../validation'
 
 interface VehicleFormProps {
-  /** Business date (YYYY-MM-DD); a registration cannot start after it. */
-  today: string
   isSubmitting: boolean
   serverError: ApiError | null
   onSubmit: (request: VehicleRegisterRequest) => void
 }
 
-export function VehicleForm({ today, isSubmitting, serverError, onSubmit }: VehicleFormProps) {
+export function VehicleForm({ isSubmitting, serverError, onSubmit }: VehicleFormProps) {
   const [values, setValues] = useState<VehicleFormValues>(EMPTY_VEHICLE_FORM)
   const [clientErrors, setClientErrors] = useState<VehicleFormErrors>({})
 
@@ -43,7 +41,6 @@ export function VehicleForm({ today, isSubmitting, serverError, onSubmit }: Vehi
     vehicleType: clientErrors.vehicleType ?? serverFieldErrors.vehicleType,
     householdId: clientErrors.householdId ?? serverFieldErrors.householdId,
     startDate: clientErrors.startDate ?? serverFieldErrors.startDate,
-    description: clientErrors.description ?? serverFieldErrors.description,
   }
   const hasFieldErrors = Object.values(errors).some(Boolean)
   const generalError = serverError && !hasFieldErrors ? serverError.message : null
@@ -60,7 +57,7 @@ export function VehicleForm({ today, isSubmitting, serverError, onSubmit }: Vehi
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const nextErrors = validateVehicleForm(values, today)
+    const nextErrors = validateVehicleForm(values)
     setClientErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
     onSubmit(toRegisterRequest(values))
@@ -122,16 +119,6 @@ export function VehicleForm({ today, isSubmitting, serverError, onSubmit }: Vehi
         <Label>Ngày bắt đầu đăng ký</Label>
         <Input />
         <FieldError>{errors.startDate}</FieldError>
-      </TextField>
-
-      <TextField
-        value={values.description}
-        onChange={(description) => patch({ description })}
-        isInvalid={Boolean(errors.description)}
-      >
-        <Label>Mô tả (không bắt buộc)</Label>
-        <Input />
-        <FieldError>{errors.description}</FieldError>
       </TextField>
 
       {generalError ? (

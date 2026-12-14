@@ -4,11 +4,13 @@ import {
   getUtilityNotice,
   listUtilityCharges,
   listUtilityNotices,
+  replaceUtilityNotice,
   voidUtilityNotice,
 } from '../api/utilityCharge'
 import type {
   UtilityChargeListQuery,
   UtilityNoticeListQuery,
+  UtilityNoticeReplaceRequest,
   UtilityNoticeRequest,
 } from '../types/utilityCharge'
 
@@ -54,6 +56,14 @@ export function useVoidUtilityNotice(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (reason: string) => voidUtilityNotice(id, reason),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: utilityKeys.all }),
+  })
+}
+
+export function useReplaceUtilityNotice(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: UtilityNoticeReplaceRequest) => replaceUtilityNotice(id, body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: utilityKeys.all }),
   })
 }

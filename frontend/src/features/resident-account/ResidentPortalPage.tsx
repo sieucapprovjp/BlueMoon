@@ -1,8 +1,7 @@
 import { Alert, Button, Skeleton, Table } from '@heroui/react'
 import { toApiError } from '@/lib/api/errors'
 import { formatDateTime } from '@/lib/format/date'
-import { PARKING_FEE_LABELS } from '@/features/parking-fee/format'
-import { UTILITY_TYPE_LABELS } from '@/features/utility-charge/format'
+import { ResidentChargesSection } from './ResidentChargesSection'
 import { useResidentPortal } from './useResidentPortal'
 
 const money = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
@@ -114,77 +113,7 @@ export function ResidentPortalPage() {
         ) : null}
       </section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Phí gửi xe</h2>
-        <Table>
-          <Table.ScrollContainer>
-            <Table.Content aria-label="Phí gửi xe của căn hộ">
-              <Table.Header>
-                <Table.Column isRowHeader>Kỳ</Table.Column>
-                <Table.Column>Biển số</Table.Column>
-                <Table.Column>Loại xe</Table.Column>
-                <Table.Column>Phải thu</Table.Column>
-                <Table.Column>Đã thu</Table.Column>
-                <Table.Column>Còn lại</Table.Column>
-                <Table.Column>Trạng thái</Table.Column>
-              </Table.Header>
-              <Table.Body>
-                {portal.parkingCharges.map((charge) => (
-                  <Table.Row key={`${charge.billingMonth}-${charge.plateNumber}`}>
-                    <Table.Cell>{charge.billingMonth}</Table.Cell>
-                    <Table.Cell>{charge.plateNumber}</Table.Cell>
-                    <Table.Cell>{PARKING_FEE_LABELS[charge.feeCode]}</Table.Cell>
-                    <Table.Cell>{money.format(charge.amountDue)}</Table.Cell>
-                    <Table.Cell>{money.format(charge.amountCollected)}</Table.Cell>
-                    <Table.Cell>{money.format(charge.outstanding)}</Table.Cell>
-                    <Table.Cell>{settlementNames[charge.settlementStatus]}</Table.Cell>
-                  </Table.Row>
-                ))}
-              </Table.Body>
-            </Table.Content>
-          </Table.ScrollContainer>
-        </Table>
-        {portal.parkingCharges.length === 0 ? (
-          <p className="text-default-500 text-sm">Chưa có phí gửi xe cho căn hộ.</p>
-        ) : null}
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Phí tiện ích</h2>
-        <Table>
-          <Table.ScrollContainer>
-            <Table.Content aria-label="Phí tiện ích của căn hộ">
-              <Table.Header>
-                <Table.Column isRowHeader>Kỳ</Table.Column>
-                <Table.Column>Loại</Table.Column>
-                <Table.Column>Nhà cung cấp</Table.Column>
-                <Table.Column>Phải thu</Table.Column>
-                <Table.Column>Đã thu</Table.Column>
-                <Table.Column>Còn lại</Table.Column>
-                <Table.Column>Trạng thái</Table.Column>
-              </Table.Header>
-              <Table.Body>
-                {portal.utilityCharges.map((charge) => (
-                  <Table.Row
-                    key={`${charge.serviceMonth}-${charge.utilityType}-${charge.provider}`}
-                  >
-                    <Table.Cell>{charge.serviceMonth}</Table.Cell>
-                    <Table.Cell>{UTILITY_TYPE_LABELS[charge.utilityType]}</Table.Cell>
-                    <Table.Cell>{charge.provider}</Table.Cell>
-                    <Table.Cell>{money.format(charge.amountDue)}</Table.Cell>
-                    <Table.Cell>{money.format(charge.amountCollected)}</Table.Cell>
-                    <Table.Cell>{money.format(charge.outstanding)}</Table.Cell>
-                    <Table.Cell>{settlementNames[charge.settlementStatus]}</Table.Cell>
-                  </Table.Row>
-                ))}
-              </Table.Body>
-            </Table.Content>
-          </Table.ScrollContainer>
-        </Table>
-        {portal.utilityCharges.length === 0 ? (
-          <p className="text-default-500 text-sm">Chưa có phí tiện ích cho căn hộ.</p>
-        ) : null}
-      </section>
+      <ResidentChargesSection />
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Các khoản đóng góp của hộ</h2>

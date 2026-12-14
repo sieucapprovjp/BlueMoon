@@ -1,7 +1,6 @@
 import { Toast } from '@heroui/react'
 import { useNavigate } from 'react-router'
 import { toApiError } from '@/lib/api/errors'
-import { businessToday } from '@/lib/format/date'
 import { VehicleForm } from '../components/VehicleForm'
 import { useRegisterVehicle } from '../queries/vehicleQueries'
 import type { VehicleRegisterRequest } from '../types/vehicle'
@@ -30,7 +29,6 @@ export function VehicleRegisterPage() {
         </p>
       </header>
       <VehicleForm
-        today={businessToday()}
         isSubmitting={register.isPending}
         serverError={serverError}
         onSubmit={handleSubmit}

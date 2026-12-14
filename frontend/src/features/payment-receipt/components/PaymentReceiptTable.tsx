@@ -1,7 +1,7 @@
 import { Chip, Table } from '@heroui/react'
 import { formatVnd } from '@/lib/format/currency'
 import { formatDateTime, formatMonth } from '@/lib/format/date'
-import { METHOD_LABELS, RECEIPT_STATUS_LABELS, chargeCodeLabel } from '../format'
+import { METHOD_LABELS, RECEIPT_STATUS_LABELS, allocationLabel } from '../format'
 import { useReversePaymentReceipt } from '../queries/paymentReceiptQueries'
 import type { PaymentReceipt } from '../types/paymentReceipt'
 import { ReverseReceiptDialog } from './ReverseReceiptDialog'
@@ -45,8 +45,8 @@ export function PaymentReceiptTable({ items }: { items: PaymentReceipt[] }) {
                   <ul className="flex flex-col gap-1 text-sm">
                     {receipt.allocations.map((line) => (
                       <li key={line.id}>
-                        {line.apartmentCode} · {chargeCodeLabel(line.chargeFamily, line.chargeCode)}{' '}
-                        {formatMonth(line.billingMonth)}: {formatVnd(line.amount)}
+                        {line.apartmentCode} · {allocationLabel(line)}{' '}
+                        {formatMonth(line.serviceMonth)}: {formatVnd(line.amount)}
                       </li>
                     ))}
                   </ul>

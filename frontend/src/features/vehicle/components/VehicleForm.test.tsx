@@ -22,7 +22,6 @@ function renderForm(options: { serverError?: ApiError | null; onSubmit?: () => v
     >
       <MemoryRouter>
         <VehicleForm
-          today="2027-01-15"
           isSubmitting={false}
           serverError={options.serverError ?? null}
           onSubmit={onSubmit}
@@ -90,30 +89,18 @@ describe('VehicleForm', () => {
   it('previews the normalized plate and submits the request', async () => {
     const { onSubmit } = renderForm()
     await fill('Biển số xe', '59a1-123.45')
-    expect(screen.getByText('Biển số lưu trữ: 59A112345')).toBeInTheDocument()
+    expect(screen.getByText('Biển số lưu trữ: 59A1-123.45')).toBeInTheDocument()
     await choose('Loại xe', 'Xe máy')
     await choose('Hộ gia đình đăng ký', 'Tran Thi B · A-0101')
     await fill('Ngày bắt đầu đăng ký', '2027-01-01')
     await userEvent.click(screen.getByRole('button', { name: 'Đăng ký xe' }))
 
     expect(onSubmit).toHaveBeenCalledWith({
-      plateNumber: '59A112345',
+      plateNumber: '59A1-123.45',
       vehicleType: 'MOTORCYCLE',
       householdId: HOUSEHOLD,
       startDate: '2027-01-01',
     })
-  })
-
-  it('refuses a start date in the future', async () => {
-    const { onSubmit } = renderForm()
-    await fill('Biển số xe', '59A112345')
-    await choose('Loại xe', 'Ô tô')
-    await choose('Hộ gia đình đăng ký', 'Tran Thi B · A-0101')
-    await fill('Ngày bắt đầu đăng ký', '2027-02-01')
-    await userEvent.click(screen.getByRole('button', { name: 'Đăng ký xe' }))
-
-    expect(await screen.findByText('Ngày bắt đầu không được ở tương lai.')).toBeInTheDocument()
-    expect(onSubmit).not.toHaveBeenCalled()
   })
 
   it('shows a server error that is not tied to a field', () => {

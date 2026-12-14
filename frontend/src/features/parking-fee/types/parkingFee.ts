@@ -38,61 +38,25 @@ export interface ParkingRateCloseRequest {
   effectiveTo: string
 }
 
-export interface ParkingPreviewRate {
-  feeCode: ParkingFeeCode
-  vehicleFeeRateId: string
-  rateVndPerVehicle: number
-}
-
-export interface ParkingPreviewTotal {
-  feeCode: ParkingFeeCode
-  vehicleCount: number
-  totalAmount: number
-}
-
-export interface ParkingPreviewLine {
-  vehicleRegistrationId: string
-  plateNumber: string
-  vehicleType: VehicleType
-  householdId: string
+export interface ParkingPreviewRow {
   apartmentId: string
   apartmentCode: string
   ownerPersonId: string
+  vehicleId: string
+  vehicleRegistrationId: string
+  plateNumber: string
+  vehicleType: VehicleType
   feeCode: ParkingFeeCode
-  vehicleFeeRateId: string
   rateVndPerVehicle: number
   amountDue: number
 }
 
-export type ParkingWarningCode = 'APARTMENT_WITHOUT_OWNER' | 'HOUSEHOLD_WITHOUT_OCCUPANCY'
-
-export interface ParkingPreviewWarning {
-  code: ParkingWarningCode
-  vehicleRegistrationId: string
-  plateNumber: string
-  apartmentCode?: string
-}
-
+/** The preview is computed and never persisted. */
 export interface ParkingPreview {
-  month: string
-  rates: ParkingPreviewRate[]
-  totals: ParkingPreviewTotal[]
-  items: ParkingPreviewLine[]
-  warnings: ParkingPreviewWarning[]
-}
-
-export interface ParkingBatch {
-  billingCycleId: string
   billingMonth: string
-  dueDate: string
-  chargeCount: number
+  items: ParkingPreviewRow[]
+  vehicleCount: number
   totalAmountDue: number
-}
-
-/** The server answers 201 for a new batch and 200 when the month had already been confirmed. */
-export interface ParkingConfirmation {
-  batch: ParkingBatch
-  created: boolean
 }
 
 export interface ParkingCharge {
@@ -100,13 +64,14 @@ export interface ParkingCharge {
   billingCycleId: string
   billingMonth: string
   dueDate: string
-  vehicleRegistrationId: string
-  plateNumber: string
-  householdId: string
   apartmentId: string
   apartmentCode: string
   ownerPersonId: string
-  vehicleFeeRateId: string
+  vehicleId: string
+  vehicleRegistrationId: string
+  plateNumber: string
+  vehicleType: VehicleType
+  feeRateId: string
   feeCode: ParkingFeeCode
   rateVndPerVehicle: number
   amountDue: number
@@ -120,6 +85,19 @@ export interface ParkingCharge {
   createdAt: string
 }
 
+export interface ParkingBatch {
+  billingMonth: string
+  chargeCount: number
+  totalAmountDue: number
+  items: ParkingCharge[]
+}
+
+/** The server answers 201 for a new batch and 200 when the month had already been confirmed. */
+export interface ParkingConfirmation {
+  batch: ParkingBatch
+  created: boolean
+}
+
 export type ParkingChargeListResponse = FlatPage<ParkingCharge>
 
 export interface ParkingChargeListQuery {
@@ -127,9 +105,7 @@ export interface ParkingChargeListQuery {
   size: number
   sort?: string
   billingMonth?: string
-  feeCode?: ParkingFeeCode
   status?: ChargeLifecycleStatus
-  paymentStatus?: PaymentStatus
   apartmentId?: string
   householdId?: string
 }

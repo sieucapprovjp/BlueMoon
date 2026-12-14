@@ -17,12 +17,11 @@ import { useUpdateVehicle } from '../queries/vehicleQueries'
 import type { Vehicle, VehicleType } from '../types/vehicle'
 import { toUpdateRequest, validateVehicleEdit, type VehicleEditValues } from '../validation'
 
-/** Corrects a mistyped plate, type, or description; the server locks the type once billed. */
+/** Corrects a mistyped plate or type of a vehicle whose registration is open. */
 export function EditVehicleDialog({ vehicle }: { vehicle: Vehicle }) {
   const original: VehicleEditValues = {
     plateNumber: vehicle.plateNumber,
     vehicleType: vehicle.vehicleType,
-    description: vehicle.description ?? '',
   }
   const [values, setValues] = useState<VehicleEditValues>(original)
   const update = useUpdateVehicle(vehicle.id)
@@ -85,15 +84,6 @@ export function EditVehicleDialog({ vehicle }: { vehicle: Vehicle }) {
                     </ListBox>
                   </Select.Popover>
                 </Select>
-                <TextField
-                  value={values.description}
-                  onChange={(description) => setValues({ ...values, description })}
-                  isInvalid={Boolean(errors.description)}
-                >
-                  <Label>Mô tả (không bắt buộc)</Label>
-                  <Input />
-                  <FieldError>{errors.description}</FieldError>
-                </TextField>
               </div>
             </AlertDialog.Body>
             <AlertDialog.Footer>
