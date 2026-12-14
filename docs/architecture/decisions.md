@@ -411,3 +411,108 @@ FR-FEE-003 limits service rates to 2,500–16,500 VND/m²/month and management r
 
 A deployment can bill its first month without manual rate entry. If the building committee approves different figures, set the environment values before the first start, or close and replace the rates in the application. Because charges snapshot the rate, correcting a wrong rate after a cycle is confirmed needs void and replacement of that cycle's charges.
 
+## ADR-015: Provide A Separate Household Representative Account
+
+- Date: 2026-12-14
+- Status: Accepted
+
+### Context
+
+The project owner requested a resident-facing portal distinct from the Management Board application. The existing model treats residents only as managed records, while the approved household model already identifies one current head and requires that head to have a normalized email.
+
+### Decision
+
+- Keep staff identities in `account`; store resident identities in a separate `resident_account` table with separate activation tokens, refresh sessions, login routes, frontend session storage, and API authorization.
+- A household representative is the current head of that household. Staff invite the current head using the email on the resident record; public resident self-registration is unavailable. Each household may have at most one resident account.
+- Bind an invitation to the exact `household_head_term`, the head person, and the normalized email. Use the existing 24-hour, single-use activation and ADR-012 password policy. Reissuing an invitation invalidates prior activation links and resident refresh sessions.
+- A head change immediately invalidates the former head's access. The new head must be invited and activate the resident account before portal access. No resident identity can access Management Board APIs, and no staff identity can access resident-only APIs.
+- The portal is read-only and scoped to the current household: current member names, apartment fee information during the household's occupancy periods, and non-reversed contribution receipts for those periods. It does not expose member CCCD, phone, email, other households, or staff operations.
+- Mandatory apartment fees remain the apartment owner's liability under ADR-008. The resident portal labels them informationally and does not create household debt or payment actions.
+
+### Consequences
+
+This decision supersedes ADR-004's exclusion of resident login accounts, without changing its internal provisioning rules for Management Board staff. It adds one Flyway migration and separate account/authentication APIs, requires a resident-only token principal and strict server-side household scoping, and adds a resident portal plus staff invitation control. Existing apartment owner liability, collection rules, and staff authorization remain unchanged.
+
+## ADR-016: Charge Monthly Parking Fees Against Registered Vehicles
+
+- Date: 2026-12-14
+- Status: Accepted (decided by htran as project owner; supersedes nothing in v1.0)
+
+### Context
+
+PRD §5.2 defers monthly parking-fee management to v2.0, and `FR-V2-001`/`FR-V2-002` state that fees are collected from registered resident vehicles at 70,000 VND/vehicle/month for motorcycles. The car amount was ambiguous in the source (`1.200.000 nghìn đồng/xe/một tháng`) and the project owner confirmed 1,200,000 VND/vehicle/month. v1.0 has no vehicle, registration, or per-vehicle rate entity, and `fee_rate` cannot carry these rates because it is defined per square meter. ADR-008 makes the apartment owner liable for apartment charges.
+
+### Options
+
+1. Reuse `fee_rate` and `mandatory_charge` with new fee codes and a zero area.
+2. Add dedicated vehicle, registration, rate, and charge tables linked to the existing billing cycle and receipt model.
+3. Bill parking per person, outside the apartment charge model.
+
+### Decision
+
+- Add `vehicle`, `vehicle_registration`, `vehicle_fee_rate`, and `parking_charge`. Plate numbers are normalized (uppercase, no spaces) and unique system-wide while a registration is open; vehicle types are `MOTORCYCLE` and `CAR`; a household may register several vehicles with no cap.
+- A registration is a temporal link to a household and to the `household_occupancy` covering its period, so the billed apartment is always the apartment the household occupies.
+- Parking rates are effective-dated per fee code with no overlap, no seeding, and no hard delete, mirroring `fee_rate`. `MOTORCYCLE_PARKING` is 70,000 and `CAR_PARKING` is 1,200,000 VND/vehicle/month in the source; both remain configurable.
+- Parking charges are owner-liable under ADR-008: each charge snapshots the apartment, its owner on the first day of the billing month, the registration, the rate, and the amount. The registrant household is displayed but never becomes the debtor.
+- Parking confirmation reuses `billing_cycle` as the month key and is idempotent per month; preview is computed and not persisted.
+- No proration: a registration covering the first day of the month is billed for the whole month, and ending a registration mid-month neither refunds nor reduces that month.
+- Parking fee codes use their own enum and never enter `FeeCode`, which drives per-square-meter validation and the mandatory billing loop.
+
+### Consequences
+
+v2.0 needs one migration, a new backend package, contract operations, and frontend screens. Owner liability can differ from the registrant when a tenant registers a vehicle, so the charge screens must show both and receipts keep free-text payer fields. Because rates are snapshotted, correcting a rate after confirmation requires void and replacement of that month's parking charges.
+
+## ADR-017: Collect Utility Charges From Provider Notices Per Apartment
+
+- Date: 2026-12-14
+- Status: Accepted (decided by htran as project owner)
+
+### Context
+
+`FR-V2-004` requires monthly electricity, water, and internet collection "according to notices from the corresponding service providers". The PRD excludes direct provider integration, and v1.0 has no utility entity. Two things are ambiguous: what the charge is based on, and when it becomes collectable.
+
+### Options
+
+1. Split a building-wide provider invoice across apartments, for example by area.
+2. Record one notice per apartment, provider, utility type, and service month, entered by staff.
+3. Integrate with provider APIs or import provider files.
+
+### Decision
+
+- Use option 2. A `utility_notice` is unique per `(apartment, utilityType, serviceMonth, provider)` and stores the notice amount, an optional provider reference, and `reading_from`/`reading_to` for metered utilities.
+- Utility types are fixed at `ELECTRICITY`, `WATER`, and `INTERNET` for v2.0.
+- A notice immediately creates one owner-liable `utility_charge` in the same transaction. Posting is idempotent on the notice key and independent of `billing_cycle` confirmation, so a late notice does not require reopening a cycle.
+- Notices are append-only. A correction voids the notice and its unallocated charge and creates a replacement; no in-place editing of an amount that may already be partly paid.
+- No provider integration, no automatic reading capture, and no building-wide allocation in v2.0.
+
+### Consequences
+
+Staff remain the source of utility amounts, so the system records what the provider billed rather than recomputing it. Meter readings give residents an audit trail without creating a second calculation path. Late notices appear in the month they belong to, which keeps monthly statistics aligned with provider invoices.
+
+## ADR-018: Extend Receipts Across Fee Families Without Weakening Financial Invariants
+
+- Date: 2026-12-14
+- Status: Accepted (decided by htran as project owner)
+
+### Context
+
+ADR-008 established immutable charges, receipts, allocations, and reversals for mandatory fees, and `payment_allocation.mandatory_charge_id` is a single `NOT NULL` foreign key. v2.0 adds parking and utility charges that residents pay in the same visit, so restricting each receipt to one family would force multiple receipts for one payment. `FR-PAY-005` still forbids mixing mandatory fees and contributions on one receipt.
+
+### Options
+
+1. One allocation table per charge family.
+2. One shared allocation table with a family discriminator and nullable per-family foreign keys.
+3. A polymorphic charge reference without foreign keys.
+
+### Decision
+
+- Use option 2. `payment_allocation` gains `charge_family` and nullable `parking_charge_id` and `utility_charge_id`, `mandatory_charge_id` becomes nullable, and a `CHECK` requires exactly one family column to be present.
+- One receipt may allocate across mandatory, parking, and utility charges. Contribution receipts remain a separate table and can never share a receipt with those families.
+- Receipt numbers keep coming from the `PAY` sequence; contribution receipts keep `CON`.
+- Every existing invariant carries over unchanged: allocation sums equal the receipt total, no charge is overpaid, a receipt is reversed at most once, and a charge with a non-reversed allocation cannot be voided.
+- New family invariants are recorded in `database_schema.md` as items 11–15: debtor and subject snapshots, no proration, notice-derived amounts, void/replacement identity, and reversal plus contribution separation effects.
+
+### Consequences
+
+The change is backward compatible for existing rows (they keep `mandatory_charge_id`), but it touches the most financially sensitive table, so the migration needs `CHECK` constraints and an integration test per invariant. Statistics and the resident portal must query the three families explicitly; a shared read model keeps one receipt visible across screens.
+

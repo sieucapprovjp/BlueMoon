@@ -2,7 +2,7 @@
 
 ## Status
 
-The v1.0 logical schema approved under ADR-007 through ADR-009 is implemented by Flyway migrations `V1` through `V6`. The migrations create the 22 approved tables plus the password-reset token table, required extensions, temporal constraints, indexes, and receipt-number sequences. `V4` relaxes the actor columns of the two E1 fee-configuration tables, and `V5` relaxes the billing-cycle and mandatory-charge actor columns plus the void-actor check, until A6 supplies authenticated accounts. `DatabaseSchemaIT` verifies sequential upgrade and core integrity behavior against PostgreSQL 18 when the integration-test environment is available.
+The v1.0 logical schema approved under ADR-007 through ADR-009 is implemented by Flyway migrations `V1` through `V6`. `V7` adds the separate household-representative account domain approved by ADR-015. The migrations create the approved domain tables, required extensions, temporal constraints, indexes, and receipt-number sequences. `DatabaseSchemaIT` verifies sequential upgrade and core integrity behavior against PostgreSQL 18 when the integration-test environment is available.
 
 No JPA entity, repository, product API, default administrator, fee rate, or other seed data is included in this database milestone.
 
@@ -22,6 +22,7 @@ Verified on 2026-10-14 against Docker PostgreSQL 18.6: clean-schema migration, s
 - Fixed state/type values use `varchar` plus named `CHECK` constraints rather than PostgreSQL enum types so future migrations can extend them explicitly.
 - Normalized emails are trimmed and lowercased. `person.search_name` is deterministically produced by the backend by trimming, lowercasing, removing Vietnamese diacritics, mapping `đ` to `d`, and collapsing whitespace.
 - Raw passwords, activation tokens, and refresh tokens are never stored. Passwords use an encoded password hash; tokens use cryptographic hashes stored as `bytea`.
+- Staff and resident accounts use separate tables, login endpoints, and refresh-session tables. A JWT principal type distinguishes their access tokens; an account from one domain cannot authenticate against the other domain's APIs.
 
 ### Required PostgreSQL Extensions
 
@@ -37,6 +38,7 @@ PostgreSQL 18 temporal constraints use `WITHOUT OVERLAPS` for temporal unique ke
 | Feature | Entities |
 | --- | --- |
 | Account | `account`, `account_activation_token`, `account_password_reset_token`, `refresh_session`, `account_status_event` |
+| Resident account | `resident_account`, `resident_account_activation_token`, `resident_refresh_session` |
 | Apartment and population | `person`, `apartment`, `apartment_ownership`, `household`, `household_occupancy`, `household_membership`, `household_head_term`, `temporary_absence`, `temporary_residence` |
 | Fee collection | `fee_rate`, `billing_cycle`, `mandatory_charge`, `payment_receipt`, `payment_allocation`, `payment_receipt_reversal`, `contribution_campaign`, `contribution_receipt`, `contribution_receipt_reversal` |
 
@@ -320,6 +322,58 @@ Checks/indexes: `expires_at > issued_at`; `revocation_reason` present iff revoke
 | `changed_by_account_id` | `uuid` | Yes | FK to actor; null for bootstrap/activation system transition |
 
 Indexes: `(account_id, changed_at DESC)` and `changed_by_account_id`. Events are append-only.
+
+### `resident_account`
+
+One separate resident portal account is created when staff invite a household's current head. There can be at most one account row per household; the row is rebound to a new head only when staff send a new invitation.
+
+| Field | Type | Null | Constraints / meaning |
+| --- | --- | --- | --- |
+| `id` | `uuid` | No | Primary key, default `uuidv7()` |
+| `household_id` | `uuid` | No | Unique FK to `household`; one resident account per household |
+| `head_term_id` | `uuid` | No | FK to the specific `household_head_term` that was invited |
+| `representative_person_id` | `uuid` | No | FK to the invited current household head |
+| `email` | `varchar(320)` | No | Normalized snapshot of the head's email; unique within resident accounts |
+| `password_hash` | `text` | Yes | Null before activation; encoded password hash only |
+| `status` | `varchar(32)` | No | `PENDING_ACTIVATION`, `ACTIVE`, or `DISABLED` |
+| `activated_at` | `timestamptz` | Yes | Required only when active |
+| `created_at`, `updated_at` | `timestamptz` | No | Audit instants |
+| `created_by`, `updated_by` | `uuid` | Yes | FKs to staff `account` that issued/reissued the invitation |
+
+Constraints enforce normalized email, valid activation state, unique household/head-term/email, and staff audit references. Access checks require an open household, a current head term matching `head_term_id` and `representative_person_id`, and the head's current email matching the invitation email. Changing head or email therefore invalidates existing access immediately. Staff must issue a new invitation; that operation rotates the password state, activation token, and refresh sessions.
+
+### `resident_account_activation_token`
+
+Stores single-use resident activation tokens separately from staff activation tokens.
+
+| Field | Type | Null | Constraints / meaning |
+| --- | --- | --- | --- |
+| `id` | `uuid` | No | Primary key |
+| `resident_account_id` | `uuid` | No | FK to a pending `resident_account` |
+| `token_hash` | `bytea` | No | Unique cryptographic token hash |
+| `issued_at` | `timestamptz` | No | Issuance instant |
+| `expires_at` | `timestamptz` | No | Exactly 24 hours after issue |
+| `used_at`, `invalidated_at` | `timestamptz` | Yes | Mutually exclusive resolution times |
+| `created_by` | `uuid` | Yes | FK to inviting staff `account` |
+
+There is one unresolved token per resident account via a partial unique index. Reissuing an invitation invalidates all prior links.
+
+### `resident_refresh_session`
+
+Stores resident-only rotating refresh sessions. It follows the staff session rotation and reuse-detection rules while keeping the FK in the resident identity domain.
+
+| Field | Type | Null | Constraints / meaning |
+| --- | --- | --- | --- |
+| `id` | `uuid` | No | Primary key and initial token-family root |
+| `resident_account_id` | `uuid` | No | FK to `resident_account` |
+| `token_family_id` | `uuid` | No | Stable family identifier across rotations |
+| `token_hash` | `bytea` | No | Unique refresh-token hash |
+| `rotated_from_id` | `uuid` | Yes | Unique self-FK to previous session |
+| `issued_at`, `expires_at` | `timestamptz` | No | Issue and expiry instants |
+| `last_used_at`, `revoked_at` | `timestamptz` | Yes | Last use and revocation instants |
+| `revocation_reason` | `varchar(64)` | Yes | Present iff the session is revoked |
+
+Indexes support active-session lookup and token-family revocation. A resident head change or renewed invitation revokes the household's resident sessions.
 
 ## Apartment And Population Entities
 

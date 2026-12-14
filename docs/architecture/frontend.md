@@ -34,11 +34,13 @@ frontend/
   src/
     app/
       providers/AppProviders.tsx   # React Query + Router providers
-      router/                      # route composition
+      router/                      # route composition and grouped navigation config
       pages/                       # shared error pages
-    layouts/ShellLayout.tsx
-    lib/api/                       # Axios instance, health call, error normalization
-    components/                    # reusable UI (created when needed)
+    layouts/ShellLayout.tsx        # grouped sidebar + mobile drawer + topbar
+    lib/
+      api/                         # Axios instance, download, error normalization, shared types
+      format/                      # shared currency, date, and number formatters
+    components/                    # reusable UI (RemoteSelect, ui/, pickers/)
     features/                      # business features (created per feature)
       <feature>/api, components, pages, queries, types
     styles/global.css              # Tailwind 4 + HeroUI styles entry
@@ -56,7 +58,7 @@ Colocate component and hook tests as `*.test.ts` or `*.test.tsx`. Feature owners
 - Form handling: React controlled component state plus HeroUI `TextField`/`NumberField` composition. Feature-local validation helpers (for example `features/apartment/validation.ts`) produce field errors for usability, while API field errors from `422`/`409` responses are mapped back onto the same fields. No form library is used in v1.
 - HTTP client: a configured Axios instance at the API boundary
 - Routing: React Router
-- Authentication state and token storage: `AuthProvider` (`features/auth`) keeps the signed-in account in React context. The access token lives in memory only; the refresh token is persisted in `localStorage` under `bluemoon.refreshToken` so a reload can restore the session. Axios interceptors attach the bearer token and, on a `401`, run one single-flight refresh and retry the request once; a failed refresh clears the session and redirects to `/login`. `RequireAuth` guards every product route. Because `localStorage` is readable by script, the app must stay free of unsanitized HTML; moving the refresh token to an `HttpOnly` cookie would need a backend decision and a new ADR.
+- Authentication state and token storage: staff `AuthProvider` (`features/auth`) and resident `ResidentAuthProvider` (`features/resident-account`) keep separate identities, API clients, and refresh tokens. Both access tokens live in memory only; refresh tokens are stored separately in `localStorage` so reloads can restore their respective sessions. Each client handles refresh independently and routes residents only through `/resident/login`, `/resident/activate`, and the protected `/resident` portal. The portal renders household-scoped members and financial information without exposing personal contact details. Because `localStorage` is readable by script, the app must stay free of unsanitized HTML; moving refresh tokens to `HttpOnly` cookies would need a backend decision and a new ADR.
 
 ## User Experience Requirements
 

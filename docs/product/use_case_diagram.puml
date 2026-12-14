@@ -17,6 +17,7 @@ skinparam actor {
 
 actor "Management Board\n(Ban quan tri)" as Board
 actor "Account administrator" as Admin
+actor "Household representative\n(current head)" as Head
 actor "Email delivery service" as Mail
 
 rectangle "BlueMoon v1.0" as V1 {
@@ -27,6 +28,7 @@ rectangle "BlueMoon v1.0" as V1 {
     usecase "Log in" as UC_LOGIN
     usecase "Manage own\npersonal information" as UC_PROFILE
     usecase "Change password" as UC_PASSWORD
+    usecase "Invite household head\nand activate resident account" as UC_RESIDENT_ACCOUNT
   }
 
   package "Fee Collection" {
@@ -46,10 +48,11 @@ rectangle "BlueMoon v1.0" as V1 {
 
   package "Information Access" {
     usecase "Search and look up\nmanagement information" as UC_SEARCH
+    usecase "View own household,\nmembers, and finances" as UC_PORTAL
   }
 }
 
-rectangle "BlueMoon v2.0 (deferred)" as V2 #F8FAFC {
+rectangle "BlueMoon v2.0 (approved 2026-12-14)" as V2 #F8FAFC {
   usecase "Manage monthly\nparking fees" as UC_PARKING #F1F5F9
   usecase "Manage electricity, water,\nand internet charges" as UC_UTILITIES #F1F5F9
 }
@@ -73,13 +76,18 @@ Board --> UC_POP_CHANGE
 Board --> UC_ABSENCE
 Board --> UC_RESIDENCE
 Board --> UC_SEARCH
+Board --> UC_RESIDENT_ACCOUNT
+Mail -- UC_RESIDENT_ACCOUNT
+Head --> UC_ACTIVATE
+Head --> UC_LOGIN
+Head --> UC_PORTAL
 
 Board ..> UC_PARKING : future
 Board ..> UC_UTILITIES : future
 
 note right of UC_REGISTER
   ADR-004: internal administrator-issued accounts.
-  No public self-registration or resident accounts.
+  Staff accounts remain a separate identity domain.
   ADR-005: activation instructions sent by email.
   Email is the unique login identifier.
   Bootstrap follows ADR-006; email provider and failure handling TBD.
@@ -87,20 +95,28 @@ end note
 
 note right of UC_ACTIVATE
   Single-use link valid for 24 hours.
-  Staff choose their password.
+  The recipient chooses their password.
   Successful password setup activates the account.
   Opening the link alone does not consume it.
   A replacement invalidates every prior link.
 end note
 
+note right of UC_PORTAL
+  Separate resident account, linked to the current household-head term.
+  Head changes invalidate former access; staff invite the new head.
+  Own household only; read-only.
+  Mandatory fees are informational; the owner remains liable.
+end note
+
 note bottom of V1
   All management functions require authentication.
-  Exact CRUD operations, fields, permissions, search filters,
-  payment rules, and statistics remain subject to PRD clarification.
+  Staff and resident authentication are separate.
+  Resident accounts cannot access management functions.
 end note
 
 note bottom of V2
-  Not part of v1.0.
-  The monthly car parking fee is still ambiguous.
+  v2.0 scope, not part of v1.0.
+  Parking 70,000 (motorcycle) and
+  1,200,000 (car) VND/vehicle/month.
 end note
 @enduml

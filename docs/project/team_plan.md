@@ -124,4 +124,4 @@ Critical path: B2/B3 and D2 wait on this lane.
 | Operational fee rates before the first billing cycle | E | First `confirmBillingCycle` |
 | FR-RES-007 authority export format | D | Export implementation |
 | Endpoint shapes and screen flows | Each lane via its contract PR | That slice's implementation |
-| v2.0 car parking fee wording | — | v2.0 only; out of scope for v1.0 |
+| v2.0 car parking fee wording | — | Decided 2026-12-14: 1,200,000 VND/vehicle/month, recorded in PRD §6.4 |

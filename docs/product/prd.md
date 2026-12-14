@@ -5,9 +5,9 @@
 | Field | Value |
 | --- | --- |
 | Product | BlueMoon Apartment Management and Fee Collection System |
-| Status | Draft — source requirements captured, open questions remain |
+| Status | Draft — v1.0 implemented; v2.0 scope approved 2026-12-14 (ADR-016 through ADR-018) |
 | Owner | Project leader (requirement decision-maker) |
-| Last reviewed | 2026-10-03 |
+| Last reviewed | 2026-12-14 |
 | Primary source | Course assignment: BlueMoon apartment fee-management problem statement |
 
 ## 1. Product Summary
@@ -30,12 +30,13 @@ The current process is manual and uses tools such as Excel, but the Management B
 | --- | --- | --- |
 | Management Board (`Ban quản trị`) | Staff responsible for apartment administration and fee collection | Manage fees, household payments, apartments, residents, population information, searches, statistics, and their own account |
 | Account administrator | Internal account-provisioning responsibility | Issue, disable, and restore staff accounts; use the same v1.0 business-management functions as staff |
+| Household representative | Current household head, invited by staff using the email on their resident record | View their own household, current members, apartment fee information, and household contributions |
 
 ### 3.1 Non-System Stakeholders
 
 The source mentions local authorities / competent authorities as recipients of resident and population information when requested. The source does **not** state that those authorities directly use the software, so they are not treated as system users in v1.0.
 
-Households, residents, and apartment owners are subjects of managed data and fee collection. The source does **not** state that they directly log in to the v1.0 system.
+Residents and apartment owners are subjects of managed data and fee collection. The current household head is also a system user through one separate, read-only household-representative account.
 
 ## 4. Product Goals
 
@@ -46,6 +47,7 @@ Households, residents, and apartment owners are subjects of managed data and fee
 - Maintain basic apartment and resident information needed by the Management Board.
 - Maintain population-related information including population changes, temporary absence, and temporary residence.
 - Restrict management functions to authenticated Management Board users.
+- Give each household's current head a separate, read-only portal for that household's own information.
 
 ## 5. Release Scope
 
@@ -53,6 +55,8 @@ Households, residents, and apartment owners are subjects of managed data and fee
 
 - Internal account provisioning: an initial administrator account, administrator-issued staff accounts, and staff password setup through an activation link sent by email (ADR-004 and ADR-005).
 - Login for Management Board users.
+- Separate household-representative accounts, invited by staff to the current head's email and activated through a single-use email link.
+- A read-only household portal for the current household head to view their household, current members, apartment fee information, and household contribution history.
 - Management of the logged-in user's personal information.
 - Password change.
 - Management of fee/contribution information.
@@ -66,21 +70,27 @@ Households, residents, and apartment owners are subjects of managed data and fee
 - Temporary absence information.
 - Temporary residence information.
 
-### 5.2 Version 2.0 — Explicitly Out Of Scope For v1.0
+### 5.2 Version 2.0 — Approved Scope For The v2.0 Release (Out Of v1.0)
+
+Approved 2026-12-14 by the project owner and recorded in ADR-016, ADR-017, and ADR-018. These
+items are out of scope for v1.0 and are the approved v2.0 release scope:
 
 - Monthly parking-fee management based on registered resident vehicles.
-- Monthly motorcycle parking fee.
-- Monthly car parking fee.
-- Electricity-charge collection on behalf of the service provider.
-- Water-charge collection on behalf of the service provider.
-- Internet-charge collection on behalf of the service provider.
+- Monthly motorcycle parking fee: 70,000 VND/vehicle/month.
+- Monthly car parking fee: 1,200,000 VND/vehicle/month (confirmed 2026-12-14).
+- Electricity-charge collection on behalf of the service provider, from the provider's notice.
+- Water-charge collection on behalf of the service provider, from the provider's notice.
+- Internet-charge collection on behalf of the service provider, from the provider's notice.
+
+v2.0 keeps every §5.3 non-goal: no provider integration, no online payment gateway, no mobile
+application, no government integration, and no resident self-registration.
 
 ### 5.3 Other Non-Goals For v1.0
 
 The source does not request the following, so they must not be assumed as v1.0 requirements without an approved requirement change:
 
 - Resident self-service portal.
-- Public self-registration and resident login accounts.
+- Public self-registration for staff or residents.
 - Online payment gateway integration.
 - Mobile application.
 - Direct integration with government systems.
@@ -118,12 +128,13 @@ The source does not request the following, so they must not be assumed as v1.0 r
 
 - Parking fees are collected monthly based on registered resident vehicles.
 - Motorcycle parking fee: **70,000 VND/vehicle/month**.
-- The source text states the car parking fee as **"1.200.000 nghìn đồng/xe/một tháng"**. This wording is ambiguous and must be clarified before implementation; this PRD intentionally does not silently correct it.
+- Car parking fee: **1,200,000 VND/vehicle/month**, confirmed by the project owner on 2026-12-14. The source wording is `1.200.000 nghìn đồng/xe/một tháng`, which is ambiguous in isolation; the confirmed intent is 1.2 million VND per vehicle per month, not 1.2 billion VND.
 - Electricity, water, and internet charges are collected monthly according to notices from the corresponding service providers.
 
 ## 7. User Stories
 
-Priority uses `Must`, `Should`, `Could`, and `Won't` relative to **v1.0**.
+Priority uses `Must`, `Should`, `Could`, and `Won't` relative to the release that contains the
+requirement: `v1.0` for §7 rows without a marker, `v2.0` for the rows marked `Must (v2.0)`.
 
 | ID | Story | Priority | Acceptance criteria |
 | --- | --- | --- | --- |
@@ -138,13 +149,14 @@ Priority uses `Must`, `Should`, `Could`, and `Won't` relative to **v1.0**.
 | US-PAY-001 | As a Management Board user, I want to record fee collection so that I can track what has been paid. | Must | A receipt can partially pay and allocate money across multiple mandatory charges without overpayment. Cash and bank transfer are supported. Confirmed receipts are immutable and mistakes are corrected through reversal. Voluntary contributions use separate single-campaign receipts. |
 | US-APT-001 | As a Management Board user, I want to manage apartment information so that apartment data is available for administration and fee calculation. | Must | Each apartment has a unique code, a floor from 1 through 30, a positive area, one owner at a time, and a history of owner and household changes. Records with history are ended or deactivated instead of hard-deleted. |
 | US-RES-001 | As a Management Board user, I want to manage resident information so that resident and household population data is available when required. | Must | A person has a required full name and optional gender, phone, email, and citizen identification number. Ownership, household membership, household leadership, occupancy, temporary absence, and temporary residence are represented as separate effective-dated relationships. |
+| US-RES-002 | As a household head, I want to view my household and its financial information so that I can see who belongs to my household and understand the apartment's fees and our contributions. | Must | One separate resident account is linked to the current household head. It can view only that household's current members, apartment fee information, and contribution receipts. Mandatory fees are informational; the apartment owner remains liable. |
 | US-POP-001 | As a Management Board user, I want to manage household population information and population changes so that current population records can be maintained. | Must | Population changes are derived from the histories of household occupancy, membership, and household leadership rather than duplicated in a separate population-change record. |
 | US-POP-002 | As a Management Board user, I want to record temporary absence information so that temporary absence can be tracked. | Must | A temporary-absence record belongs to a current household member and stores its period, destination, reason, actual end, and `REGISTERED`, `ENDED`, or `CANCELLED` lifecycle. |
 | US-POP-003 | As a Management Board user, I want to record temporary residence information so that temporary residence can be tracked. | Must | A temporary-residence record belongs to a person, apartment, and receiving household, stores its period, prior location, reason, actual end, and lifecycle, and does not automatically add the person to the household. |
 | US-SEARCH-001 | As a Management Board user, I want lookup and search so that I can find relevant management information efficiently. | Must | Search covers people by accent- and case-insensitive contained name plus exact identity/contact fields; apartments by code, floor, current owner, or current household; and financial records by period, lifecycle, and receipt number. |
 | US-STAT-001 | As a Management Board user, I want basic fee-collection statistics so that I can understand the current collection status. | Must | The system reports mandatory amounts due, net collected, outstanding, and collection rate by month and fee type, plus net voluntary contributions by campaign and time range. |
-| US-V2-001 | As a Management Board user, I want to manage monthly parking fees based on registered vehicles. | Won't | Deferred to v2.0. |
-| US-V2-002 | As a Management Board user, I want to manage electricity, water, and internet charges collected on behalf of providers. | Won't | Deferred to v2.0. |
+| US-V2-001 | As a Management Board user, I want to manage monthly parking fees based on registered vehicles. | Must (v2.0) | A household can register and end motorcycle and car registrations with effective dates; plates are unique while active; each month's parking charges follow the rate valid on the first day, are owed by the apartment owner, are never prorated, and support preview, idempotent confirmation, void, and replacement. |
+| US-V2-002 | As a Management Board user, I want to manage electricity, water, and internet charges collected on behalf of providers. | Must (v2.0) | Staff record one provider notice per apartment, utility type, and service month, including meter readings where metered; posting is immediate and idempotent; the derived charge is owed by the apartment owner, supports void and replacement, and appears in collection statistics. |
 
 ## 8. Functional Requirements
 
@@ -167,6 +179,9 @@ Priority uses `Must`, `Should`, `Could`, and `Won't` relative to **v1.0**.
 | FR-AUTH-013 | Authentication shall use short-lived access tokens and hashed, rotating refresh sessions. Raw refresh tokens shall not be persisted. A password change shall revoke every refresh session other than the replacement/current session. | US-AUTH-001, US-AUTH-002 | Accepted (ADR-009, ADR-012) |
 | FR-AUTH-014 | `ACCOUNT_ADMIN` and `STAFF` shall access the approved v1.0 apartment, population, fee, collection, search, and statistics functions. Only `ACCOUNT_ADMIN` shall issue, disable, or restore staff accounts. | US-AUTH-001, US-AUTH-004 | Accepted (ADR-009) |
 | FR-AUTH-015 | The system shall let a user request a password reset by submitting their login email and shall set the new password through a single-use link valid for 24 hours. Reset requests shall respond identically whether or not the email belongs to an account, shall apply the ADR-012 password policy, shall apply only to Active accounts, and shall revoke every refresh session of the account on success. | US-AUTH-005 | Accepted (ADR-012) |
+| FR-AUTH-016 | Household-representative accounts shall be stored and authenticated separately from Management Board staff accounts. Staff invite the current household head using the normalized email on that person's record; public resident self-registration is unavailable. Each household may have at most one resident account, activated by a single-use email link valid for 24 hours. | US-RES-002 | Accepted (ADR-015) |
+| FR-AUTH-017 | A resident account shall be bound to the current household-head term and may access resident-portal operations only while that same person remains the current head. A head transfer immediately invalidates the former representative's access; staff must invite the new head, who activates the replacement account. | US-RES-002 | Accepted (ADR-015) |
+| FR-AUTH-018 | A resident account shall have read-only access to its own household's current member names, apartment fee information for the household's occupancy periods, and non-reversed contribution receipts for those periods. It shall not access other households, staff-management operations, or staff APIs. Mandatory apartment fees remain the owner's liability and are displayed only as information. | US-RES-002 | Accepted (ADR-015) |
 
 ### 8.2 Fee And Contribution Management
 
@@ -220,14 +235,24 @@ Priority uses `Must`, `Should`, `Could`, and `Won't` relative to **v1.0**.
 | FR-STAT-001 | Mandatory-fee statistics shall report amount due, net collected, outstanding, and collection rate grouped by month and fee type. Reversed receipts shall not contribute to net collection. | US-STAT-001 | Accepted (ADR-008) |
 | FR-STAT-002 | Contribution statistics shall report net collected amounts grouped by campaign and requested time range. v1.0 shall calculate these metrics from transactional records rather than persistent summary tables. | US-STAT-001 | Accepted (ADR-008) |
 
-### 8.7 Version 2.0 Deferred Requirements
+### 8.7 Version 2.0 Requirements
+
+Approved for the v2.0 release on 2026-12-14 (ADR-016, ADR-017, ADR-018). They are not v1.0
+requirements.
 
 | ID | Requirement | Related story | Status |
 | --- | --- | --- | --- |
-| FR-V2-001 | The system shall manage monthly parking fees based on registered resident vehicles. | US-V2-001 | Deferred to v2.0 |
-| FR-V2-002 | The motorcycle parking fee shall support the source-stated amount of 70,000 VND/vehicle/month. | US-V2-001 | Deferred to v2.0 |
-| FR-V2-003 | The car parking fee value must be clarified because the source wording is ambiguous. | US-V2-001 | Blocked / deferred |
-| FR-V2-004 | The system shall manage monthly electricity, water, and internet charges according to notices from the respective providers. | US-V2-002 | Deferred to v2.0 |
+| FR-V2-001 | The system shall manage monthly parking fees based on registered resident vehicles. | US-V2-001 | Approved for v2.0 |
+| FR-V2-002 | The motorcycle parking fee rate shall be 70,000 VND/vehicle/month. | US-V2-001 | Approved for v2.0 |
+| FR-V2-003 | The car parking fee rate shall be 1,200,000 VND/vehicle/month, the confirmed reading of the ambiguous source wording. | US-V2-001 | Approved for v2.0 |
+| FR-V2-004 | The system shall manage monthly electricity, water, and internet charges according to notices from the respective providers. | US-V2-002 | Approved for v2.0 |
+| FR-V2-005 | A household shall register and end motorcycles and cars with effective dates. A plate number is normalized and unique system-wide while a registration is open; vehicle types are motorcycle and car; a household may register several vehicles; no hard delete is allowed. | US-V2-001 | Approved for v2.0 |
+| FR-V2-006 | Parking rates shall be effective-dated per fee code, non-overlapping, unseeded, and never deleted or silently rewritten once a charge references them. | US-V2-001 | Approved for v2.0 |
+| FR-V2-007 | A monthly parking charge shall snapshot the apartment, its owner on the first day of the month, the vehicle registration, the rate, and the amount; the owner is liable; a vehicle active on the first day is billed for the full month with no proration; confirmation is idempotent per month and preview is not persisted. | US-V2-001 | Approved for v2.0 |
+| FR-V2-008 | A utility notice shall be recorded per apartment, utility type, service month, and provider, with meter readings where the utility is metered. Posting shall create one owner-liable charge immediately and idempotently, independent of billing-cycle confirmation; corrections shall void and replace rather than edit. | US-V2-002 | Approved for v2.0 |
+| FR-V2-009 | One payment receipt may allocate across mandatory, parking, and utility charges. Contribution receipts stay separate and shall never share a receipt with those families. | US-V2-001, US-V2-002, FR-PAY-005 | Approved for v2.0 |
+| FR-V2-010 | Statistics shall report parking and utility amounts due, net collected, outstanding, and collection rate by month and type, computed from transactional records and excluding reversed receipts. | US-STAT-001, US-V2-001, US-V2-002 | Approved for v2.0 |
+| FR-V2-011 | The household-representative portal shall show that household's parking and utility charges read-only, labelled informational, without implying household liability. | US-RES-002, FR-AUTH-017 | Approved for v2.0 |
 
 ## 9. Primary Business Flows
 
@@ -296,6 +321,31 @@ Implementation verification must cover these cases through the real frontend/bac
 - A contribution receipt is separate, belongs to one active campaign and the household occupying its apartment at payment time, and creates no amount due.
 - Refunds, overpayments, and mixed mandatory/contribution receipts are unavailable in v1.0.
 
+### 9.6 Household Representative Portal
+
+- Staff invite the current household head using the normalized email on the head's resident record. The resident account is separate from all staff accounts; residents cannot self-register.
+- Each household has at most one resident account. A single-use activation link valid for 24 hours lets the current head set a password. Reissuing an invitation invalidates all prior links.
+- The account is bound to the exact current household-head term. As soon as headship changes, the former head's access and refresh capability fail. Staff must invite the new head, who activates the replacement account.
+- The portal is read-only and shows only the representative's own household, current member names, apartment fee information for the household's occupancy periods, and non-reversed contributions for those periods. It does not expose CCCD, phone, email, staff operations, or another household's data.
+- Mandatory apartment charges are shown as informational records only. The apartment owner at the start of the billing month remains responsible for them; the portal does not assert that the resident household owes the amount.
+- Portal finance data is derived from existing charges, allocations, occupancy, and contribution receipts. A receipt linked to a different household or apartment must not appear.
+
+### 9.7 Parking Billing And Collection (v2.0)
+
+1. Staff register a motorcycle or car for a household with an effective start date. The system requires a normalized plate unique among open registrations and a household occupancy covering the period.
+2. Staff preview the parking charges for a month. The preview is computed only: it lists each active registration with its apartment, owner on the first day, rate, and amount, plus warnings for registrations whose apartment has no owner.
+3. Confirmation creates the month's parking charges atomically and is idempotent per month. Only registrations covering the first day are billed, using the rate valid on that day, and the full month is charged regardless of when the registration started or ended.
+4. Each charge is owed by the apartment owner recorded at the first day, is collected through the normal receipt, and may be voided only while it has no non-reversed allocation. A replacement charge references the voided charge.
+5. Ending a registration closes its period without deleting history and without refunding or reducing the current month's charge.
+
+### 9.8 Utility Notice Collection (v2.0)
+
+1. When a provider notice arrives, staff record the apartment, utility type (`ELECTRICITY`, `WATER`, `INTERNET`), service month, provider, amount, provider reference, and meter readings where the utility is metered.
+2. Posting creates exactly one owner-liable utility charge immediately and rejects a duplicate notice for the same apartment, type, service month, and provider.
+3. A correction voids the notice and its unallocated charge and creates a replacement pair. A notice whose charge already has a non-reversed allocation cannot be voided.
+4. A utility charge is collected through the normal receipt, may share a receipt with mandatory and parking charges, and is excluded from net collected amounts when its receipt is reversed.
+5. Statistics report utility amounts due, net collected, outstanding, and collection rate by service month and type. The resident portal shows the household's utility charges read-only and informationally.
+
 ## 10. Non-Functional Requirements
 
 Only requirements supported by the source or accepted project decisions are stated as requirements. Other categories remain TBD instead of being invented.
@@ -303,6 +353,7 @@ Only requirements supported by the source or accepted project decisions are stat
 | ID | Category | Requirement | Verification |
 | --- | --- | --- | --- |
 | NFR-SEC-001 | Access control | Protected v1.0 management functions shall be accessible only after successful Management Board login. | Attempt protected operations without authentication and verify access is denied. |
+| NFR-SEC-002 | Resident data isolation | A household representative shall access only the current household bound to their resident account; a resident token shall never authorize staff APIs. | Test cross-household identifiers, head changes, resident tokens on staff routes, and staff tokens on resident routes. |
 | NFR-TECH-001 | Delivery form | The product shall be a web application. | Verify the delivered system is accessible through a web frontend and backend API. |
 | NFR-DATA-001 | Persistence | Application data shall use the project-approved centralized PostgreSQL database. | Verify application persistence configuration and integration tests against PostgreSQL. |
 | NFR-PERF-001 | Performance | TBD — the source defines no response-time, throughput, or concurrency target. | TBD |
@@ -349,7 +400,7 @@ The source does not define measurable success targets. Do not invent them before
 | The approved database model depends on PostgreSQL 18 temporal constraints and required extensions. | Delivery risk | Medium | Keep the implemented Flyway migrations immutable and run clean-schema plus sequential-upgrade integration tests on every change. |
 | Search requires Vietnamese accent-insensitive contained-name matching. | Technical risk | Medium | Persist a deterministic normalized search value and use the approved trigram index; verify Vietnamese normalization cases before implementation. |
 | Financial correctness depends on transaction-level checks across receipts, allocations, reversals, and charge replacement. | Integrity risk | High | Enforce row-level constraints in PostgreSQL and cross-row invariants in locked backend transactions with integration tests. |
-| The v2.0 car parking fee text is ambiguous. | Source ambiguity | Medium | Confirm the intended numeric amount before implementing v2.0 parking fees. |
+| The v2.0 car parking fee text is ambiguous. | Source ambiguity | Medium | Resolved 2026-12-14: the project owner confirmed 1,200,000 VND/vehicle/month; PRD §6.4 records the confirmed amount. |
 | The source uses MySQL while the team has selected PostgreSQL. | Implementation divergence | Low | Treat PostgreSQL as an accepted technical decision; preserve product behavior. |
 
 ## 14. Open Questions
@@ -360,7 +411,7 @@ These questions must be answered before the corresponding implementation is cons
 2. **API and UI contracts:** Which endpoints, request/response shapes, sortable fields, default ordering, and screen workflows expose the approved data and behavior?
 3. **Operational data — answered 2026-12-13 (ADR-014):** service fee 5,000 and management fee 7,000 VND/m²/month, effective 2027-01-01, entered by an opt-in first-deployment setting. The schema still seeds neither rate.
 4. **Authority export — answered 2026-12-13 (ADR-013):** CSV downloads of the resident roster, temporary absences and temporary residences, capped at 20,000 rows. The [D1 decision packet](../project/plans/temporary-records-d1.md) records the options considered.
-5. **v2.0 car fee:** What exact monthly car parking fee is intended by the source wording `1.200.000 nghìn đồng/xe/một tháng`?
+5. **v2.0 car fee — answered 2026-12-14:** the intended monthly car parking fee is 1,200,000 VND/vehicle/month, not 1.2 billion VND; PRD §6.4 records the confirmed amount.
 
 ## 15. Requirement Interpretation Rules For Agents
 

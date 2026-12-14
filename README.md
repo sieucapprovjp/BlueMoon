@@ -4,7 +4,7 @@ Bluemoon is an apartment management system project. This repository contains pro
 
 ## Status
 
-- Product scope: not finalized
+- Product scope: v1.0 implemented; v2.0 scope approved on 2026-12-14 (parking fees and utility charges)
 - Technology stack: finalized
 - Backend: foundation initialized; Flyway migrations define the approved v1.0 schema and the apartment vertical slice is implemented
 - Frontend: application shell plus the apartment feature slice (list, create, edit, retire, restore)

@@ -2,13 +2,13 @@
 
 ## Status
 
-The technology architecture, feature-oriented code organization, and v1.0 data relationships are accepted. Flyway migrations `V1` through `V3` implement the schema specified in `database_schema.md`; product APIs, JPA mappings, UI flows, and external provider details remain subject to approval.
+The technology architecture, feature-oriented code organization, and v1.0 data relationships are accepted. Flyway migrations implement the schema specified in `database_schema.md`; product APIs, JPA mappings, UI flows, and external provider details remain subject to approval.
 
 ## Context
 
-BlueMoon serves authenticated Management Board staff. The browser is untrusted: the backend validates input, enforces authorization, and owns database access. Residents and households are managed data subjects, not v1.0 application users. Transactional email for staff activation is approved by ADR-005; utility-provider and other external integrations remain outside the approved v1.0 scope.
+BlueMoon serves authenticated Management Board staff and household representatives. The browser is untrusted: the backend validates input, enforces authorization, and owns database access. Staff accounts and resident accounts are separate identity domains. A resident account is read-only and limited to the household whose current head was invited. Transactional email for staff and resident activation uses the configured backend mail integration; utility-provider integrations remain outside the approved v1.0 scope.
 
-ADR-004 establishes internal account provisioning: an initial account administrator issues staff accounts. ADR-005 makes each unique staff email the login identifier and selects single-use activation links delivered by email, valid for 24 hours, through which staff set their own password before normal login. Administrators may send a replacement link for an unactivated account; issuing it invalidates every prior link. ADR-006 establishes an explicit, backend-configured, empty-store-only bootstrap that creates one pending initial administrator and sends that same activation flow without a preset password. ADR-009 fixes trimmed/lowercase email canonicalization, independent account profiles, one `ACCOUNT_ADMIN`, `STAFF`, disable/restore history, and hashed rotating refresh sessions. Public self-registration is excluded. Password policy, token lifetimes, password recovery, send-failure handling, and email provider remain to be defined; this policy is not yet implemented.
+ADR-004 establishes internal staff provisioning: an initial account administrator issues staff accounts. ADR-015 separately establishes household-representative accounts: staff invite the current household head using the email on the resident record; the head activates by single-use email link. Each resident account is bound to the current head term and has read-only access to that household's portal. Public self-registration is excluded. Staff and resident authentication use separate account tables and route scopes; resident tokens cannot access staff APIs.
 
 The backend owns activation validation, password setup, and email dispatch through the future email integration; the frontend presents the activation form. Mail-provider credentials belong only in backend configuration. No email provider or additional dependency is selected by this decision.
 
