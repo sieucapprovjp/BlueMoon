@@ -8,7 +8,7 @@ Bluemoon is an apartment management system project. This repository contains pro
 - Technology stack: finalized
 - Backend: Spring Boot on Java 17 with Flyway `V1`-`V6` on PostgreSQL 18; 83 operations matching `contracts/openapi.yaml`
 - Frontend: React 19 + HeroUI 3 with role-guarded screens for every lane
-- Remaining work: cross-lane peer reviews and first-deployment setup, tracked in [`docs/project/tasks.md`](docs/project/tasks.md)
+- Release: v1.0 accepted as final ([ADR-015](docs/architecture/decisions.md)); follow-ups and v2.0 items are tracked in [`docs/project/tasks.md`](docs/project/tasks.md)
 
 ## Repository
 

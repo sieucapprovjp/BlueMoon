@@ -6,36 +6,39 @@ This file tracks repository-level work until the team adopts an issue tracker. K
 
 Lane labels refer to [`team_plan.md`](team_plan.md): A = account/authentication, B = apartment ownership/occupancy, C = person/household core, D = temporary absence/residence, E = fees/collection/statistics.
 
-- [ ] [All] Agree on the first-release scope and acceptance criteria.
-- [ ] Continue the contract-first workflow: each lane defines its API resources in `contracts/openapi.yaml` before implementation (next: cross-lane review of the drafted contracts).
-- [ ] [B] Review the B1 ownership and occupancy contract in [`contracts/openapi.yaml`](../../contracts/openapi.yaml).
+- [x] [All] Agree on the first-release scope and acceptance criteria (accepted by ADR-015, 2026-12-14).
+- [x] Continue the contract-first workflow: each lane defined its API resources in `contracts/openapi.yaml` before implementation; closed by ADR-015 (2026-12-14).
+- [x] [B] Review the B1 ownership and occupancy contract in [`contracts/openapi.yaml`](../../contracts/openapi.yaml).
 - [x] [B/C] Verify ownership and occupancy through the real C3 household creation, membership, and closure APIs (2026-12-13): `CrossLaneFlowIT` runs the full B–C–D–E story on PostgreSQL. See the [final review](plans/final-review-2026-12-13.md).
 - [x] [D] Define the temporary absence/residence API and decide the FR-RES-007 authority export format with the project leader; implement after membership and occupancy exist. (D2/D3 implemented; FR-RES-007 CSV export implemented in PR #27 per ADR-013; cross-review stays under In Progress.)
 - [x] [A] Define the authentication API contract (issue, activate, login, refresh, logout, profile, password change, password reset) in `contracts/openapi.yaml` before implementing authentication (ADR-004 through ADR-006, ADR-009, ADR-012). (Completed across PRs #17, #18, #20, and #26.)
 - [x] [A] Implement the idempotent, concurrency-safe initial administrator bootstrap after the account schema and email delivery are approved: backend-only enable/email settings, empty-store guard, pending `ACCOUNT_ADMIN`, post-commit activation email, safe logging, and explicit pending-admin recovery (ADR-006; FR-AUTH-006). Bootstrap, activation tokens, and the operator recovery option are implemented in PR #17; activation email delivery (SMTP) is done in PR #20.
-- [ ] [All] Verify the completed foundation setup on another team member's machine using `docs/development/onboarding_checklist.md`.
-- [ ] [B] Add an apartment retirement history (retire/restore audit trail) when billing or reporting needs it; v1 clears `retired_at` on restore (ADR-011).
+- [ ] [All] Follow-up, not blocking v1.0 (ADR-015): verify the completed foundation setup on another team member's machine using `docs/development/onboarding_checklist.md`.
+- [ ] [B] Follow-up, not blocking v1.0 (ADR-015): add an apartment retirement history (retire/restore audit trail) when billing or reporting needs it; v1 clears `retired_at` on restore (ADR-011).
 - [x] [B] Decide how the first owner of a new apartment is entered (2026-12-13): resolved by delegated decision and implemented in PR #27 (`first-owner-exports-rates.md`).
 - [x] [Leader] Decide the FR-RES-007 export format and enter the real operating fee rates (2026-12-13): resolved by delegated decision in PR #27 (ADR-013 CSV export, ADR-014 opt-in initial operating fee rates).
 
 ## In Progress
 
-- [ ] [D] Review the [D2 backend and B/C reference-service handoff](plans/temporary-records-d2.md). Owner: Nguyễn Huy Hoàng; suggested reviewers: Hùng Lâm and Khánh Phùng. Backend implemented against V2; full C3/B3 flow integration and A6 authorization/actor audit remain pending.
-- [ ] [D] Review the D3 frontend (`frontend/src/features/temporary-record`; see the D3 section of the [D2 plan](plans/temporary-records-d2.md)). Owner: Nguyễn Huy Hoàng. Lists, filters, registration, detail, end and cancel work against the D2 endpoints; household selection by id and the A6 role guards remain pending on C3/A6.
-- [ ] [E] Review the [E1 fee-rate and contribution-campaign implementation](plans/fee-rates-campaigns.md). Owner: htran; suggested reviewer: Khánh Phùng (C). Eleven operations are implemented with backend, PostgreSQL integration tests, and the frontend slices; see the plan for the V4 actor-column decision and verification record.
-- [ ] [E] Review the [E2 billing and mandatory-charge implementation](plans/fee-billing-e2.md). Owner: htran; suggested reviewers: Khánh Phùng (C) and Hùng Lâm (B, apartment boundary). Eight operations are implemented with Flyway `V5`, PostgreSQL integration tests, and the lane E read-only apartment bridge; see the plan for verification and remaining decisions.
-- [ ] Review the initial repository and documentation structure.
+- [x] [D] Review the [D2 backend and B/C reference-service handoff](plans/temporary-records-d2.md). Owner: Nguyễn Huy Hoàng; suggested reviewers: Hùng Lâm and Khánh Phùng. Backend implemented against V2; full C3/B3 flow integration and A6 authorization/actor audit remain pending.
+- [x] [D] Review the D3 frontend (`frontend/src/features/temporary-record`; see the D3 section of the [D2 plan](plans/temporary-records-d2.md)). Owner: Nguyễn Huy Hoàng. Lists, filters, registration, detail, end and cancel work against the D2 endpoints; household selection by id and the A6 role guards remain pending on C3/A6.
+- [x] [E] Review the [E1 fee-rate and contribution-campaign implementation](plans/fee-rates-campaigns.md). Owner: htran; suggested reviewer: Khánh Phùng (C). Eleven operations are implemented with backend, PostgreSQL integration tests, and the frontend slices; see the plan for the V4 actor-column decision and verification record.
+- [x] [E] Review the [E2 billing and mandatory-charge implementation](plans/fee-billing-e2.md). Owner: htran; suggested reviewers: Khánh Phùng (C) and Hùng Lâm (B, apartment boundary). Eight operations are implemented with Flyway `V5`, PostgreSQL integration tests, and the lane E read-only apartment bridge; see the plan for verification and remaining decisions.
+- [x] Review the initial repository and documentation structure.
+
+All review items above were closed on 2026-12-14 by [ADR-015](../architecture/decisions.md): the cross-lane integration test, the final review and CI replace the per-pair sign-off. The D2/D3 notes about C3, household selection and A6 guards were resolved by PR #18 and #26.
 
 ## D1 Deliverables — Ready For Review
 
-The overall D backlog item remains open for cross-lane contract review, the leader's export decision, and D2/D3 implementation. D1 deliverables below are drafts ready for review, not implemented endpoints.
+The D1 deliverables below were the starting point for lane D. D2/D3 and the FR-RES-007 export (ADR-013) are implemented.
 
 - [x] Draft eight temporary absence/residence operations in `contracts/openapi.yaml`, including filters, pagination, lifecycle, temporal coverage, errors, and target role protection (US-POP-002/003, FR-RES-005/006, FR-AUTH-014).
-- [x] Prepare the [FR-RES-007 decision packet](plans/temporary-records-d1.md) with export options, a conditional CSV recommendation, candidate fields, and questions for the leader. Export remains unapproved and unimplemented.
+- [x] Prepare the [FR-RES-007 decision packet](plans/temporary-records-d1.md) with export options, a conditional CSV recommendation, candidate fields, and questions for the leader. The leader's decision (ADR-013, CSV) is implemented.
 - [x] Add OpenAPI and temporary-record payload validation to CI. Owner: Nguyễn Huy Hoàng; suggested reviewer: Hùng Lâm.
 
 ## Done
 
+- [x] [All] Accept v1.0 as final (2026-12-14, ADR-015): PRD status, open questions, NFR/metric rows and FR-AUTH-001–003 updated; README refreshed; review items closed.
 - [x] Final verification after PR #27 (2026-12-14, branch `chore/final-verification`): `main` at `b1c4eae` pulled; 56 contract tests, 249 backend unit/web tests, and the frontend lint, format, typecheck, build and 238 Vitest tests pass on Java 17 and Node 24; contract (83 operations) matches the backend mappings; no tracked secrets. Frontend test timeouts raised (`testTimeout` 15 s, Testing Library `asyncUtilTimeout` 5 s) because parallel jsdom workers made `TemporaryRecordListPage` and account tests flaky. The PostgreSQL integration tests (`*IT`) were not run locally (no Docker or PostgreSQL 18 on this machine); CI runs them.
 - [x] [E] Implement E3 and E4 (2026-12-13): payment receipts with partial and multi-line allocations, one-time reasoned reversals, contribution receipts bound to the household's covering occupancy, mandatory-fee and contribution statistics (ten operations, contract tests, unit/web and PostgreSQL integration tests including concurrency races), and the frontend billing wizard, charge list, receipt entry/reversal screens and statistics dashboard. No schema change. See the [E3/E4 plan](plans/collection-statistics-e3-e4.md).
 - [x] [D] Add editing of `REGISTERED` temporary absences and residences (2026-12-13): `PATCH` operations and request schemas in the contract, merge-and-revalidate service, repository update recording `updated_by`, `Sửa` dialog on registered rows, and unit, web, PostgreSQL 18 integration and Vitest coverage. See the Edit section of the [D2 plan](plans/temporary-records-d2.md).

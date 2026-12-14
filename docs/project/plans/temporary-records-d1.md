@@ -3,12 +3,12 @@
 ## Status And Ownership
 
 - Follow-up 2026-11-20: [D2 backend and integration handoff](temporary-records-d2.md) implements this contract ahead of C3/B3 using narrow reference services. The current OpenAPI security declarations now reflect temporary public development access until A6; the D1 notes below preserve the original target design.
-- Prepared: 2026-11-19; contract draft ready for cross-lane review, not implemented.
+- Prepared: 2026-11-19; implemented later as D2/D3 (update 2026-12-14).
 - Owner: Nguyễn Huy Hoàng (D + E4).
 - Suggested reviewer: Hùng Lâm (B); wave 1 coordinator: Khánh Phùng (C).
 - Requirements: US-POP-002/003, FR-RES-005/006/007, FR-AUTH-014, ADR-007/009.
 - Sources: [PRD](../../product/prd.md), [OpenAPI](../../../contracts/openapi.yaml), [database schema](../../architecture/database_schema.md), [team plan](../team_plan.md).
-- Export decision: **pending project leader**. This proposal is not an accepted ADR and does not resolve PRD open question 4.
+- Export decision: **resolved 2026-12-13 by ADR-013** (CSV downloads); this packet is kept as the record of the options considered.
 
 ## Contract Scope
 

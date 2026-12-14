@@ -33,3 +33,9 @@ It answers the open risks listed by the project leader and records what was chan
 - Backend `mvnw verify` on PostgreSQL 18.7: all tests pass, including the new
   `CrossLaneFlowIT`, `DisabledAccountTokenIT` and the actor assertions in the E1/E2 ITs.
 - Contract tests and the frontend are unchanged by this branch.
+
+## Update 2026-12-14
+
+- Risk 1 (cross-review) is **closed** by [ADR-015](../../architecture/decisions.md): the cross-lane test, this review and CI stand in for per-pair sign-off.
+- Risk 6 is **closed**: the FR-RES-007 CSV export (ADR-013) and the opt-in operating rates (ADR-014) shipped in PR #27, and the first owner of an apartment can now be entered through the API, so the "largest gap" above no longer applies.
+- Re-run after PR #27 (`main` at `b1c4eae`): 56 contract tests, 249 backend unit/web tests, and the frontend lint, format, typecheck, build and 238 tests pass. The PostgreSQL `*IT` suites run in CI.

@@ -411,3 +411,24 @@ FR-FEE-003 limits service rates to 2,500–16,500 VND/m²/month and management r
 
 A deployment can bill its first month without manual rate entry. If the building committee approves different figures, set the environment values before the first start, or close and replace the rates in the application. Because charges snapshot the rate, correcting a wrong rate after a cycle is confirmed needs void and replacement of that cycle's charges.
 
+## ADR-015: Accept Version 1.0 As Final
+
+- Date: 2026-12-14
+- Status: Accepted (decided by the delegate of the project leader, who asked the delivery team to decide and finalize)
+
+### Context
+
+Lanes A–E, the leader decisions of ADR-013 and ADR-014, and the final-review hardening are merged. The cross-lane run (`CrossLaneFlowIT`) and the CI suites pass. Remaining open items were the unreviewed lane hand-offs, PRD open questions 2 and 5, the `TBD` non-functional targets and success metrics, and the "Draft" status of FR-AUTH-001–003.
+
+### Decision
+
+1. Version 1.0 is **accepted as final** and implemented as documented in the PRD, the OpenAPI contract (83 operations), `database_schema.md` (Flyway `V1`–`V6`) and the frontend features.
+2. The written hand-offs and cross-lane review pairs are **closed**: the cross-lane integration test, the final review and the green CI suites stand in for the per-pair sign-off. Any later finding is handled as a normal change.
+3. PRD open question 2 is answered by the contract and the frontend features. Open question 5 (the v2.0 car parking fee wording) stays deferred and blocks nothing in v1.0.
+4. The performance, accessibility, reliability and success-metric rows stay without numeric targets, because the source defines none and targets must not be invented. They are revisited when the Management Board gives them after first use.
+5. FR-AUTH-001, FR-AUTH-002 and FR-AUTH-003 are implemented and become Accepted.
+6. Not required for v1.0 and tracked as follow-ups: verification of the setup on another member's machine, an apartment retirement audit trail (ADR-011), and everything in PRD section 8.7 (v2.0).
+
+### Consequences
+
+Changes to v1.0 behavior after this point need a new ADR or a PRD change. Production use still requires the first-deployment settings in `docs/development/setup.md` (initial administrator, optional default fee rates, SMTP, `APP_AUTH_JWT_SECRET`).
