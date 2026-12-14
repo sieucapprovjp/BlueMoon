@@ -4,7 +4,8 @@
 
 - Drafted and decided 2026-12-14. Decisions D1–D8 are approved by the project owner, and the
   requirement change is recorded in PRD §5.2/§6.4/§8.7/§9.7–9.8 and ADR-016 through ADR-018.
-  The plan itself still needs a lane owner and a merged PR.
+  Implemented on branch `feature/v2-fee-management` (2026-12-14) and awaiting leader review;
+  see [Implementation Record](#implementation-record). The plan still needs a merged PR.
 - Owner: to be assigned by the project leader (suggested: lane F and lane G under
   [`team_plan.md`](../team_plan.md), see [Lanes And Waves](#lanes-and-waves)).
 - Requirements: `US-V2-001`, `US-V2-002`, `FR-V2-001` through `FR-V2-011`
@@ -277,3 +278,33 @@ The plan is complete when PRD §15 is satisfied (PRD and ADRs changed first), bo
 merged with green CI, `DatabaseSchemaIT` proves the `V8` upgrade on PostgreSQL 18, the four
 verification command groups pass, the resident portal shows the new charges, and `tasks.md`
 records the delivered work with a plan reference.
+
+## Implementation Record
+
+Delivered on `feature/v2-fee-management` in one pull request (base `3e2e99e`, the `main` head when
+the work started). The order followed PRD → ADR-020 → database schema → OpenAPI → backend → tests
+→ frontend → documentation.
+
+Deviations from the plan above, each deliberate:
+
+| Plan said | Delivered | Reason |
+| --- | --- | --- |
+| Packages `vn.bluemoon.vehicle` and `vn.bluemoon.utility` | `vn.bluemoon.fee.parking` and `vn.bluemoon.fee.utility` | Both lanes reuse the fee module's `FeeException`, actor and settlement rules; a separate root package would duplicate them. |
+| Resident endpoint `/resident/charges` | Existing `/api/v1/resident/portal` gained `parkingCharges` and `utilityCharges` | One round trip and no new role rules; the portal remains read-only (FR-V2-011). |
+| Standalone utility-charge void | Void and replacement happen on the notice; the charge follows it | A charge always mirrors exactly one notice (ADR-020), so a second void path could drift. |
+| Parking confirmation may create the cycle | Confirmation requires an existing mandatory billing cycle (`409 BILLING_CYCLE_NOT_CONFIRMED`) | The parking batch shares the cycle's due date; creating a cycle implicitly would hide the mandatory-fee review. |
+| Seed 70,000 VND (and the car rate) as defaults | No parking rate is seeded; staff enter both rates (`/parking-rates`) | FR-V2-006 forbids hardcoded or seeded values; `OperatingRateInitializer` is untouched. |
+
+FR-V2-003 note: the task brief treated the car fee as unconfirmed, but PRD §6.4 and ADR-016
+already record the project owner's 2026-12-14 confirmation of 1,200,000 VND/vehicle/month. The code
+holds no amount; the leader should re-verify the figure before staff enter the first car rate.
+
+Verification (2026-12-14, JDK 21 local runtime with Java 17 target, PostgreSQL 18 in Docker, Node 24):
+
+- `python -m unittest discover -s contracts/tests`: 76 tests pass.
+- `bash scripts/backend.sh verify` against an isolated `bluemoon_test` database with
+  `APP_FEE_DEFAULT_RATES_ENABLED=false`: 290 unit/web tests and 159 integration tests pass (1 skipped:
+  `BootstrapIT` skips when accounts already exist).
+- Frontend: `npm run typecheck`, `lint`, `format:check`, `test` (316 tests in 61 files), `build`
+  all pass.
+- Not run: browser/end-to-end checks against a running stack (no E2E suite exists in the repository).

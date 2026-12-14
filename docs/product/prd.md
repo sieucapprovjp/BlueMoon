@@ -242,17 +242,17 @@ requirements.
 
 | ID | Requirement | Related story | Status |
 | --- | --- | --- | --- |
-| FR-V2-001 | The system shall manage monthly parking fees based on registered resident vehicles. | US-V2-001 | Approved for v2.0 |
-| FR-V2-002 | The motorcycle parking fee rate shall be 70,000 VND/vehicle/month. | US-V2-001 | Approved for v2.0 |
-| FR-V2-003 | The car parking fee rate shall be 1,200,000 VND/vehicle/month, the confirmed reading of the ambiguous source wording. | US-V2-001 | Approved for v2.0 |
-| FR-V2-004 | The system shall manage monthly electricity, water, and internet charges according to notices from the respective providers. | US-V2-002 | Approved for v2.0 |
-| FR-V2-005 | A household shall register and end motorcycles and cars with effective dates. A plate number is normalized and unique system-wide while a registration is open; vehicle types are motorcycle and car; a household may register several vehicles; no hard delete is allowed. | US-V2-001 | Approved for v2.0 |
-| FR-V2-006 | Parking rates shall be effective-dated per fee code, non-overlapping, unseeded, and never deleted or silently rewritten once a charge references them. | US-V2-001 | Approved for v2.0 |
-| FR-V2-007 | A monthly parking charge shall snapshot the apartment, its owner on the first day of the month, the vehicle registration, the rate, and the amount; the owner is liable; a vehicle active on the first day is billed for the full month with no proration; confirmation is idempotent per month and preview is not persisted. | US-V2-001 | Approved for v2.0 |
-| FR-V2-008 | A utility notice shall be recorded per apartment, utility type, service month, and provider, with meter readings where the utility is metered. Posting shall create one owner-liable charge immediately and idempotently, independent of billing-cycle confirmation; corrections shall void and replace rather than edit. | US-V2-002 | Approved for v2.0 |
-| FR-V2-009 | One payment receipt may allocate across mandatory, parking, and utility charges. Contribution receipts stay separate and shall never share a receipt with those families. | US-V2-001, US-V2-002, FR-PAY-005 | Approved for v2.0 |
-| FR-V2-010 | Statistics shall report parking and utility amounts due, net collected, outstanding, and collection rate by month and type, computed from transactional records and excluding reversed receipts. | US-STAT-001, US-V2-001, US-V2-002 | Approved for v2.0 |
-| FR-V2-011 | The household-representative portal shall show that household's parking and utility charges read-only, labelled informational, without implying household liability. | US-RES-002, FR-AUTH-017 | Approved for v2.0 |
+| FR-V2-001 | The system shall manage monthly parking fees based on registered resident vehicles. | US-V2-001 | Implemented in v2.0 (pending leader review) |
+| FR-V2-002 | The motorcycle parking fee rate shall be 70,000 VND/vehicle/month. | US-V2-001 | Implemented in v2.0 (pending leader review) |
+| FR-V2-003 | The car parking fee rate shall be 1,200,000 VND/vehicle/month, the confirmed reading of the ambiguous source wording. | US-V2-001 | Implemented in v2.0 (pending leader review) |
+| FR-V2-004 | The system shall manage monthly electricity, water, and internet charges according to notices from the respective providers. | US-V2-002 | Implemented in v2.0 (pending leader review) |
+| FR-V2-005 | A household shall register and end motorcycles and cars with effective dates. A plate number is normalized and unique system-wide while a registration is open; vehicle types are motorcycle and car; a household may register several vehicles; no hard delete is allowed. | US-V2-001 | Implemented in v2.0 (pending leader review) |
+| FR-V2-006 | Parking rates shall be effective-dated per fee code, non-overlapping, unseeded, and never deleted or silently rewritten once a charge references them. | US-V2-001 | Implemented in v2.0 (pending leader review) |
+| FR-V2-007 | A monthly parking charge shall snapshot the apartment, its owner on the first day of the month, the vehicle registration, the rate, and the amount; the owner is liable; a vehicle active on the first day is billed for the full month with no proration; confirmation is idempotent per month and preview is not persisted. | US-V2-001 | Implemented in v2.0 (pending leader review) |
+| FR-V2-008 | A utility notice shall be recorded per apartment, utility type, service month, and provider, with meter readings where the utility is metered. Posting shall create one owner-liable charge immediately and idempotently, independent of billing-cycle confirmation; corrections shall void and replace rather than edit. | US-V2-002 | Implemented in v2.0 (pending leader review) |
+| FR-V2-009 | One payment receipt may allocate across mandatory, parking, and utility charges. Contribution receipts stay separate and shall never share a receipt with those families. | US-V2-001, US-V2-002, FR-PAY-005 | Implemented in v2.0 (pending leader review) |
+| FR-V2-010 | Statistics shall report parking and utility amounts due, net collected, outstanding, and collection rate by month and type, computed from transactional records and excluding reversed receipts. | US-STAT-001, US-V2-001, US-V2-002 | Implemented in v2.0 (pending leader review) |
+| FR-V2-011 | The household-representative portal shall show that household's parking and utility charges read-only, labelled informational, without implying household liability. | US-RES-002, FR-AUTH-017 | Implemented in v2.0 (pending leader review) |
 
 ## 9. Primary Business Flows
 

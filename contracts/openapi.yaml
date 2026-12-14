@@ -4687,7 +4687,7 @@ paths:
         "403":
           $ref: "#/components/responses/FeeForbidden"
         "409":
-          description: "BILLING_CYCLE_NOT_CONFIRMED, PARKING_RATE_MISSING, APARTMENT_WITHOUT_OWNER, or HOUSEHOLD_WITHOUT_OCCUPANCY; error.details lists affected plates or fee codes."
+          description: "BILLING_CYCLE_NOT_CONFIRMED, PARKING_RATE_MISSING, APARTMENT_WITHOUT_OWNER, HOUSEHOLD_WITHOUT_OCCUPANCY, or PARKING_CHARGE_DUPLICATE (a concurrent confirmation billed a registration first; retry returns the confirmed batch); error.details lists affected plates or fee codes."
           content:
             application/json:
               schema:
@@ -4816,7 +4816,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: "CHARGE_NOT_VOID, CHARGE_ALREADY_REPLACED, PARKING_RATE_MISSING, APARTMENT_WITHOUT_OWNER, or HOUSEHOLD_WITHOUT_OCCUPANCY."
+          description: "CHARGE_NOT_VOID, CHARGE_ALREADY_REPLACED, VEHICLE_NOT_BILLABLE (the registration no longer covers the first day of the billing month), PARKING_RATE_MISSING, APARTMENT_WITHOUT_OWNER, or HOUSEHOLD_WITHOUT_OCCUPANCY."
           content:
             application/json:
               schema:
