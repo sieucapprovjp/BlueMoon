@@ -63,6 +63,7 @@ Spring Boot must remain on the 3.x line unless an architecture decision approves
 | Spring Boot Test | Managed by Spring Boot | Backend integration tests |
 | Vitest | Compatible release locked in `package-lock.json` | Frontend unit and integration tests |
 | React Testing Library | Compatible release locked in `package-lock.json` | Frontend component tests |
+| Playwright (`@playwright/test`) | Compatible release locked in `package-lock.json` | Browser end-to-end tests against the Compose `app` stack (ADR-020) |
 
 ## Tooling
 
@@ -80,7 +81,7 @@ HeroUI v3 and Tailwind CSS v4 are the approved UI tools. Do not introduce Materi
 
 ## Local Development
 
-PostgreSQL 18 runs through Docker Compose. Application processes may run directly on the host during development.
+PostgreSQL 18 and Mailpit run through Docker Compose. Application processes normally run directly on the host during development; `docker compose --profile app up -d --build --wait` additionally builds and runs both applications from their Dockerfiles (ADR-020).
 
 ## Deployment
 

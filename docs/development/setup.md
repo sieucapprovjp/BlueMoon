@@ -20,7 +20,8 @@ The backend, the frontend and the Compose services (PostgreSQL 18 and Mailpit) a
 | Maven | 3.9.11, downloaded by Maven Wrapper 3.3.4 | No global Maven installation needed |
 | Node.js | 24 LTS | For frontend development |
 | npm | Supplied with the approved Node.js release | For frontend dependencies and scripts |
-| Docker with Compose v2 | Current supported version | For local services |
+| Docker with Compose v2 | Current supported version | For local services and the optional containerized stack |
+| `unzip` | Any (Linux hosts) | The Maven Wrapper downloads the Maven `.zip`; see Troubleshooting |
 | PostgreSQL | 18 | Through Docker Compose |
 
 ## Environment Variables
@@ -109,6 +110,8 @@ The first Maven run downloads Maven and dependencies and requires network access
 | Install frontend dependencies | `npm ci` from `frontend/` |
 | Run frontend | `npm run dev` from `frontend/` |
 | Test frontend | `npm run test` from `frontend/` |
+| Browser end-to-end tests | `npm run test:e2e` from `frontend/`, against the running `app` stack |
+| Run the whole stack in containers | `docker compose --profile app up -d --build --wait` from repository root |
 | Lint frontend | `npm run lint` from `frontend/` |
 | Check frontend formatting | `npm run format:check` from `frontend/` |
 | Reformat frontend | `npm run format` from `frontend/` |
@@ -116,6 +119,31 @@ The first Maven run downloads Maven and dependencies and requires network access
 | Build frontend | `npm run build` from `frontend/` |
 | Start local services (PostgreSQL and Mailpit) | `docker compose up -d --wait` from repository root |
 | Run contract tests | `python -m unittest discover -s contracts/tests -v` from repository root, after `python -m pip install -r contracts/requirements-test.txt` in a virtual environment |
+
+## Containerized Stack (Optional)
+
+`backend/Dockerfile` and `frontend/Dockerfile` build both applications, and `compose.yaml` runs them under the `app` profile together with PostgreSQL and Mailpit:
+
+```text
+docker compose --profile app up -d --build --wait
+```
+
+- The backend container receives its database, JWT, bootstrap and fee-rate settings from the root `.env`. SMTP is fixed to the Mailpit container (`mailpit:1025`); real `APP_MAIL_*` values are not forwarded.
+- `FRONTEND_ORIGIN` is derived from `FRONTEND_PORT`, and the frontend image bakes `VITE_API_ORIGIN` in at build time (public, never a secret). Rebuild with `--build` after changing either.
+- Ports are the same as for host runs and bind to `127.0.0.1`, so stop a host-run backend or frontend first.
+- The backend image runs as a non-root user with `-Duser.timezone=UTC`; the frontend image is unprivileged nginx with a single-page-application fallback.
+- Tests are not run during the image build; CI and `scripts/backend.sh verify` cover them.
+- `docker compose --profile app down` stops the stack; `-v` also removes the database volume.
+
+## Browser End-To-End Tests
+
+The Playwright specs in `frontend/e2e/` drive a real browser against the stack above. Prepare once:
+
+1. Set `APP_INITIAL_ADMIN_ENABLED=true` and `APP_INITIAL_ADMIN_EMAIL=admin@example.com` in `.env` before the first start, then start the stack with the `app` profile.
+2. From `frontend/`: `npm ci`, then `npx playwright install chromium`.
+3. Run `npm run test:e2e`.
+
+The first test activates the bootstrap administrator through the activation email captured by Mailpit and sets the password `E2eAdmin123`; later runs sign in with it. Override the defaults with `E2E_BASE_URL`, `E2E_API_URL`, `E2E_MAILPIT_URL`, `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD`. The specs create their own uniquely named data, but they write to the database they target, so never point them at a database you care about.
 
 ## Local Services
 
@@ -138,6 +166,7 @@ Backend build: `bash mvnw --batch-mode verify` in `backend/` (requires a configu
 
 - Docker engine connection errors: start Docker Desktop/the daemon and verify `docker version` reports a server before running Compose.
 - No Docker available: any PostgreSQL 18 server works for `bash scripts/backend.sh verify`. Point `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` at a throwaway database; the integration tests create and use their own data, so never aim them at a database you care about.
+- Maven Wrapper reports `Failed to validate Maven distribution SHA-256` on Linux: the host has no `unzip`, so the wrapper downloaded the `.tar.gz` while the pinned checksum describes the `.zip`. Install `unzip` (for example `sudo apt-get install unzip`) and rerun. The backend Dockerfile installs it for the same reason.
 - Missing environment variable: use a root launcher, or set the corresponding IDE/process environment variable. Copying `.env` alone does not configure direct Maven runs.
 - Database authentication failure after editing `.env`: existing volume credentials are unchanged; restore the matching local values or intentionally change the database user's password.
 - A port conflict: update the service port and its corresponding origin/JDBC URL together, as listed above.

@@ -9,7 +9,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 // Flat config (ESLint 9). Order matters: Prettier's config must be last so it
 // disables any formatting rules that would fight `prettier`.
 export default defineConfig([
-  globalIgnores(['dist', 'coverage']),
+  globalIgnores(['dist', 'coverage', 'test-results', 'playwright-report']),
   js.configs.recommended,
   ...tseslint.configs.recommended,
   jsxA11y.flatConfigs.recommended,

@@ -22,5 +22,51 @@ services:
     ports:
       - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
       - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+  # Optional containerized application stack: `docker compose --profile app up -d --build --wait`.
+  # The default `docker compose up` still starts only PostgreSQL and Mailpit.
+  backend:
+    profiles: [app]
+    build:
+      context: ./backend
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      SERVER_PORT: 8080
+      FRONTEND_ORIGIN: http://localhost:${FRONTEND_PORT:-5173}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-bluemoon}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-bluemoon}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your local .env}
+      APP_AUTH_JWT_SECRET: ${APP_AUTH_JWT_SECRET:-}
+      APP_INITIAL_ADMIN_ENABLED: ${APP_INITIAL_ADMIN_ENABLED:-false}
+      APP_INITIAL_ADMIN_EMAIL: ${APP_INITIAL_ADMIN_EMAIL:-}
+      APP_INITIAL_ADMIN_FULL_NAME: ${APP_INITIAL_ADMIN_FULL_NAME:-System Administrator}
+      APP_FEE_DEFAULT_RATES_ENABLED: ${APP_FEE_DEFAULT_RATES_ENABLED:-false}
+      # Containers reach Mailpit by service name; real SMTP settings are not forwarded here.
+      APP_MAIL_HOST: mailpit
+      APP_MAIL_PORT: 1025
+      APP_MAIL_STARTTLS: "false"
+      APP_MAIL_FROM: no-reply@bluemoon.local
+    ports:
+      - "127.0.0.1:${SERVER_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+  frontend:
+    profiles: [app]
+    build:
+      context: ./frontend
+      args:
+        # Public browser-facing origin of the backend; baked into the bundle at build time.
+        VITE_API_ORIGIN: ${VITE_API_ORIGIN:-http://localhost:8080}
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
 volumes:
   postgres_data:

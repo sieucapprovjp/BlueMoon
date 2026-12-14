@@ -13,9 +13,9 @@
 | `docs/development/` | Setup, conventions, testing, and team workflow |
 | `docs/project/` | Project map and active work |
 | `contracts/` | Machine-readable service contracts |
-| `backend/` | Backend source and tests |
-| `frontend/` | Frontend source and tests |
-| `compose.yaml` | Local PostgreSQL 18 service with a persistent volume, and Mailpit SMTP capture |
+| `backend/` | Backend source, tests and `Dockerfile` |
+| `frontend/` | Frontend source, unit tests, Playwright end-to-end tests (`e2e/`) and `Dockerfile` |
+| `compose.yaml` | Local PostgreSQL 18 service with a persistent volume, Mailpit SMTP capture, and the optional `app` profile that runs both applications |
 | `scripts/` | Local backend launch, test, and verification commands |
 | `.github/` | CI and GitHub collaboration templates |
 
