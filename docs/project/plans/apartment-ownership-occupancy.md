@@ -16,7 +16,7 @@ Implemented on 2026-12-11 against the B1 contract, ADR-007, and the existing V2 
 
 ## Integration With Lane C
 
-C1 and the C2 contract are merged. C3 household creation and membership APIs are still pending.
+C1, the C2 contract and the C3 household APIs are merged (update 2026-12-14); the cross-lane flow is covered by `CrossLaneFlowIT`.
 
 B3 uses D2's documented public reference-service boundary over the approved V2 household tables. `HouseholdReferenceService.lockHouseholdForOccupancy(UUID)` returns an empty optional for a missing household and otherwise returns its open state while holding a row lock. Existing D2 callers retain their original methods.
 
