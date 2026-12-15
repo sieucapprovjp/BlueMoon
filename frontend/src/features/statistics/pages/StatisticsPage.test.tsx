@@ -106,7 +106,12 @@ beforeEach(() => {
         collectionRate: 0,
       },
     ],
-    totals: { amountDue: 2592500, netCollected: 1070000, outstanding: 1522500, collectionRate: 0.4127 },
+    totals: {
+      amountDue: 2592500,
+      netCollected: 1070000,
+      outstanding: 1522500,
+      collectionRate: 0.4127,
+    },
   })
 })
 

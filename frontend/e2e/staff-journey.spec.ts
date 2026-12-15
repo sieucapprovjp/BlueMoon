@@ -45,7 +45,7 @@ test.describe('staff journey', () => {
 
     await page.getByLabel('Mật khẩu').fill(adminPassword)
     await page.getByRole('button', { name: 'Đăng nhập' }).click()
-    await expect(page.getByRole('heading', { name: 'Căn hộ', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Tổng quan', exact: true })).toBeVisible()
   })
 
   test('sends anonymous visitors to the login page', async ({ page }) => {
