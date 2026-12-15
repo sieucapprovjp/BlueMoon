@@ -2,7 +2,7 @@
 
 ## Status
 
-The frontend covers v1.0 and v2.0: Vite 8 + React 19 + TypeScript 6, HeroUI 3 with Tailwind CSS 4, React Query and React Router providers, an Axios API boundary, Vitest with React Testing Library, and ESLint 9 + Prettier tooling. Business features live in `src/features/` (`auth`, `account`, `apartment`, `person`, `household`, `temporary-record`, `fee-rate`, `contribution-campaign`, `billing`, `payment-receipt`, `contribution-receipt`, `statistics`, `resident-account`, and the v2.0 `vehicle`, `parking-fee` and `utility-charge`). All follow the contract-first approach with typed API boundaries, TanStack Query hooks, filter/validation helpers, HeroUI tables/forms/dialogs, and Vietnamese UI copy. `PageMetadata` is a shared type in `src/lib/api/types.ts`. Frontend checks (lint, formatting, typecheck, build, tests) run in CI.
+The frontend covers v1.0 and v2.0: Vite 8 + React 19 + TypeScript 6, HeroUI 3 with Tailwind CSS 4, React Query and React Router providers, an Axios API boundary, Vitest with React Testing Library, and ESLint 9 + Prettier tooling. Business features live in `src/features/` (`auth`, `account`, `apartment`, `person`, `household`, `temporary-record`, `fee-rate`, `contribution-campaign`, `billing`, `payment-receipt`, `contribution-receipt`, `statistics`, `resident-account`, and the v2.0 `vehicle`, `parking-fee` and `utility-charge`). All follow the contract-first approach with typed API boundaries, TanStack Query hooks, filter/validation helpers, HeroUI tables/forms/dialogs, and Vietnamese UI copy. `PageMetadata` is a shared type in `src/lib/api/types.ts`. Frontend checks (lint, formatting, typecheck, build, tests) and the browser end-to-end job run in CI. Every page is loaded lazily per route (`lib/router/lazyPage`), so no production chunk exceeds 500 kB; a page that fails to load renders `RouteErrorPage` inside the shell.
 
 ## Stack
 
@@ -14,6 +14,7 @@ The frontend covers v1.0 and v2.0: Vite 8 + React 19 + TypeScript 6, HeroUI 3 wi
 - Axios 1
 - TanStack Query 5
 - Vitest and React Testing Library
+- Playwright (browser end-to-end tests)
 - ESLint and Prettier
 
 Exact dependency versions are locked by `package.json` and `package-lock.json`. Do not add yarn, pnpm, or bun lockfiles.
@@ -39,12 +40,15 @@ frontend/
     layouts/ShellLayout.tsx        # grouped sidebar + mobile drawer + topbar
     lib/
       api/                         # Axios instance, download, error normalization, shared types
+      router/                      # lazyPage: per-route code splitting
       format/                      # shared currency, date, and number formatters
     components/                    # reusable UI (RemoteSelect, ui/, pickers/)
     features/                      # business features (created per feature)
       <feature>/api, components, pages, queries, types
     styles/global.css              # Tailwind 4 + HeroUI styles entry
     test/setup.ts                  # Vitest + jest-dom setup
+  e2e/                             # Playwright specs and helpers (run against the Compose app stack)
+  Dockerfile / nginx.conf          # production image: static build served by unprivileged nginx
   eslint.config.js                 # ESLint 9 flat config
   .prettierrc.json / .prettierignore
 ```
@@ -75,4 +79,4 @@ HeroUI is the component library and Tailwind CSS is the styling system. Material
 
 ## Verification
 
-Use Vitest and React Testing Library for frontend behavior. `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run build`, and `npm run test` must pass before merging; CI executes them from `frontend/`.
+Use Vitest and React Testing Library for frontend behavior. `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run build`, and `npm run test` must pass before merging; CI executes them from `frontend/`. `npm run test:e2e` needs the running stack and is executed by its own CI job.

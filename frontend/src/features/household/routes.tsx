@@ -1,11 +1,18 @@
 import type { RouteObject } from 'react-router'
-import { HouseholdCreatePage } from './pages/HouseholdCreatePage'
-import { HouseholdDetailPage } from './pages/HouseholdDetailPage'
-import { HouseholdListPage } from './pages/HouseholdListPage'
+import { lazyPage } from '@/lib/router/lazyPage'
 
 // Paths are relative to the shared shell layout in app/router/routes.tsx.
 export const householdRoutes: RouteObject[] = [
-  { path: 'households', element: <HouseholdListPage /> },
-  { path: 'households/new', element: <HouseholdCreatePage /> },
-  { path: 'households/:householdId', element: <HouseholdDetailPage /> },
+  {
+    path: 'households',
+    ...lazyPage(() => import('./pages/HouseholdListPage').then((m) => m.HouseholdListPage)),
+  },
+  {
+    path: 'households/new',
+    ...lazyPage(() => import('./pages/HouseholdCreatePage').then((m) => m.HouseholdCreatePage)),
+  },
+  {
+    path: 'households/:householdId',
+    ...lazyPage(() => import('./pages/HouseholdDetailPage').then((m) => m.HouseholdDetailPage)),
+  },
 ]

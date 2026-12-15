@@ -11,7 +11,7 @@ Tests should protect important product behavior, contracts, data integrity, and 
 | Unit | Isolated business logic | Fast feedback for rules and edge cases |
 | Integration | Database, framework, or service boundaries | Verify real component interaction |
 | Contract | OpenAPI and client/server compatibility | Prevent interface drift |
-| End-to-end | Critical user journeys | Not automated yet; the cross-lane flows are covered by the backend `CrossLaneFlowIT` and `ParkingUtilityFlowIT` integration tests |
+| End-to-end | Critical user journeys | Playwright specs in `frontend/e2e/` against the running Compose `app` stack; the cross-lane business flows are also covered by the backend `CrossLaneFlowIT` and `ParkingUtilityFlowIT` |
 
 ## Backend
 
@@ -27,6 +27,7 @@ Tests should protect important product behavior, contracts, data integrity, and 
 - React Testing Library verifies components through user-observable behavior.
 - Network behavior should be tested at the API boundary rather than by mocking TanStack Query internals.
 - Critical routing, loading, empty, success, and error states require coverage.
+- Browser end-to-end specs (`frontend/e2e/*.spec.ts`, Playwright) cover the staff journey: activation from the emailed link, sign-in failure and success, route protection, creating an apartment, and the parking preview of an apartment without an owner (a warning, not a `409`). They are excluded from Vitest and seed extra data through the API only when the UI path would add no value.
 
 ## Required Coverage
 
@@ -51,6 +52,7 @@ GitHub Actions validates repository structure, the OpenAPI file and the contract
 - Frontend TypeScript checking
 - Frontend Vitest tests
 - Frontend Vite production build
+- Browser end-to-end tests in a separate job that builds the Compose `app` stack and runs Playwright with Chromium
 
 ## Commands
 
@@ -64,3 +66,4 @@ GitHub Actions validates repository structure, the OpenAPI file and the contract
 | Frontend lint and format | `npm run lint` and `npm run format:check` from `frontend/` |
 | Frontend typecheck | `npm run typecheck` from `frontend/` |
 | Frontend build | `npm run build` from `frontend/` |
+| Browser end-to-end tests | `npm run test:e2e` from `frontend/`, with the `app` stack running; see [`setup.md`](setup.md#browser-end-to-end-tests) |

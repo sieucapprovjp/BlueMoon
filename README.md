@@ -6,7 +6,7 @@ BlueMoon is a web application for the Management Board of the BlueMoon apartment
 
 - Version 1.0 is implemented across lanes A–E and accepted as final ([ADR-015](docs/architecture/decisions.md)).
 - Version 2.0 (vehicles, parking fees and utility charges, ADR-016 through ADR-018) is implemented and awaiting review; see [`docs/project/tasks.md`](docs/project/tasks.md).
-- Browser end-to-end tests are not part of the repository; the automated checks are listed under [Testing](#testing).
+- Automated checks, including browser end-to-end tests, are listed under [Testing](#testing).
 
 ## Main Features
 
@@ -26,7 +26,7 @@ The full scope and acceptance criteria are in [`docs/product/prd.md`](docs/produ
 | Database | PostgreSQL 18 |
 | Frontend | React 19, TypeScript, Vite, HeroUI 3 with Tailwind CSS 4, TanStack Query, React Router |
 | Contract | OpenAPI 3.1 ([`contracts/openapi.yaml`](contracts/openapi.yaml)) |
-| Tooling | Maven Wrapper, npm, Docker Compose, GitHub Actions |
+| Tooling | Maven Wrapper, npm, Docker and Docker Compose, Playwright, GitHub Actions |
 
 Versions and the upgrade policy are in [`docs/architecture/tech_stack.md`](docs/architecture/tech_stack.md).
 
@@ -43,12 +43,12 @@ The two applications are built independently and communicate only through the RE
 ```text
 .
 |-- AGENTS.md        Instructions for automated coding agents
-|-- backend/         Spring Boot application, Flyway migrations and tests
-|-- frontend/        React application and tests
+|-- backend/         Spring Boot application, Flyway migrations, tests and Dockerfile
+|-- frontend/        React application, unit tests, Playwright end-to-end tests and Dockerfile
 |-- contracts/       OpenAPI contract and contract tests
 |-- docs/            Product, architecture, development and project documentation
 |-- scripts/         Backend launchers (run, test, verify) for Windows and macOS/Linux
-|-- compose.yaml     Local PostgreSQL 18 and Mailpit services
+|-- compose.yaml     Local PostgreSQL 18 and Mailpit; optional `app` profile for both applications
 |-- .env.example     Environment template (copy to an untracked .env)
 `-- .github/         CI workflow and collaboration templates
 ```
@@ -61,6 +61,7 @@ See [`docs/project/project_map.md`](docs/project/project_map.md) for the complet
 - JDK 17 (the Maven Wrapper downloads Maven; no global Maven needed)
 - Node.js 24 LTS and npm (the frontend pins `>=24 <25`; use npm only)
 - Docker with Compose v2
+- `unzip` on Linux hosts (the Maven Wrapper needs it to verify the Maven download)
 - Python 3.12 (only to run the contract tests)
 
 ## Quick Start
@@ -77,7 +78,15 @@ Run these from the repository root.
 4. **Create the first administrator.** Set `APP_INITIAL_ADMIN_ENABLED=true` and `APP_INITIAL_ADMIN_EMAIL` in `.env` for the first run, and configure SMTP or Mailpit so the activation link can be delivered ([setup guide](docs/development/setup.md#initial-administrator-bootstrap)). Optionally set `APP_FEE_DEFAULT_RATES_ENABLED=true` on the first run to enter the ADR-014 operating fee rates.
 5. **Run the frontend.** From `frontend/`: `npm ci`, then `npm run dev`. The application is served at `http://localhost:5173`.
 
-There are no application Dockerfiles: Docker Compose runs only the local services above, and both applications run on the host. Production deployment targets Render (see the setup guide).
+### Run Everything With Docker
+
+To run the backend and frontend as containers instead of on the host, use the optional `app` profile (after step 1; stop any host backend or frontend first because the ports are shared):
+
+```text
+docker compose --profile app up -d --build --wait
+```
+
+The frontend is then at `http://localhost:5173` and the backend at `http://localhost:8080`. Emails are captured by Mailpit at `http://localhost:8025`. Stop with `docker compose --profile app down` (add `-v` only to discard the database). Without the profile, Compose starts only PostgreSQL and Mailpit. The images are for local verification and CI; production deployment targets Render (see the setup guide).
 
 ## Testing
 
@@ -86,9 +95,10 @@ There are no application Dockerfiles: Docker Compose runs only the local service
 | Backend, no database | `bash scripts/backend.sh test` |
 | Backend with PostgreSQL (unit, web and `*IT` integration tests, package) | `bash scripts/backend.sh verify` |
 | Frontend | From `frontend/`: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run test`, `npm run build` |
+| Browser end-to-end (Playwright) | Start the stack with `docker compose --profile app up -d --build --wait` (set `APP_INITIAL_ADMIN_ENABLED=true` and `APP_INITIAL_ADMIN_EMAIL=admin@example.com` in `.env` for the first run), then from `frontend/`: `npx playwright install chromium` once and `npm run test:e2e` |
 | OpenAPI and contract tests | `python -m pip install -r contracts/requirements-test.txt`, then `python -m unittest discover -s contracts/tests -v` (use a virtual environment) |
 
-Integration tests create their own data, so point `SPRING_DATASOURCE_URL` at a throwaway database and keep `APP_FEE_DEFAULT_RATES_ENABLED=false` while running them. GitHub Actions runs the same checks on every push and pull request. Details are in [`docs/development/testing_strategy.md`](docs/development/testing_strategy.md).
+Integration tests create their own data, so point `SPRING_DATASOURCE_URL` at a throwaway database and keep `APP_FEE_DEFAULT_RATES_ENABLED=false` while running them. GitHub Actions runs the same checks, including the browser end-to-end job, on every push and pull request. Details are in [`docs/development/testing_strategy.md`](docs/development/testing_strategy.md).
 
 ## API Documentation
 

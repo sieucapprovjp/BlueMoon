@@ -541,3 +541,24 @@ The project owner requested a resident-facing portal distinct from the Managemen
 ### Consequences
 
 This decision supersedes ADR-004's exclusion of resident login accounts, without changing its internal provisioning rules for Management Board staff. It adds one Flyway migration and separate account/authentication APIs, requires a resident-only token principal and strict server-side household scoping, and adds a resident portal plus staff invitation control. Existing apartment owner liability, collection rules, and staff authorization remain unchanged.
+
+## ADR-020: Package The Applications In Containers And Add Browser End-To-End Tests
+
+- Date: 2026-12-15
+- Status: Accepted
+
+### Context
+
+The final review found that no application image existed (Compose ran only PostgreSQL and Mailpit), no browser-level test exercised the real frontend against the real backend, and the frontend shipped as a single 1.1 MB JavaScript chunk. ADR-002 and ADR-010 fix the stack and Node version; they do not cover container packaging or an end-to-end test tool.
+
+### Decision
+
+- Add a multi-stage `backend/Dockerfile` (Maven Wrapper on JDK 17, run on a JRE 17 as a non-root user) and a `frontend/Dockerfile` (Node 24 build, unprivileged nginx with a single-page-application fallback). Java 17, Node 24 and PostgreSQL 18 are unchanged.
+- Expose them in `compose.yaml` only through the optional `app` profile, so the default `docker compose up` keeps starting only PostgreSQL and Mailpit. The images are for local verification and CI; Render deployment (ADR-002) is unchanged.
+- Add `@playwright/test` as a frontend development dependency and keep the browser specs in `frontend/e2e/`. They run against the Compose `app` stack, drive the real activation email through Mailpit, and are a separate CI job. Vitest does not collect them.
+- Split the frontend bundle by route with React Router `lazy`; no new runtime dependency.
+
+### Consequences
+
+Playwright and its Chromium download are needed only to run the end-to-end suite. The `app` profile bakes `VITE_API_ORIGIN` into the frontend image at build time, so a different public backend origin needs a rebuild. Production images, registries and orchestration are not defined by this decision.
+

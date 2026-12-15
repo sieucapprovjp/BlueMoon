@@ -71,7 +71,7 @@ Token issuance, refresh, revocation, and storage rules follow ADR-012 and are de
 
 ## Deployment
 
-Docker Compose runs PostgreSQL 18 and a Mailpit SMTP capture for local development. Production deployment uses Render:
+Docker Compose runs PostgreSQL 18 and a Mailpit SMTP capture for local development. Its optional `app` profile also builds and runs both applications from their Dockerfiles for local verification and the CI end-to-end job (ADR-020). Production deployment uses Render:
 
 - The React application is deployed as a Render Static Site.
 - The Spring Boot application is deployed as a Render Web Service.

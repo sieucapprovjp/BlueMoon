@@ -16,6 +16,8 @@ dist/
 build/
 out/
 coverage/
+test-results/
+playwright-report/
 target/
 .coverage
 *.log

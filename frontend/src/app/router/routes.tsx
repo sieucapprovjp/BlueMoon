@@ -15,16 +15,15 @@ import { statisticsRoutes } from '@/features/statistics/routes'
 import { temporaryRecordRoutes } from '@/features/temporary-record/routes'
 import { utilityChargeRoutes } from '@/features/utility-charge/routes'
 import { vehicleRoutes } from '@/features/vehicle/routes'
+import { lazyPage } from '@/lib/router/lazyPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
+import { RouteErrorPage } from '../pages/RouteErrorPage'
 import { ShellLayout } from '@/layouts/ShellLayout'
 import {
   ResidentAuthBoundary,
   RequireResidentAuth,
 } from '@/features/resident-account/ResidentRoutes'
-import { ResidentActivatePage } from '@/features/resident-account/ResidentActivatePage'
 import { ResidentLayout } from '@/features/resident-account/ResidentLayout'
-import { ResidentLoginPage } from '@/features/resident-account/ResidentLoginPage'
-import { ResidentPortalPage } from '@/features/resident-account/ResidentPortalPage'
 
 // Route table composed by app/router (frontend.md). Feature owners expose
 // their own route definitions and append them here in later milestones.
@@ -35,14 +34,37 @@ export function createRootRoutes(): RouteObject[] {
       path: '/resident',
       element: <ResidentAuthBoundary />,
       children: [
-        { path: 'login', element: <ResidentLoginPage /> },
-        { path: 'activate', element: <ResidentActivatePage /> },
+        {
+          path: 'login',
+          ...lazyPage(() =>
+            import('@/features/resident-account/ResidentLoginPage').then(
+              (m) => m.ResidentLoginPage,
+            ),
+          ),
+        },
+        {
+          path: 'activate',
+          ...lazyPage(() =>
+            import('@/features/resident-account/ResidentActivatePage').then(
+              (m) => m.ResidentActivatePage,
+            ),
+          ),
+        },
         {
           element: <RequireResidentAuth />,
           children: [
             {
               element: <ResidentLayout />,
-              children: [{ index: true, element: <ResidentPortalPage /> }],
+              children: [
+                {
+                  index: true,
+                  ...lazyPage(() =>
+                    import('@/features/resident-account/ResidentPortalPage').then(
+                      (m) => m.ResidentPortalPage,
+                    ),
+                  ),
+                },
+              ],
             },
           ],
         },
@@ -55,22 +77,28 @@ export function createRootRoutes(): RouteObject[] {
         {
           element: <ShellLayout />,
           children: [
-            { path: '/', element: <Navigate to="/apartments" replace /> },
-            ...apartmentRoutes,
-            ...personRoutes,
-            ...householdRoutes,
-            ...accountRoutes,
-            ...temporaryRecordRoutes,
-            ...feeRateRoutes,
-            ...campaignRoutes,
-            ...billingRoutes,
-            ...vehicleRoutes,
-            ...parkingFeeRoutes,
-            ...utilityChargeRoutes,
-            ...paymentReceiptRoutes,
-            ...contributionReceiptRoutes,
-            ...statisticsRoutes,
-            { path: '*', element: <NotFoundPage /> },
+            {
+              // Failed page loads render here, inside the shell, instead of the router default.
+              errorElement: <RouteErrorPage />,
+              children: [
+                { path: '/', element: <Navigate to="/apartments" replace /> },
+                ...apartmentRoutes,
+                ...personRoutes,
+                ...householdRoutes,
+                ...accountRoutes,
+                ...temporaryRecordRoutes,
+                ...feeRateRoutes,
+                ...campaignRoutes,
+                ...billingRoutes,
+                ...vehicleRoutes,
+                ...parkingFeeRoutes,
+                ...utilityChargeRoutes,
+                ...paymentReceiptRoutes,
+                ...contributionReceiptRoutes,
+                ...statisticsRoutes,
+                { path: '*', element: <NotFoundPage /> },
+              ],
+            },
           ],
         },
       ],
