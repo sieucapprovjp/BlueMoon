@@ -46,11 +46,11 @@ export async function authedPost<T>(
   return { status: response.status(), body: (await response.json().catch(() => ({}))) as T }
 }
 
-/** Signs in through the login form and waits for the apartment workspace. */
+/** Signs in through the login form and waits for the overview dashboard. */
 export async function signIn(page: Page): Promise<void> {
   await page.goto('/login')
   await page.getByLabel('Email').fill(adminEmail)
   await page.getByLabel('Mật khẩu').fill(adminPassword)
   await page.getByRole('button', { name: 'Đăng nhập' }).click()
-  await expect(page.getByRole('heading', { name: 'Căn hộ', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tổng quan', exact: true })).toBeVisible()
 }

@@ -146,7 +146,10 @@ export function ParkingFeeStatisticsPanel({
                   </Table.Header>
                   <Table.Body>
                     {stats.data.items.map((row) => (
-                      <Table.Row key={`${row.serviceMonth}-${row.feeCode}`} id={row.serviceMonth}>
+                      <Table.Row
+                        key={`${row.serviceMonth}-${row.feeCode}`}
+                        id={`${row.serviceMonth}-${row.feeCode}`}
+                      >
                         <Table.Cell>{formatMonth(row.serviceMonth)}</Table.Cell>
                         <Table.Cell>{vehicleFeeCodeLabel[row.feeCode]}</Table.Cell>
                         <Table.Cell>{row.chargeCount}</Table.Cell>

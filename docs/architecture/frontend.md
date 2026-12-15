@@ -55,6 +55,8 @@ frontend/
 
 The v2.0 features are `features/vehicle` (registration, list, edit, deregister), `features/parking-fee` (rates, monthly preview/confirm wizard, charge list with reasoned void and replace; the preview of an ownerless apartment lists its vehicles with a warning and disables confirmation) and `features/utility-charge` (notices with reasoned void and replacement, charge list). Each follows the same `api`, `queries`, `types`, `components`, `pages`, `routes.tsx` layout and uses HeroUI only. The receipt form chooses a charge family and mounts only that family's picker; the statistics page includes the parking and utility panels, and the resident portal adds a read-only `ResidentChargesSection` fed by `GET /resident/charges`. Shared pieces added for reuse: `components/ui/ReasonDialog` (confirmed action with a required reason) and `lib/format/date#businessToday`.
 
+The signed-in `/` route is a role-aware management overview with year-to-date collection summaries from the existing statistics APIs and shortcuts to common tasks. Account-management shortcuts remain administrator-only.
+
 Colocate component and hook tests as `*.test.ts` or `*.test.tsx`. Feature owners expose their route definitions for composition by `app/router`; the application shell and providers remain shared. `components` contains reusable UI, while business-specific UI stays in the feature.
 
 ## State And Data
