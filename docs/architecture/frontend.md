@@ -2,7 +2,7 @@
 
 ## Status
 
-The frontend application shell is initialized: Vite 8 + React 19 + TypeScript 6, HeroUI 3 with Tailwind CSS 4, React Query and React Router providers, an Axios API boundary, Vitest with React Testing Library, and ESLint 9 + Prettier tooling. Five product slices are implemented: the apartment feature (`src/features/apartment`), the person feature (`src/features/person`), the temporary absence/residence feature (`src/features/temporary-record`, D3), the fee-rate feature (`src/features/fee-rate`, E1: list/filter, create, close), and the contribution-campaign feature (`src/features/contribution-campaign`, E1: list/filter, create/edit draft, activate/close/cancel). All follow the contract-first approach with typed API boundaries, TanStack Query hooks, filter/validation helpers, HeroUI tables/forms/dialogs, and Vietnamese UI copy. The temporary-record, fee-rate, and campaign slices consume the flat pagination fields their contracts define. `PageMetadata` is extracted into `src/lib/api/types.ts` as a shared type. Frontend checks (lint, formatting, typecheck, build, tests) run in CI.
+The frontend covers v1.0 and v2.0: Vite 8 + React 19 + TypeScript 6, HeroUI 3 with Tailwind CSS 4, React Query and React Router providers, an Axios API boundary, Vitest with React Testing Library, and ESLint 9 + Prettier tooling. Business features live in `src/features/` (`auth`, `account`, `apartment`, `person`, `household`, `temporary-record`, `fee-rate`, `contribution-campaign`, `billing`, `payment-receipt`, `contribution-receipt`, `statistics`, `resident-account`, and the v2.0 `vehicle`, `parking-fee` and `utility-charge`). All follow the contract-first approach with typed API boundaries, TanStack Query hooks, filter/validation helpers, HeroUI tables/forms/dialogs, and Vietnamese UI copy. `PageMetadata` is a shared type in `src/lib/api/types.ts`. Frontend checks (lint, formatting, typecheck, build, tests) run in CI.
 
 ## Stack
 
@@ -27,7 +27,7 @@ Exact dependency versions are locked by `package.json` and `package-lock.json`. 
 
 ## Structure
 
-The agreed layout; existing paths are implemented, future paths are created as features need them:
+The layout in use; feature folders are created as features need them:
 
 ```text
 frontend/
@@ -49,7 +49,7 @@ frontend/
   .prettierrc.json / .prettierignore
 ```
 
-The v2.0 features are `features/vehicle` (registration, list, edit, deregister), `features/parking-fee` (rates, monthly preview/confirm wizard, charge list with reasoned void and replace) and `features/utility-charge` (notices with reasoned void and replacement, charge list). Each follows the same `api`, `queries`, `types`, `components`, `pages`, `routes.tsx` layout and uses HeroUI only. The receipt form chooses a charge family and mounts only that family's picker; the statistics page reuses the parking and utility panels already on `main`, and the resident portal adds a read-only `ResidentChargesSection` fed by `GET /resident/charges`. Shared pieces added for reuse: `components/ui/ReasonDialog` (confirmed action with a required reason) and `lib/format/date#businessToday`.
+The v2.0 features are `features/vehicle` (registration, list, edit, deregister), `features/parking-fee` (rates, monthly preview/confirm wizard, charge list with reasoned void and replace; the preview of an ownerless apartment lists its vehicles with a warning and disables confirmation) and `features/utility-charge` (notices with reasoned void and replacement, charge list). Each follows the same `api`, `queries`, `types`, `components`, `pages`, `routes.tsx` layout and uses HeroUI only. The receipt form chooses a charge family and mounts only that family's picker; the statistics page includes the parking and utility panels, and the resident portal adds a read-only `ResidentChargesSection` fed by `GET /resident/charges`. Shared pieces added for reuse: `components/ui/ReasonDialog` (confirmed action with a required reason) and `lib/format/date#businessToday`.
 
 Colocate component and hook tests as `*.test.ts` or `*.test.tsx`. Feature owners expose their route definitions for composition by `app/router`; the application shell and providers remain shared. `components` contains reusable UI, while business-specific UI stays in the feature.
 

@@ -1,6 +1,6 @@
-# Onboarding Checklist — Foundation Setup Verification
+# Onboarding Checklist: Setup Verification
 
-Run this checklist on each team member's machine before feature work starts. It verifies the completed foundation: PostgreSQL via Compose, the backend, and the frontend shell. Record results in the table at the end and share issues in the team chat so fixes land in the docs.
+Run this checklist on each team member's machine before feature work starts. It verifies the whole local stack: PostgreSQL and Mailpit via Compose, the backend, and the frontend. Record results in the table at the end and share issues in the team chat so fixes land in the docs.
 
 Estimated time: 30–60 minutes per machine (most of it is first-run Maven and npm downloads).
 
@@ -18,7 +18,7 @@ If any prerequisite fails, stop, install it, and note the fix in the results tab
 
 ## 1. Get The Repository And Environment
 
-1. Clone from GitHub: `git clone https://github.com/sieucapprovjp/Project_CNPM.git` (SSH or HTTPS per your setup).
+1. Clone from GitHub: `git clone https://github.com/sieucapprovjp/BlueMoon.git` (SSH or HTTPS per your setup).
 2. Copy the environment template to an untracked file: copy `.env.example` to `.env` at the repository root.
 3. Fill both password values (`POSTGRES_PASSWORD`, `SPRING_DATASOURCE_PASSWORD`) with the **same** locally generated alphanumeric value. Do not quote the values.
 4. Windows only, if native PostgreSQL occupies 5432: change `POSTGRES_PORT` to `5433` and `SPRING_DATASOURCE_URL` to `jdbc:postgresql://127.0.0.1:5433/bluemoon`.
@@ -37,9 +37,9 @@ If any prerequisite fails, stop, install it, and note the fix in the results tab
 1. Windows: `powershell -File scripts/backend.ps1 test` — macOS/Linux: `bash scripts/backend.sh test`
    **Expected:** database-independent backend tests pass.
 2. Windows: `powershell -File scripts/backend.ps1 verify` — macOS/Linux: `bash scripts/backend.sh verify`
-   **Expected:** all web tests and integration tests pass, including Flyway executing `V1` → `V2` → `V3` from a clean database.
+   **Expected:** all web tests and integration tests pass, including Flyway applying `V1` through `V9` from a clean database. Use a throwaway database with `APP_FEE_DEFAULT_RATES_ENABLED=false`; the integration tests create their own data.
 3. Windows: `powershell -File scripts/backend.ps1 run` starts the app. Check `http://localhost:8080/health` in a browser.
-   **Expected:** `{"status":"ok"}`. Then open `http://localhost:8080/swagger-ui/index.html`.
+   **Expected:** `{"status":"ok"}`. Then, with `SPRING_PROFILES_ACTIVE=local`, open `http://localhost:8080/swagger-ui/index.html`.
    **Expected:** Swagger UI loads (the `local` profile is active). Stop the app with Ctrl+C.
 
 Troubleshooting pointers live at the end of `docs/development/setup.md` (timezone `Asia/Saigon` error → set JVM to UTC; Flyway version warning is expected with PostgreSQL 18).
@@ -49,9 +49,9 @@ Troubleshooting pointers live at the end of `docs/development/setup.md` (timezon
 Run from `frontend/`:
 
 1. `npm ci`
-   **Expected:** clean install, no errors, no deprecation blockers.
+   **Expected:** clean install with no errors (npm may print deprecation warnings).
 2. `npm run test`
-   **Expected:** 2 test files, 4 tests, all pass.
+   **Expected:** every test file passes.
 3. `npm run lint`
    **Expected:** ESLint reports no errors.
 4. `npm run format:check`
@@ -61,7 +61,7 @@ Run from `frontend/`:
 6. `npm run build`
    **Expected:** production build completes; `dist/index.html` exists.
 7. Start the backend (`scripts/backend.ps1 run` / `backend.sh run`) and leave it up, then `npm run dev`.
-   **Expected:** the dev server binds the `FRONTEND_PORT` from `.env` (default 5173); opening `http://localhost:5173` shows the placeholder page layout. A populated port fails fast instead of shifting ports.
+   **Expected:** the dev server binds the `FRONTEND_PORT` from `.env` (default 5173); opening `http://localhost:5173` shows the sign-in page. A populated port fails fast instead of shifting ports.
 8. Stop both processes.
 
 ## 5. Record Results
@@ -78,6 +78,6 @@ Mark each cell `✓` / `✗`. Any `✗` becomes a task in `docs/project/tasks.md
 
 ## 6. After Verification
 
-- Confirm every member can run the full stack locally before feature planning.
-- Choose feature owners, reviewers, and a rotating integration coordinator using `docs/development/team_workflow.md`; record names in `docs/project/tasks.md`.
-- The authentication decisions session can then proceed: every member now has a working environment to test the agreed flow on.
+- Confirm every member can run the full stack locally before starting feature work.
+- Follow `docs/development/team_workflow.md` for owners, reviewers and the integration coordinator, and record the assignments in `docs/project/tasks.md`.
+- Share any setup problem you hit in the team chat and fix the matching document.

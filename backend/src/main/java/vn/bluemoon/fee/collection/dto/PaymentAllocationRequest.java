@@ -10,7 +10,7 @@ import vn.bluemoon.fee.common.StrictLongDeserializer;
 
 /**
  * One positive amount applied to one charge. Exactly one of the three charge ids identifies it
- * (ADR-018, ADR-020); the service rejects zero or several with a 422.
+ * (ADR-018); the service rejects zero or several with a 422.
  */
 public class PaymentAllocationRequest extends StrictFeeRequest {
   private UUID mandatoryChargeId;

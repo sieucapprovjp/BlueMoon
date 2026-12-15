@@ -2,15 +2,15 @@
 
 ## Status
 
-The technology architecture, feature-oriented code organization, and v1.0 data relationships are accepted. Flyway migrations implement the schema specified in `database_schema.md`; product APIs, JPA mappings, UI flows, and external provider details remain subject to approval.
+The technology architecture, feature-oriented code organization, and the v1.0 and v2.0 data relationships are accepted and implemented. Flyway migrations `V1`–`V9` implement the schema specified in `database_schema.md`, and the backend and frontend implement every operation in `contracts/openapi.yaml`. External utility-provider integrations remain out of scope.
 
 ## Context
 
-BlueMoon serves authenticated Management Board staff and household representatives. The browser is untrusted: the backend validates input, enforces authorization, and owns database access. Staff accounts and resident accounts are separate identity domains. A resident account is read-only and limited to the household whose current head was invited. Transactional email for staff and resident activation uses the configured backend mail integration; utility-provider integrations remain outside the approved v1.0 scope.
+BlueMoon serves authenticated Management Board staff and household representatives. The browser is untrusted: the backend validates input, enforces authorization, and owns database access. Staff accounts and resident accounts are separate identity domains. A resident account is read-only and limited to the household whose current head was invited. Transactional email for staff and resident activation uses the configured backend mail integration; utility-provider integrations remain outside the approved scope.
 
 ADR-004 establishes internal staff provisioning: an initial account administrator issues staff accounts. ADR-019 separately establishes household-representative accounts: staff invite the current household head using the email on the resident record; the head activates by single-use email link. Each resident account is bound to the current head term and has read-only access to that household's portal. Public self-registration is excluded. Staff and resident authentication use separate account tables and route scopes; resident tokens cannot access staff APIs.
 
-The backend owns activation validation, password setup, and email dispatch through the future email integration; the frontend presents the activation form. Mail-provider credentials belong only in backend configuration. No email provider or additional dependency is selected by this decision.
+The backend owns activation validation, password setup, and email dispatch through the SMTP integration (ADR-012); the frontend presents the activation form. Mail credentials belong only in backend configuration.
 
 The bootstrap belongs in the account feature, after Flyway has established the approved account schema. It must be idempotent and concurrency-safe through database constraints and a transaction. It is not a Flyway data seed and exposes no public bootstrap endpoint. A successful database commit triggers email dispatch without logging the raw activation token. Explicit operator recovery may rotate the pending initial administrator's activation token only while no activated account administrator exists.
 
@@ -50,7 +50,7 @@ The frontend and backend are independently built applications. They communicate 
 
 ## Data Flow
 
-The following describes the target feature request flow. The backend implements every feature operation in `contracts/openapi.yaml` behind JWT authentication; any route not listed there stays denied by default, and the frontend consumes the same contract.
+The backend implements every feature operation in `contracts/openapi.yaml` behind JWT authentication; any route not listed there stays denied by default, and the frontend consumes the same contract.
 
 1. React Router selects the client view.
 2. TanStack Query coordinates server state and calls the API through Axios.
@@ -59,11 +59,11 @@ The following describes the target feature request flow. The backend implements 
 5. Spring Data JPA reads or writes PostgreSQL within backend-managed transactions.
 6. The API returns JSON matching the OpenAPI contract.
 
-Token issuance, refresh, revocation, and storage rules remain to be defined before authentication is implemented.
+Token issuance, refresh, revocation, and storage rules follow ADR-012 and are described in [`api.md`](api.md) and [`backend.md`](backend.md).
 
 ## Quality Attributes
 
-- Security: Spring Security with JWT and hashed rotating refresh sessions; token lifetimes, password policy, recovery, and detailed threat model remain to be defined
+- Security: Spring Security with JWT and hashed rotating refresh sessions; token lifetimes, password policy and recovery follow ADR-012; a detailed threat model is not yet written
 - Availability: to be defined
 - Performance: to be defined
 - Scalability: to be defined
@@ -71,7 +71,7 @@ Token issuance, refresh, revocation, and storage rules remain to be defined befo
 
 ## Deployment
 
-Docker Compose runs PostgreSQL 18 for local development. Production deployment uses Render:
+Docker Compose runs PostgreSQL 18 and a Mailpit SMTP capture for local development. Production deployment uses Render:
 
 - The React application is deployed as a Render Static Site.
 - The Spring Boot application is deployed as a Render Web Service.

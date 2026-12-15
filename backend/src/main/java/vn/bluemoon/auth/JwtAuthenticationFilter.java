@@ -11,7 +11,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
-import vn.bluemoon.common.security.AuthenticatedResident;
 import vn.bluemoon.residentaccount.ResidentAccountChecker;
 
 /**

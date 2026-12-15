@@ -72,4 +72,4 @@ test: cover duplicate account creation
 - Do not independently upgrade Java, Spring Boot, React, HeroUI, or PostgreSQL.
 - Patch and minor updates must preserve compatibility and update the relevant lockfile or build manifest.
 
-Automated tooling should enforce these rules when practical. Detailed configurations will be added during application initialization.
+Automated tooling should enforce these rules when practical. The frontend enforces them with ESLint and Prettier (`npm run lint`, `npm run format:check`); see `frontend/eslint.config.js` and `frontend/.prettierrc.json`.

@@ -2,11 +2,11 @@
 
 ## Status
 
-The v1.0 logical schema approved under ADR-007 through ADR-009 is implemented by Flyway migrations `V1` through `V6`. `V7` adds the separate household-representative account domain approved by ADR-019. The migrations create the approved domain tables, required extensions, temporal constraints, indexes, and receipt-number sequences. `DatabaseSchemaIT` verifies sequential upgrade and core integrity behavior against PostgreSQL 18 when the integration-test environment is available.
+The v1.0 logical schema approved under ADR-007 through ADR-009 is implemented by Flyway migrations `V1` through `V6`. `V7` adds the separate household-representative account domain approved by ADR-019. `V8` and `V9` add the v2.0 vehicle, parking and utility schema (ADR-016 through ADR-018). The migrations create the approved domain tables, required extensions, temporal constraints, indexes, and receipt-number sequences. `DatabaseSchemaIT` verifies sequential upgrade and core integrity behavior against PostgreSQL 18 when the integration-test environment is available.
 
-No JPA entity, repository, product API, default administrator, fee rate, or other seed data is included in this database milestone.
+The migrations seed no data: no default administrator, fee rate or parking rate is inserted. The administrator and the ADR-014 operating rates are entered only by opt-in startup settings (see `setup.md`).
 
-Verified on 2026-10-14 against Docker PostgreSQL 18.6: clean-schema migration, sequential `V1` → `V2` → `V3` upgrade, and all current integration tests pass. See `backend.md` for the runtime and verification record.
+`DatabaseSchemaIT` verifies all 32 tables and the sequential upgrade through `V9`. See `backend.md` for the verification notes.
 
 ## Global Conventions
 
@@ -44,7 +44,7 @@ PostgreSQL 18 temporal constraints use `WITHOUT OVERLAPS` for temporal unique ke
 
 There is intentionally no `population_change` table: population changes are derived from temporal occupancy, membership, and head histories.
 
-No parking, vehicle, electricity, water, or internet entity exists in v1.0. The approved v2.0 release adds `vehicle`, `vehicle_registration`, `vehicle_fee_rate`, `parking_charge`, `utility_notice`, and `utility_charge`, and extends `payment_allocation` (ADR-016 through ADR-018; migrations `V8` and `V9`). See the [v2.0 plan](../project/plans/v2-parking-utilities.md).
+The v1.0 schema (`V1`–`V7`) has no parking, vehicle, electricity, water, or internet entity. The v2.0 release adds `vehicle`, `vehicle_registration`, `vehicle_fee_rate`, `parking_charge`, `utility_notice`, and `utility_charge`, and extends `payment_allocation` (ADR-016 through ADR-018; migrations `V8` and `V9`). See the [v2.0 plan](../project/plans/v2-parking-utilities.md).
 
 ## Entity Relationship Diagram
 
@@ -868,5 +868,5 @@ Flyway migrations are immutable after they have been shared. New changes require
 | `V5` | Relax E2 billing actor columns and void-actor check until A6 | Lane E | merged |
 | `V6` | Password-reset token table (FR-AUTH-015) | Lane A | merged |
 | `V7` | Household-representative account tables (ADR-019) | Lane A/C | merged |
-| `V8` | Parking and utility charge schema (ADR-016 through ADR-018) | Lane F/G | implemented on `feature/v2-fee-management`; applied V1–V9 sequentially to a scratch database and covered by `DatabaseSchemaIT`; awaiting review |
-| `V9` | Parking confirmation marker on `billing_cycle` (`parking_confirmed_at/by`) | Lane F | implemented on `feature/v2-fee-management`; covered by `DatabaseSchemaIT` and `ParkingBillingIT`; awaiting review |
+| `V8` | Parking and utility charge schema (ADR-016 through ADR-018) | Lane F/G | implemented; applied V1–V9 sequentially to a scratch database and covered by `DatabaseSchemaIT`; awaiting review |
+| `V9` | Parking confirmation marker on `billing_cycle` (`parking_confirmed_at/by`) | Lane F | implemented; covered by `DatabaseSchemaIT` and `ParkingBillingIT`; awaiting review |
