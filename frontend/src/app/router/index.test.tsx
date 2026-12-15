@@ -38,6 +38,26 @@ vi.mock('@/features/person/api/people', () => ({
   getPerson: vi.fn(),
 }))
 
+vi.mock('@/features/statistics/api/statistics', () => ({
+  getMandatoryFeeStatistics: vi.fn().mockResolvedValue({
+    items: [],
+    totals: { amountDue: 0, netCollected: 0, outstanding: 0, collectionRate: null },
+  }),
+  getParkingFeeStatistics: vi.fn().mockResolvedValue({
+    items: [],
+    totals: { amountDue: 0, netCollected: 0, outstanding: 0, collectionRate: null },
+  }),
+  getUtilityChargeStatistics: vi.fn().mockResolvedValue({
+    items: [],
+    totals: { amountDue: 0, netCollected: 0, outstanding: 0, collectionRate: null },
+  }),
+  getContributionStatistics: vi.fn().mockResolvedValue({
+    items: [],
+    totalNetAmount: 0,
+    totalReceiptCount: 0,
+  }),
+}))
+
 const signedIn: AuthState = {
   status: 'authenticated',
   account: {
@@ -68,9 +88,9 @@ function renderRouted(initialEntry: string, auth: AuthState = signedIn) {
 }
 
 describe('rootRouter', () => {
-  it('opens the apartment workspace from /', async () => {
+  it('opens the overview from /', async () => {
     renderRouted('/')
-    expect(await screen.findByRole('heading', { name: 'Căn hộ' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Tổng quan' })).toBeInTheDocument()
   })
 
   it('opens the temporary absence and residence workspaces', async () => {
@@ -98,12 +118,14 @@ describe('rootRouter', () => {
     expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument()
   })
 
-  it('groups navigation by domain and shows Tài khoản only to ACCOUNT_ADMIN', async () => {
+  it('groups navigation by domain and shows account management only to ACCOUNT_ADMIN', async () => {
     const staffRender = renderRouted('/')
     expect(await screen.findByText('Dân cư & Căn hộ')).toBeInTheDocument()
-    expect(screen.getByText('Thu phí & Tài chính')).toBeInTheDocument()
+    expect(screen.getByText('Thu phí & Đóng góp')).toBeInTheDocument()
+    expect(screen.getByText('Phương tiện & Tiện ích')).toBeInTheDocument()
     expect(screen.getByText('Hệ thống')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Tài khoản' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Quản lý tài khoản' })).not.toBeInTheDocument()
     staffRender.unmount()
 
     const admin: AuthState = {
@@ -112,6 +134,10 @@ describe('rootRouter', () => {
     }
     renderRouted('/', admin)
     expect(await screen.findByRole('link', { name: 'Tài khoản' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^Quản lý tài khoản/ })).toHaveAttribute(
+      'href',
+      '/accounts',
+    )
   })
 
   it('routes unknown paths to the 404 page', async () => {

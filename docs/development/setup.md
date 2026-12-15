@@ -96,6 +96,12 @@ Recovery is a one-off startup option, not a persistent setting: start the backen
 
 The first Maven run downloads Maven and dependencies and requires network access. The `local` profile exposes API documentation; omit it in deployed environments.
 
+### Optional local demo dataset
+
+To load the small fictional apartment, resident, household, ownership, and occupancy dataset into
+the local Compose database, follow [`demo-seed.md`](demo-seed.md). It is an explicit transaction,
+safe to repeat, and never runs during application startup.
+
 ## Application Commands
 
 | Task | Command |

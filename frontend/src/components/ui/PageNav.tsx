@@ -23,7 +23,7 @@ export function PageNav({
       <p className="text-default-500 text-sm">
         Trang {page + 1}/{Math.max(totalPages, 1)} · {totalElements} {noun}
       </p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="secondary" isDisabled={page === 0} onPress={onPrevious}>
           Trước
         </Button>

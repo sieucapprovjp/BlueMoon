@@ -3,3 +3,11 @@
 
 /* Import order matters (HeroUI v3 Quick Start): tailwindcss first.
    App-specific base styles stay minimal — HeroUI tokens drive the look. */
+
+.table__scroll-container {
+  max-width: 100%;
+}
+
+.table__scroll-container > [data-slot='table-content'] {
+  min-width: max-content;
+}

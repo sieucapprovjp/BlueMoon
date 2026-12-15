@@ -1,4 +1,4 @@
-import { Navigate, type RouteObject } from 'react-router'
+import type { RouteObject } from 'react-router'
 import { accountRoutes } from '@/features/account/routes'
 import { apartmentRoutes } from '@/features/apartment/routes'
 import { RequireAuth } from '@/features/auth/components/RequireAuth'
@@ -19,6 +19,7 @@ import { lazyPage } from '@/lib/router/lazyPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { RouteErrorPage } from '../pages/RouteErrorPage'
 import { ShellLayout } from '@/layouts/ShellLayout'
+import { OverviewPage } from '@/features/dashboard/pages/OverviewPage'
 import {
   ResidentAuthBoundary,
   RequireResidentAuth,
@@ -81,7 +82,8 @@ export function createRootRoutes(): RouteObject[] {
               // Failed page loads render here, inside the shell, instead of the router default.
               errorElement: <RouteErrorPage />,
               children: [
-                { path: '/', element: <Navigate to="/apartments" replace /> },
+                // Role-aware overview at the root (year-to-date statistics).
+                { path: '/', element: <OverviewPage /> },
                 ...apartmentRoutes,
                 ...personRoutes,
                 ...householdRoutes,

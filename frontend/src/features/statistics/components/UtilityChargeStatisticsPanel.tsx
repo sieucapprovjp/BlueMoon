@@ -148,7 +148,7 @@ export function UtilityChargeStatisticsPanel({
                     {stats.data.items.map((row) => (
                       <Table.Row
                         key={`${row.serviceMonth}-${row.utilityType}`}
-                        id={row.serviceMonth}
+                        id={`${row.serviceMonth}-${row.utilityType}`}
                       >
                         <Table.Cell>{formatMonth(row.serviceMonth)}</Table.Cell>
                         <Table.Cell>{labels[row.utilityType]}</Table.Cell>

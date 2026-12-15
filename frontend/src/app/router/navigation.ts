@@ -25,20 +25,26 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    id: 'finance',
-    label: 'Thu phí & Tài chính',
+    id: 'collection',
+    label: 'Thu phí & Đóng góp',
     items: [
       { to: '/billing', label: 'Kỳ thu' },
       { to: '/payment-receipts', label: 'Phiếu thu' },
       { to: '/contribution-receipts', label: 'Phiếu đóng góp' },
       { to: '/fee-rates', label: 'Mức phí' },
+      { to: '/contribution-campaigns', label: 'Ủng hộ' },
+      { to: '/statistics', label: 'Thống kê' },
+    ],
+  },
+  {
+    id: 'services',
+    label: 'Phương tiện & Tiện ích',
+    items: [
       { to: '/vehicles', label: 'Phương tiện' },
       { to: '/parking-rates', label: 'Mức phí gửi xe' },
       { to: '/parking-charges', label: 'Phí gửi xe' },
       { to: '/utility-notices', label: 'Thông báo tiện ích' },
       { to: '/utility-charges', label: 'Phí tiện ích' },
-      { to: '/contribution-campaigns', label: 'Ủng hộ' },
-      { to: '/statistics', label: 'Thống kê' },
     ],
   },
   {
