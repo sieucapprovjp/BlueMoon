@@ -71,11 +71,14 @@ Token issuance, refresh, revocation, and storage rules follow ADR-012 and are de
 
 ## Deployment
 
-Docker Compose runs PostgreSQL 18 and a Mailpit SMTP capture for local development. Its optional `app` profile also builds and runs both applications from their Dockerfiles for local verification and the CI end-to-end job (ADR-020). Production deployment uses Render:
+Docker Compose runs PostgreSQL 18 and a Mailpit SMTP capture for local development. Its optional `app` profile also builds and runs both applications from their Dockerfiles for local verification and the CI end-to-end job (ADR-020).
 
-- The React application is deployed as a Render Static Site.
-- The Spring Boot application is deployed as a Render Web Service.
-- Persistent data is hosted on Render PostgreSQL.
+Production deployment is the free demonstration environment defined by the repository-root [`render.yaml`](../../render.yaml) Blueprint (ADR-021):
+
+- The React application is deployed as a Render Static Site, with a `/*` rewrite to `index.html` for client-side routes and `VITE_API_ORIGIN` baked in at build time.
+- The Spring Boot application is deployed as a Render Web Service on the Docker runtime, built from `backend/Dockerfile`, with `/health` as the health check.
+- Persistent data is hosted on Neon Free PostgreSQL 18, reached over TLS with the direct (non-pooler) endpoint so Flyway can migrate. Render's own free PostgreSQL expires after 30 days, so it is not used for the deployed environment.
+- Neon and SMTP credentials are entered in Render; `APP_AUTH_JWT_SECRET` is generated there. Nothing secret is tracked in the repository.
 
 ## Architecture Decisions
 

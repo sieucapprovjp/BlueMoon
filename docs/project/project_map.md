@@ -16,6 +16,7 @@
 | `backend/` | Backend source, tests and `Dockerfile` |
 | `frontend/` | Frontend source, unit tests, Playwright end-to-end tests (`e2e/`) and `Dockerfile` |
 | `compose.yaml` | Local PostgreSQL 18 service with a persistent volume, Mailpit SMTP capture, and the optional `app` profile that runs both applications |
+| `render.yaml` | Render Blueprint for the free deployed environment (frontend static site, backend Docker service); the database is Neon (ADR-021) |
 | `scripts/` | Local backend launch, test, and verification commands |
 | `.github/` | CI and GitHub collaboration templates |
 

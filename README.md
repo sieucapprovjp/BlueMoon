@@ -49,6 +49,7 @@ The two applications are built independently and communicate only through the RE
 |-- docs/            Product, architecture, development and project documentation
 |-- scripts/         Backend launchers (run, test, verify) for Windows and macOS/Linux
 |-- compose.yaml     Local PostgreSQL 18 and Mailpit; optional `app` profile for both applications
+|-- render.yaml      Render Blueprint for the free deployed environment (ADR-021)
 |-- .env.example     Environment template (copy to an untracked .env)
 `-- .github/         CI workflow and collaboration templates
 ```
@@ -86,7 +87,11 @@ To run the backend and frontend as containers instead of on the host, use the op
 docker compose --profile app up -d --build --wait
 ```
 
-The frontend is then at `http://localhost:5173` and the backend at `http://localhost:8080`. Emails are captured by Mailpit at `http://localhost:8025`. Stop with `docker compose --profile app down` (add `-v` only to discard the database). Without the profile, Compose starts only PostgreSQL and Mailpit. The images are for local verification and CI; production deployment targets Render (see the setup guide).
+The frontend is then at `http://localhost:5173` and the backend at `http://localhost:8080`. Emails are captured by Mailpit at `http://localhost:8025`. Stop with `docker compose --profile app down` (add `-v` only to discard the database). Without the profile, Compose starts only PostgreSQL and Mailpit. The images serve local verification and CI, and the backend image is also what the Render deployment builds.
+
+## Deployment
+
+The public demonstration environment is free and defined by [`render.yaml`](render.yaml): a Render Static Site for the frontend, a Render Web Service on the Docker runtime for the backend, and Neon Free PostgreSQL 18 (ADR-021). The setup guide documents the Blueprint steps, the SMTP relay port that free Render services require, the first-administrator bootstrap and the free-tier limits: [`docs/development/setup.md`](docs/development/setup.md#deployment).
 
 ## Testing
 

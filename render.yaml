@@ -1,0 +1,104 @@
+# Render Blueprint for the free demonstration environment (ADR-021).
+# Create it with "New > Blueprint" in the Render Dashboard and point Render at this repository.
+# The database is Neon, not Render Postgres: a free Render Postgres expires 30 days after creation.
+# The API runs on the free plan and sleeps after 15 idle minutes; the static site is free.
+services:
+  # Public API. Render has no native Java runtime, so the service builds backend/Dockerfile.
+  - type: web
+    name: bluemoon-cnpm-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    branch: main
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    # Only deploy commits whose GitHub Actions checks passed (.github/workflows/ci.yml).
+    autoDeployTrigger: checksPass
+    envVars:
+      # Render sets PORT=10000; the application reads SERVER_PORT and must listen where Render routes traffic.
+      - key: SERVER_PORT
+        value: "10000"
+      # UTC keeps JDBC happy (it rejects names such as Asia/Saigon); business dates use Asia/Ho_Chi_Minh.
+      # The free instance has 512 MB, so keep the heap near half of it and use the small serial collector.
+      - key: JAVA_TOOL_OPTIONS
+        value: -Duser.timezone=UTC -XX:MaxRAMPercentage=55 -XX:+UseSerialGC -Xss512k
+      # Exact origin without a trailing slash: the backend refuses anything else and allows one origin.
+      # Change this if Render assigns a different frontend subdomain.
+      - key: FRONTEND_ORIGIN
+        value: https://bluemoon-cnpm-web.onrender.com
+      # Neon connection string for PostgreSQL 18, for example
+      # jdbc:postgresql://ep-xxx.c-5.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
+      # Use the direct endpoint (no "-pooler") so Flyway can run the migrations. Entered in Render.
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      # A small pool fits the 512 MB instance; the backend needs no more concurrent connections.
+      - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+        value: "5"
+      # At least 32 random characters. Render generates the value and keeps it out of the repository;
+      # without it every restart invalidates all access tokens.
+      - key: APP_AUTH_JWT_SECRET
+        generateValue: true
+      # Free Render services cannot reach SMTP ports 25, 465 or 587, so use a relay on 2525 or 2587
+      # (Brevo shown here; SendGrid 2525 and Resend 2587 work the same way). Activation and reset
+      # links are never logged, so email must work or the first administrator cannot be activated.
+      - key: APP_MAIL_HOST
+        value: smtp-relay.brevo.com
+      - key: APP_MAIL_PORT
+        value: "2525"
+      - key: APP_MAIL_STARTTLS
+        value: "true"
+      # SMTP login and the sender address the relay has verified (docs/development/setup.md).
+      - key: APP_MAIL_USERNAME
+        sync: false
+      - key: APP_MAIL_PASSWORD
+        sync: false
+      - key: APP_MAIL_FROM
+        sync: false
+      # First deploy only: set enabled=true and the email below, activate the account, then set
+      # enabled back to false. Bootstrap fails at startup when it is enabled without an email.
+      - key: APP_INITIAL_ADMIN_ENABLED
+        value: "false"
+      - key: APP_INITIAL_ADMIN_EMAIL
+        sync: false
+      # ADR-014: enter the operating rates when a fee code has no rate yet; existing rates never change.
+      - key: APP_FEE_DEFAULT_RATES_ENABLED
+        value: "true"
+
+  # Static single-page application. VITE_API_ORIGIN is baked into the bundle at build time.
+  - type: web
+    name: bluemoon-cnpm-web
+    runtime: static
+    rootDir: frontend
+    branch: main
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: checksPass
+    envVars:
+      # Origin only, no /api/v1 and no trailing slash. Change this if the API subdomain differs,
+      # then redeploy the site so the bundle picks the new value up.
+      - key: VITE_API_ORIGIN
+        value: https://bluemoon-cnpm-api.onrender.com
+      # package.json requires Node.js >=24 <25.
+      - key: NODE_VERSION
+        value: "24.24.0"
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      # Vite fingerprints file names under /assets, so they never change content.
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+    routes:
+      # Client-side routes must return index.html; the frontend container does the same in nginx.conf.
+      - type: rewrite
+        source: /*
+        destination: /index.html

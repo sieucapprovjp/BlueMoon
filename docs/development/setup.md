@@ -62,7 +62,7 @@ The root `.env.example` defines the local environment. Copy it to an untracked r
 - Frontend initialization must configure Vite's `envDir` to the repository root and read `FRONTEND_PORT` in its server configuration. Retain the default `VITE_` client exposure prefix; backend/database secrets must not be exposed to browser code.
 - Use a strict frontend port so a port collision fails clearly instead of silently changing the CORS origin. If changing a port, update the corresponding origin or JDBC URL as well.
 - The shared Axios base URL is an origin. Application calls use `/api/v1/...`; the health call uses `/health`.
-- Production configuration comes from Render environment settings; local `.env` files are not deployed. Set `APP_AUTH_JWT_SECRET` (at least 32 random characters) in Render; without it every restart invalidates all access tokens.
+- Production configuration comes from Render environment settings in `render.yaml` and the dashboard; local `.env` files are not deployed. Set `APP_AUTH_JWT_SECRET` (at least 32 random characters) in Render, or let the Blueprint generate it; without it every restart invalidates all access tokens.
 
 Compose and backend launchers exist. The frontend Vite configuration reads `FRONTEND_PORT` and `VITE_API_ORIGIN` from the root `.env` through Vite's `envDir` and enforces the strict port.
 
@@ -153,14 +153,25 @@ Do not install or use yarn, pnpm, or bun. Frontend dependency changes must updat
 
 ## Deployment
 
-Render is the deployment platform:
+The deployed demonstration environment runs on free plans: a Render Static Site for the frontend, a Render Web Service on the Docker runtime for the backend, and a Neon Free PostgreSQL 18 database (ADR-021). The repository-root [`render.yaml`](../../render.yaml) Blueprint holds every non-secret setting; credentials are entered in Render and never committed. Do not set the `local` profile there.
 
-- Deploy `frontend/` as a Render Static Site.
-- Deploy `backend/` as a Render Web Service using Java 17.
-- Use Render PostgreSQL for production data.
-- Configure production secrets in Render, never in tracked files.
+Prerequisites: a Render account, a Neon account, and an SMTP relay that accepts port 2525 or 2587 (for example Brevo, SendGrid or Resend). Free Render services cannot reach ports 25, 465 or 587, and activation and password-reset links are never logged (ADR-006, ADR-012), so email must work before the first administrator can sign in.
 
-Backend build: `bash mvnw --batch-mode verify` in `backend/` (requires a configured test database), or `bash mvnw --batch-mode package` to package after the database-independent tests. Artifact: `backend/target/bluemoon-backend-0.1.0-SNAPSHOT.jar`. Start with `java -jar target/bluemoon-backend-0.1.0-SNAPSHOT.jar` from `backend/`, supplying the documented database/CORS variables and `SERVER_PORT` through Render. Do not set the `local` profile there. Render service provisioning and frontend deployment are not yet documented step by step; they are configured in Render and are not part of this repository.
+1. **Create the database.** In Neon, create a project on PostgreSQL 18 in the region closest to the Render service (Singapore, matching `render.yaml`), then copy the details of its direct endpoint (the host without `-pooler`). Flyway migrates during backend startup and needs the direct endpoint. Form the JDBC URL as `jdbc:postgresql://<host>/<database>?sslmode=require`.
+2. **Create the services.** In Render, choose *New > Blueprint*, connect the repository and apply `render.yaml`. Render prompts for the variables marked `sync: false`: the Neon URL, username and password, and the SMTP username, password and sender address.
+3. **Check the public origins.** The Blueprint assumes `https://bluemoon-cnpm-web.onrender.com` and `https://bluemoon-cnpm-api.onrender.com`. Render appends a suffix when a subdomain is already taken; if either URL differs, update `FRONTEND_ORIGIN` and `VITE_API_ORIGIN` in `render.yaml` and redeploy both services. `FRONTEND_ORIGIN` must stay an exact origin without a trailing slash, and the frontend only picks up `VITE_API_ORIGIN` at build time.
+4. **Verify.** `GET https://<api host>/health` returns `{"status":"ok"}`, and the frontend loads and reaches the API.
+5. **Create the first administrator.** In the Render dashboard set `APP_INITIAL_ADMIN_ENABLED=true` and `APP_INITIAL_ADMIN_EMAIL` to your address. The restart creates one pending administrator and emails the activation link; open it, set the password, then set `APP_INITIAL_ADMIN_ENABLED=false` again.
+
+Operational notes:
+
+- Free services sleep after 15 idle minutes (the API) and 5 idle minutes (the database), so the first request after a pause takes about a minute. Request `/health` before demonstrating.
+- The free plan includes 750 instance-hours per month: enough for one web service, not two. Do not add a second free web service to the workspace.
+- There is no shell or one-off job on the free plan, so operator recovery runs through environment variables and a restart. `--recover-initial-admin` cannot be used there.
+- Render deploys only committed code. With `autoDeployTrigger: checksPass`, a deploy also waits for the GitHub Actions checks to pass.
+- `APP_FEE_DEFAULT_RATES_ENABLED` is enabled in the Blueprint because it only fills fee codes that have no rate yet (ADR-014); existing rates are never changed.
+- Neon's default database is `neondb`, which the example JDBC URL uses. Flyway (11.7.2, from Spring Boot 3.5.16) logs `Flyway upgrade recommended: PostgreSQL 18.7 is newer than this version of Flyway`; it is a warning only. All nine migrations were applied to a Neon PostgreSQL 18.7 branch and `ddl-auto: validate` then accepted the resulting schema, so ignore it until a Spring Boot upgrade moves Flyway past PostgreSQL 17.
+- Optionally, `neon init --agent <agent> --org-id <org> --project-id <project> --no-config` links the checkout to an existing Neon project: it writes the project and branch IDs to a local `.neon` file and adds `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `NEON_BRANCH`, `NEON_BRANCH_ID` and `NEON_FUNCTION_HOST_SUFFIX` to the local `.env`. Both files stay untracked, and local development still reads `SPRING_DATASOURCE_URL`, so those keys change nothing until they are copied into Render. `--no-config` is required here: without it Neon adds a `neon.ts` and JavaScript packages to this Java repository.
 
 ## Troubleshooting
 

@@ -85,11 +85,15 @@ PostgreSQL 18 and Mailpit run through Docker Compose. Application processes norm
 
 ## Deployment
 
-| Component | Render service |
-| --- | --- |
-| Frontend | Static Site |
-| Backend | Web Service |
-| PostgreSQL | Render PostgreSQL |
+The deployed demonstration environment is the free topology recorded in ADR-021 and defined by [`render.yaml`](../../render.yaml):
+
+| Component | Platform | Notes |
+| --- | --- | --- |
+| Frontend | Render Static Site | `npm ci && npm run build` on Node.js 24, publishes `dist`, `/*` rewrites to `index.html` |
+| Backend | Render Web Service (Docker) | Builds `backend/Dockerfile`; Render has no native Java runtime; health check `/health` |
+| PostgreSQL | Neon Free, version 18 | Direct (non-pooler) endpoint over TLS; Render's free PostgreSQL expires after 30 days |
+
+Credentials are entered in the Render dashboard; `render.yaml` holds only non-secret settings.
 
 ## Version Policy
 
