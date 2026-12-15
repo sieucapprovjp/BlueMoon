@@ -184,7 +184,7 @@ class ParkingBillingIT {
   }
 
   @Test
-  void blocksPreviewAndConfirmationForOwnerlessApartments() {
+  void previewsOwnerlessApartmentsWithAWarningButBlocksConfirmation() {
     LocalDate month = month(5);
     Home owned = f().home(since, true);
     Home ownerless = f().home(since, false);
@@ -194,8 +194,19 @@ class ParkingBillingIT {
     f().cycle(month, month.plusDays(10));
 
     ResponseEntity<JsonNode> previewed = preview(month);
-    assertThat(previewed.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(V2Fixture.code(previewed)).isEqualTo("APARTMENT_WITHOUT_OWNER");
+    assertThat(previewed.getStatusCode()).isEqualTo(HttpStatus.OK);
+    JsonNode body = previewed.getBody();
+    assertThat(body.get("items")).hasSize(2);
+    assertThat(body.get("vehicleCount").asInt()).isEqualTo(2);
+    assertThat(body.get("totalAmountDue").asLong()).isEqualTo(2 * MOTORCYCLE);
+    assertThat(body.get("warnings")).hasSize(1);
+    assertThat(body.get("warnings").get(0).get("code").asText()).isEqualTo("APARTMENT_WITHOUT_OWNER");
+    assertThat(body.get("warnings").get(0).get("apartmentId").asText()).isEqualTo(ownerless.apartmentId().toString());
+    long withoutOwner = 0;
+    for (JsonNode item : body.get("items")) {
+      if (!item.has("ownerPersonId")) withoutOwner++;
+    }
+    assertThat(withoutOwner).isEqualTo(1);
     ResponseEntity<JsonNode> blocked = confirm(month);
     assertThat(blocked.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     assertThat(V2Fixture.code(blocked)).isEqualTo("APARTMENT_WITHOUT_OWNER");

@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -16,6 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.bluemoon.common.exception.ApiError;
+import vn.bluemoon.fee.billing.BillingPreviewWarningCode;
+import vn.bluemoon.fee.billing.dto.BillingPreviewWarning;
 import vn.bluemoon.fee.common.FeeException;
 import vn.bluemoon.fee.common.FeeListRules;
 import vn.bluemoon.fee.parking.ParkingFeeCode;
@@ -60,7 +63,6 @@ public class ParkingBillingService {
   public ParkingChargePreviewResponse preview(LocalDate billingMonth) {
     FeeListRules.requireMonth("billingMonth", billingMonth);
     List<BillableRegistration> billable = reference.billableOn(billingMonth);
-    requireOwners(billable);
     Map<ParkingFeeCode, RateSnapshot> selected = requireRates(billable, billingMonth);
     List<ParkingChargePreviewResponse.Row> rows = new ArrayList<>();
     long total = 0;
@@ -71,7 +73,19 @@ public class ParkingBillingService {
           row.vehicleType(), rate.feeCode(), rate.rateVndPerVehicle(), rate.rateVndPerVehicle()));
       total += rate.rateVndPerVehicle();
     }
-    return new ParkingChargePreviewResponse(billingMonth, rows, rows.size(), total);
+    return new ParkingChargePreviewResponse(billingMonth, rows, rows.size(), total, ownerWarnings(billable));
+  }
+
+  /** A preview still lists an ownerless apartment's vehicles; it only warns, and confirmation is what blocks. */
+  private static List<BillingPreviewWarning> ownerWarnings(List<BillableRegistration> billable) {
+    Map<UUID, BillingPreviewWarning> byApartment = new LinkedHashMap<>();
+    for (BillableRegistration row : billable) {
+      if (row.ownerless()) {
+        byApartment.putIfAbsent(row.apartmentId(), new BillingPreviewWarning(
+            BillingPreviewWarningCode.APARTMENT_WITHOUT_OWNER, row.apartmentId(), row.apartmentCode()));
+      }
+    }
+    return List.copyOf(byApartment.values());
   }
 
   @Transactional

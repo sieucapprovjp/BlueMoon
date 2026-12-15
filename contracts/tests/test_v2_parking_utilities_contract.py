@@ -121,8 +121,37 @@ class V2ParkingUtilitiesContractTest(unittest.TestCase):
             ],
             "vehicleCount": 1,
             "totalAmountDue": 70000,
+            "warnings": [],
         }
         self.assertFalse(self.errors("ParkingChargePreviewResponse", preview))
+        self.assertTrue(
+            self.errors(
+                "ParkingChargePreviewResponse",
+                {key: value for key, value in preview.items() if key != "warnings"},
+            )
+        )
+
+        ownerless_row = {
+            key: value for key, value in preview["items"][0].items() if key != "ownerPersonId"
+        }
+        ownerless = {
+            **preview,
+            "items": [ownerless_row],
+            "warnings": [
+                {
+                    "code": "APARTMENT_WITHOUT_OWNER",
+                    "apartmentId": APARTMENT_ID,
+                    "apartmentCode": "A-0101",
+                }
+            ],
+        }
+        self.assertFalse(self.errors("ParkingChargePreviewResponse", ownerless))
+        preview_operation = self.spec["paths"]["/api/v1/parking-charges/preview"]["post"]
+        self.assertNotIn("APARTMENT_WITHOUT_OWNER", preview_operation["responses"]["409"]["description"])
+        self.assertIn(
+            "APARTMENT_WITHOUT_OWNER",
+            self.spec["paths"]["/api/v1/parking-charges/confirm"]["post"]["responses"]["409"]["description"],
+        )
 
         description = self.spec["paths"]["/api/v1/parking-charges/confirm"]["post"]["description"]
         self.assertIn("confirmed mandatory billing cycle", description)

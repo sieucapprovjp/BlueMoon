@@ -1,3 +1,4 @@
+import type { BillingPreviewWarning } from '@/features/billing/types/billing'
 import type {
   ChargeLifecycleStatus,
   FlatPage,
@@ -41,7 +42,8 @@ export interface ParkingRateCloseRequest {
 export interface ParkingPreviewRow {
   apartmentId: string
   apartmentCode: string
-  ownerPersonId: string
+  /** Omitted when the apartment has no owner on the first day of the month. */
+  ownerPersonId?: string
   vehicleId: string
   vehicleRegistrationId: string
   plateNumber: string
@@ -57,6 +59,8 @@ export interface ParkingPreview {
   items: ParkingPreviewRow[]
   vehicleCount: number
   totalAmountDue: number
+  /** One APARTMENT_WITHOUT_OWNER entry per apartment whose billable vehicles have no owner. */
+  warnings: BillingPreviewWarning[]
 }
 
 export interface ParkingCharge {
